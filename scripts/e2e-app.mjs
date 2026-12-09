@@ -25,19 +25,19 @@ const child = spawn(process.execPath, [path.join(root, "node_modules", "next", "
     // Creates the "admin" account on first start (see bootstrap in src/lib/auth).
     HOMEPAGE_ADMIN_PASSWORD: "e2e-admin-pw",
     // Update checks go to the mock GitHub API.
-    PAGE_UPDATE_FEED: "http://localhost:4010/gh",
-    PAGE_REPO: "test/page",
+    DASHBOARD_UPDATE_FEED: "http://localhost:4010/gh",
+    DASHBOARD_REPO: "test/page",
     // City search for the travel log.
-    PAGE_GEOCODER_URL: "http://localhost:4010/geo",
+    DASHBOARD_GEOCODER_URL: "http://localhost:4010/geo",
     // Book search for the watchlist.
-    PAGE_OPENLIBRARY_URL: "http://localhost:4010/ol",
-    PAGE_OPENLIBRARY_COVERS_URL: "http://localhost:4010/ol-covers",
+    DASHBOARD_OPENLIBRARY_URL: "http://localhost:4010/ol",
+    DASHBOARD_OPENLIBRARY_COVERS_URL: "http://localhost:4010/ol-covers",
     // Prices and company figures for the Stocks app.
-    PAGE_YAHOO_URL: "http://localhost:4010/yahoo",
+    DASHBOARD_YAHOO_URL: "http://localhost:4010/yahoo",
     // Investors' 13F reports, and the contact e-mail the SEC asks for.
-    PAGE_SEC_URL: "http://localhost:4010/sec",
-    PAGE_SEC_DATA_URL: "http://localhost:4010/sec-data",
-    PAGE_SEC_CONTACT: "e2e@example.com",
+    DASHBOARD_SEC_URL: "http://localhost:4010/sec",
+    DASHBOARD_SEC_DATA_URL: "http://localhost:4010/sec-data",
+    DASHBOARD_SEC_CONTACT: "e2e@example.com",
   },
 });
 const stop = () => child.kill();

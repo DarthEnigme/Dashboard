@@ -1,10 +1,10 @@
-# NanoDash
+# Dashboard
 
 A self-hosted homelab dashboard with a frosted-glass look, in the spirit of [Homepage](https://gethomepage.dev).
 
 **Homepage, plus what it leaves out:** uptime history and incidents for every tile, alerts, a public status page, start/stop buttons, and an in-browser editor that keeps your YAML comments. Already on Homepage? Import your config and you're running in a minute (see [Run with Docker](#run-with-docker)).
 
-![NanoDash with Proxmox, Portainer, Uptime Kuma and PBS tiles, a resource bar and tabs (mock data)](docs/screenshot.png)
+![Dashboard with Proxmox, Portainer, Uptime Kuma and PBS tiles, a resource bar and tabs (mock data)](docs/screenshot.png)
 
 - **Service tiles:**
   - status pings with a 24-hour uptime history
@@ -42,7 +42,7 @@ A self-hosted homelab dashboard with a frosted-glass look, in the spirit of [Hom
   - a finance tracker: spending, income and balance charts, a money-flow (Sankey) chart, budgets, subscriptions with renewal reminders, CSV bank import, Firefly III sync
   - a travel log, and a watchlist and reading list (with lists, tags and sync from Jellyfin or Plex)
   - task boards (kanban and list views) with repeating tasks, checklists, and tasks linked to a service (they show on its page)
-  - a stock portfolio with dividends and a 12-month dividend forecast, performance against an index, target weights with rebalancing suggestions, a research page per company, and what well-known investors hold (their 13F reports to the SEC; set the contact e-mail the SEC asks for under **Settings → Monitoring & alerts**, or `PAGE_SEC_CONTACT`)
+  - a stock portfolio with dividends and a 12-month dividend forecast, performance against an index, target weights with rebalancing suggestions, a research page per company, and what well-known investors hold (their 13F reports to the SEC; set the contact e-mail the SEC asks for under **Settings → Monitoring & alerts**, or `DASHBOARD_SEC_CONTACT`)
 
 ## Run with Docker
 
@@ -54,16 +54,16 @@ Open http://localhost:3000 and choose **Set up** to create the admin account (or
 
 **Coming from Homepage:** open the editor, choose **Import**, and pick your `services.yaml`, `bookmarks.yaml`, `settings.yaml`, `widgets.yaml` and `docker.yaml`. Your tiles show up with status checks right away (see [Editing in the browser](#editing-in-the-browser)).
 
-**The Docker socket** (mounted in `docker-compose.yml`) gives NanoDash full control of Docker: that's what start/stop actions, auto-discovery, image-update badges and one-click updates use, and it's as powerful as root on that machine. Leave the mount out and NanoDash still does everything else (tiles, checks, alerts, integrations over HTTP, the status page); you then update with `docker compose pull && docker compose up -d`. Env vars keep Homepage's `HOMEPAGE_*` names on purpose, so `{{HOMEPAGE_VAR_…}}` secrets in imported configs keep working.
+**The Docker socket** (mounted in `docker-compose.yml`) gives Dashboard full control of Docker: that's what start/stop actions, auto-discovery, image-update badges and one-click updates use, and it's as powerful as root on that machine. Leave the mount out and Dashboard still does everything else (tiles, checks, alerts, integrations over HTTP, the status page); you then update with `docker compose pull && docker compose up -d`. Env vars keep Homepage's `HOMEPAGE_*` names on purpose, so `{{HOMEPAGE_VAR_…}}` secrets in imported configs keep working.
 
 `docker-compose.yml` runs the image CI publishes to `ghcr.io/darthenigme/dashboard` (amd64 and arm64): `:latest` follows `main`, and every release also gets its version tag (`:0.6.0`). To build from source instead, swap `image:` for `build: .` and run `docker compose up -d --build`.
 
 ### Reaching services through WireGuard
 
-When NanoDash runs somewhere else than the services it watches (a VPS, a second site), it can reach them through a WireGuard tunnel. A small WireGuard client runs next to NanoDash and NanoDash shares its network, so every check, widget, integration and inventory status reaches the remote subnets with nothing to change in NanoDash. NanoDash stays unprivileged; only the WireGuard container gets `NET_ADMIN`.
+When Dashboard runs somewhere else than the services it watches (a VPS, a second site), it can reach them through a WireGuard tunnel. A small WireGuard client runs next to Dashboard and Dashboard shares its network, so every check, widget, integration and inventory status reaches the remote subnets with nothing to change in Dashboard. Dashboard stays unprivileged; only the WireGuard container gets `NET_ADMIN`.
 
-1. On your WireGuard server, create a client for NanoDash (in wg-easy: **New client**, then download its config).
-2. Save it as `wireguard/wg_confs/wg0.conf` (`wireguard/wg0.conf.example` explains each line). Set `AllowedIPs` to the remote subnets only, e.g. `10.8.0.0/24, 192.168.50.0/24`. With `0.0.0.0/0`, all of NanoDash's traffic (local services, updates, alerts) would go through the tunnel.
+1. On your WireGuard server, create a client for Dashboard (in wg-easy: **New client**, then download its config).
+2. Save it as `wireguard/wg_confs/wg0.conf` (`wireguard/wg0.conf.example` explains each line). Set `AllowedIPs` to the remote subnets only, e.g. `10.8.0.0/24, 192.168.50.0/24`. With `0.0.0.0/0`, all of Dashboard's traffic (local services, updates, alerts) would go through the tunnel.
 3. Start both files together (Docker Compose 2.24 or newer):
 
    ```sh
@@ -73,13 +73,13 @@ When NanoDash runs somewhere else than the services it watches (a VPS, a second 
 4. Use the remote addresses in your services as usual, e.g. `href: http://192.168.50.10:8080`.
 
 Good to know:
-- NanoDash's port is published by the `wg` container (a container sharing another one's network can't publish its own), so it is still at http://localhost:3000.
+- Dashboard's port is published by the `wg` container (a container sharing another one's network can't publish its own), so it is still at http://localhost:3000.
 - The Docker socket, Docker discovery and one-click updates work as before.
 - If the tunnel drops, remote services show as down and alert like any outage. To watch the tunnel itself, add the `wireguard` widget for your wg-easy server, or a `tcp` check on a host on the far side.
 - Names that only the remote side knows need their IP address, or `DNS =` in the config, which sends *every* lookup through the tunnel.
-- `docker compose exec wg wg show` shows the tunnel and its last handshake. `docker compose exec page wget -qO- http://192.168.50.10:8080` tests a remote address from NanoDash's side.
+- `docker compose exec wg wg show` shows the tunnel and its last handshake. `docker compose exec dashboard wget -qO- http://192.168.50.10:8080` tests a remote address from Dashboard's side.
 - Wake-on-LAN doesn't cross the tunnel: the magic packet is a broadcast, and WireGuard only carries routed traffic.
-- Without Docker, run `wg-quick up wg0` with the same split `AllowedIPs` on the machine that runs NanoDash.
+- Without Docker, run `wg-quick up wg0` with the same split `AllowedIPs` on the machine that runs Dashboard.
 
 ## Updating
 
@@ -88,13 +88,20 @@ Good to know:
 - **One click:** with the image from GHCR and the Docker socket mounted (as in `docker-compose.yml`), **Update to x.y.z** does the rest:
   1. downloads the new image (progress is shown)
   2. starts a short-lived helper container from it
-  3. the helper replaces the NanoDash container with the same name, volumes, ports, networks, env and labels, and waits until it is healthy
+  3. the helper replaces the Dashboard container with the same name, volumes, ports, networks, env and labels, and waits until it is healthy
   4. if the new version doesn't come up within four minutes, the old container is put back and started again
 
   Open pages notice the new version and offer a reload. Each attempt is listed under **History**.
 - **By hand:** `docker compose pull && docker compose up -d`, or for a source install `git pull && npm ci && npm run build`.
-- **Your data:** before an update hands over, and again before the new version changes the database, NanoDash copies the database to `data/snapshots/` (the newest 5 are kept). If the new version doesn't come up and the old container is put back, the old version puts that copy back too, and keeps the upgraded database next to it (`page.db.schema-v…`). An older NanoDash never runs on a database a newer one has changed: it stops with a message saying which copy to restore.
-- **Automatically:** set `updates.auto: true` to install new versions at `updates.window`. There is one attempt per version. If the release's image isn't in the registry yet, the attempt doesn't count, and NanoDash tries again at the next window.
+- **Your data:** before an update hands over, and again before the new version changes the database, Dashboard copies the database to `data/snapshots/` (the newest 5 are kept). If the new version doesn't come up and the old container is put back, the old version puts that copy back too, and keeps the upgraded database next to it (`page.db.schema-v…`). An older Dashboard never runs on a database a newer one has changed: it stops with a message saying which copy to restore.
+- **From NanoDash (0.8 and earlier):** the app is now called Dashboard. What changed for a running install:
+  - Prometheus metrics start with `dashboard_` instead of `page_`: update Grafana panels and alert rules (the dashboards in `grafana/` are updated).
+  - New API tokens start with `dashboard_`; tokens made before keep working.
+  - Docker discovery labels are `dashboard.*`; `page.*` labels keep working.
+  - Dashboard's own environment variables are `DASHBOARD_*`; `PAGE_*` is still read. `HOMEPAGE_*` variables are unchanged.
+  - Everyone signs in again once, and per-browser choices (last board, portfolio, currency…) are reset once.
+  - In `docker-compose.yml` the service and container are named `dashboard`. If you update by hand with this file, remove the old one first, so two containers don't compete for the port: `docker compose down --remove-orphans && docker compose up -d`. One-click updates keep your container's name.
+- **Automatically:** set `updates.auto: true` to install new versions at `updates.window`. There is one attempt per version. If the release's image isn't in the registry yet, the attempt doesn't count, and Dashboard tries again at the next window.
 
 ```yaml
 updates:
@@ -107,7 +114,7 @@ updates:
   image: ghcr.io/owner/page  # optional: defaults to the image the container runs
 ```
 
-The `:ro` flag on the socket mount doesn't limit what the Docker API allows, so the default mount is enough. Without the socket, NanoDash shows the manual steps instead. To publish a release, bump `version` in `package.json`, then push a matching tag (`v0.6.1`). The Docker workflow builds amd64 and arm64 on native runners, pushes the multi-arch image, and only then creates the GitHub release with generated notes. Running NanoDash instances never see a version whose image can't be pulled.
+The `:ro` flag on the socket mount doesn't limit what the Docker API allows, so the default mount is enough. Without the socket, Dashboard shows the manual steps instead. To publish a release, bump `version` in `package.json`, then push a matching tag (`v0.6.1`). The Docker workflow builds amd64 and arm64 on native runners, pushes the multi-arch image, and only then creates the GitHub release with generated notes. Running Dashboard instances never see a version whose image can't be pulled.
 
 ## Run locally
 
@@ -126,7 +133,7 @@ The end-to-end tests need the browser once: `npx playwright install chromium`.
 
 ## Configuration
 
-Config lives in `./config` (override with `HOMEPAGE_CONFIG_DIR`); history lives in `./data` (`HOMEPAGE_DATA_DIR`). Changes to the files show up in every open dashboard within a second, without a reload (set `liveReload: false` to turn this off). NanoDash watches the folder and also re-checks it every 5 seconds, for bind mounts and network shares that don't report changes. If you have the editor open when a file changes, you're asked before your view is reloaded. A broken file is reported on the page instead of crashing it.
+Config lives in `./config` (override with `HOMEPAGE_CONFIG_DIR`); history lives in `./data` (`HOMEPAGE_DATA_DIR`). Changes to the files show up in every open dashboard within a second, without a reload (set `liveReload: false` to turn this off). Dashboard watches the folder and also re-checks it every 5 seconds, for bind mounts and network shares that don't report changes. If you have the editor open when a file changes, you're asked before your view is reloaded. A broken file is reported on the page instead of crashing it.
 
 ### settings.yaml
 
@@ -181,7 +188,7 @@ alerts:
   matrixRoom: "!abcdefg:matrix.org"   # room id
   threshold: 2         # failed checks in a row before alerting
   certDays: 14         # warn this many days before an HTTPS certificate expires (0 = off)
-  title: Homelab       # sender name (Discord username, Gotify/ntfy title, `title` in the webhook's JSON); default "NanoDash"
+  title: Homelab       # sender name (Discord username, Gotify/ntfy title, `title` in the webhook's JSON); default "Dashboard"
   messages:            # optional templates (see "Alert messages")
     down: "🔴 {{service}} is DOWN ({{reason}})"
     up: "🟢 {{service}} is back after {{duration}}"
@@ -249,7 +256,7 @@ The YAML differs from Homepage's: groups and services use an explicit `name:` ke
   latitude: 48.85
   longitude: 2.35
   units: metric          # metric | imperial
-- type: resources        # the machine running NanoDash
+- type: resources        # the machine running Dashboard
   disks: ["/", "/mnt/data"]
 - type: markets
   symbols: [AAPL, ^GSPC]   # Yahoo Finance symbols (unofficial API, may be delayed or rate-limited)
@@ -323,7 +330,7 @@ Integrations marked **(experimental)** in the editor were written from the API d
 | `synology` | `url`, `username`, `password` | CPU, RAM, storage, volume status |
 | `calendar` | `sources` (`{type: ical, url}`, `{type: sonarr\|radarr, url, key}`), `days`, `timezone` | Upcoming events; more rows on bigger tiles |
 | `rss` | `urls`, `limit` | Latest headlines (links) |
-| `finance` | `period` (`month` or `year`), `chart` (`donut` or `sankey`) | NanoDash's own finance tracker: totals, category donut or money flow, monthly bars, balance (by tile size) |
+| `finance` | `period` (`month` or `year`), `chart` (`donut` or `sankey`) | Dashboard's own finance tracker: totals, category donut or money flow, monthly bars, balance (by tile size) |
 | `prometheus` | `url`, `queries`, `targets`, `range`, `username`/`password` or `token`, `headers` | Your PromQL queries as values with thresholds and sparklines; scrape targets up/down |
 | `grafana` | `url`, `token` (service account), `panels` | Firing and pending alerts, dashboards, health; panels embedded on the service page |
 | `glances` | `url`, `version` (4 or 3), `disks`, `chart`, `username`, `password` | CPU, RAM, fullest disk, temperature, load, uptime; CPU sparkline; disk list |
@@ -455,18 +462,18 @@ Without `mappings`, the widget shows the first few top-level values of the respo
 A background job checks every service that has `ping` set, every `pingInterval` seconds, even when nobody has the page open. Results go into a SQLite database in the data folder. Each tile shows the last 24 hours as bars; `tall` and `large` tiles add a latency chart.
 
 **Alerts:**
-- After `alerts.threshold` failed checks in a row, NanoDash sends a DOWN alert to every alert channel you set up. A channel that can't be reached is tried once more.
+- After `alerts.threshold` failed checks in a row, Dashboard sends a DOWN alert to every alert channel you set up. A channel that can't be reached is tried once more.
 - When the service comes back, it sends a RECOVERED alert with the outage length.
 - Use **Send** under Monitoring & alerts in Settings to check your setup. Pick **Sample: service down** or **back up** to see your templates.
 
 ### Alert messages
 
-`alerts.messages.down`, `.up` and `.notice` replace NanoDash's built-in text on every channel. Empty ones keep the built-in text. `{{name}}` is replaced by a variable, and unknown names become empty:
+`alerts.messages.down`, `.up` and `.notice` replace Dashboard's built-in text on every channel. Empty ones keep the built-in text. `{{name}}` is replaced by a variable, and unknown names become empty:
 - **Service alerts:** `service`, `status` (down, up), `reason` (e.g. HTTP 503), `duration` (outage length, e.g. 12m), `since`, `url`, `error`, `httpStatus`.
 - **Notices:** budgets, updates, certificates and thresholds pass their own fields (`service`, `version`, `category`, `value`…). `kind` is budget, update, cert or threshold.
-- **Everywhere:** `message` (NanoDash's own text), `level` (info, warn, error), `time` and `title`.
+- **Everywhere:** `message` (Dashboard's own text), `level` (info, warn, error), `time` and `title`.
 
-`alerts.webhookBody` sends your own JSON to the generic webhook instead of NanoDash's, e.g. for Slack, Mattermost or Home Assistant. Values are escaped for JSON strings, so keep the quotes around `"{{…}}"`. There, `message` is the text after templating.
+`alerts.webhookBody` sends your own JSON to the generic webhook instead of Dashboard's, e.g. for Slack, Mattermost or Home Assistant. Values are escaped for JSON strings, so keep the quotes around `"{{…}}"`. There, `message` is the text after templating.
 
 Template placeholders don't clash with secrets: only `{{HOMEPAGE_VAR_…}}` and `{{HOMEPAGE_FILE_…}}` are read from the environment.
 
@@ -596,25 +603,25 @@ Vaultwarden and other apps without a stats API can still be watched with an HTTP
 
 ### Prometheus export
 
-NanoDash can be scraped by Prometheus (or Grafana Agent, VictoriaMetrics…) at `/api/export/metrics`:
-- `page_service_up`, `page_service_latency_ms`, `page_service_uptime_ratio` (last 24 hours) and `page_service_last_check_timestamp_seconds` for every service with a status check, labelled `service`, `name` and `group`
-- per service too: `page_service_cert_days_left` (HTTPS checks), `page_service_incident_open`, `page_service_incident_started_timestamp_seconds`, `page_service_incidents_24h`, `page_service_maintenance` (planned maintenance) and `page_service_alerts_muted` (notifications muted). Uptime leaves out failed checks during maintenance
-- `page_widget_value{service, field}`: the latest value of every recorded widget field (`record: true` or thresholds)
-- `page_device_up` and `page_device_latency_ms` for every inventory device with an address, labelled `device` and `name`
-- `page_backup_last_ok`, `page_backup_last_run_timestamp_seconds` and `page_backup_last_size_bytes`
-- `page_update_available`, `page_users`, `page_sessions_active`, `page_database_size_bytes`, `page_process_uptime_seconds` and `page_process_resident_memory_bytes`
-- NanoDash's own work:
-  - widgets: `page_widget_fetch_ok`, `page_widget_fetch_duration_ms` and `page_widget_fetch_errors_total`, per `service`
-  - alerts: `page_alerts_sent_total` and `page_alerts_failed_total`, per `channel`
-  - checks: `page_checks_total{result}`, `page_monitor_pass_duration_ms`, `page_monitor_last_pass_timestamp_seconds`
-  - sign-ins: `page_logins_total`, `page_login_failures_total`
-  - `page_config_errors` (config files that failed to load)
-  - process: `page_process_cpu_seconds_total`, `page_nodejs_heap_used_bytes`, `page_nodejs_heap_total_bytes`, `page_nodejs_eventloop_lag_seconds`
-  - storage: `page_table_rows{table}`, `page_backups`, `page_backups_size_bytes`, `page_update_last_check_timestamp_seconds`
-- finance, only with `finance.exportMetrics: true` (personal data, readable by anyone with an API token or access to your Prometheus): `page_finance_account_balance{account, currency}`, `page_finance_month_income`, `page_finance_month_spending`, `page_finance_budget_used_ratio{category}`, `page_finance_goal_saved{goal}` and `page_finance_goal_target{goal}`
+Dashboard can be scraped by Prometheus (or Grafana Agent, VictoriaMetrics…) at `/api/export/metrics`:
+- `dashboard_service_up`, `dashboard_service_latency_ms`, `dashboard_service_uptime_ratio` (last 24 hours) and `dashboard_service_last_check_timestamp_seconds` for every service with a status check, labelled `service`, `name` and `group`
+- per service too: `dashboard_service_cert_days_left` (HTTPS checks), `dashboard_service_incident_open`, `dashboard_service_incident_started_timestamp_seconds`, `dashboard_service_incidents_24h`, `dashboard_service_maintenance` (planned maintenance) and `dashboard_service_alerts_muted` (notifications muted). Uptime leaves out failed checks during maintenance
+- `dashboard_widget_value{service, field}`: the latest value of every recorded widget field (`record: true` or thresholds)
+- `dashboard_device_up` and `dashboard_device_latency_ms` for every inventory device with an address, labelled `device` and `name`
+- `dashboard_backup_last_ok`, `dashboard_backup_last_run_timestamp_seconds` and `dashboard_backup_last_size_bytes`
+- `dashboard_update_available`, `dashboard_users`, `dashboard_sessions_active`, `dashboard_database_size_bytes`, `dashboard_process_uptime_seconds` and `dashboard_process_resident_memory_bytes`
+- Dashboard's own work:
+  - widgets: `dashboard_widget_fetch_ok`, `dashboard_widget_fetch_duration_ms` and `dashboard_widget_fetch_errors_total`, per `service`
+  - alerts: `dashboard_alerts_sent_total` and `dashboard_alerts_failed_total`, per `channel`
+  - checks: `dashboard_checks_total{result}`, `dashboard_monitor_pass_duration_ms`, `dashboard_monitor_last_pass_timestamp_seconds`
+  - sign-ins: `dashboard_logins_total`, `dashboard_login_failures_total`
+  - `dashboard_config_errors` (config files that failed to load)
+  - process: `dashboard_process_cpu_seconds_total`, `dashboard_nodejs_heap_used_bytes`, `dashboard_nodejs_heap_total_bytes`, `dashboard_nodejs_eventloop_lag_seconds`
+  - storage: `dashboard_table_rows{table}`, `dashboard_backups`, `dashboard_backups_size_bytes`, `dashboard_update_last_check_timestamp_seconds`
+- finance, only with `finance.exportMetrics: true` (personal data, readable by anyone with an API token or access to your Prometheus): `dashboard_finance_account_balance{account, currency}`, `dashboard_finance_month_income`, `dashboard_finance_month_spending`, `dashboard_finance_budget_used_ratio{category}`, `dashboard_finance_goal_saved{goal}` and `dashboard_finance_goal_target{goal}`
 
-The `_total` metrics are counters: they start again from zero when NanoDash restarts, so graph them with `rate()` or `increase()`.
-- `page_build_info{version}`
+The `_total` metrics are counters: they start again from zero when Dashboard restarts, so graph them with `rate()` or `increase()`.
+- `dashboard_build_info{version}`
 
 It needs an API token: create one under **Settings → Monitoring & alerts → API tokens** (admins). The token is shown once, with a ready-made `scrape_configs` block; only its hash is stored, it stops working if its admin is disabled or demoted, and it can be revoked any time.
 
@@ -623,14 +630,14 @@ scrape_configs:
   - job_name: page
     metrics_path: /api/export/metrics
     authorization:
-      credentials: page_…
+      credentials: dashboard_…
     static_configs:
       - targets: ["page.example.com"]
 ```
 
-**Grafana dashboard:** import [`grafana/nanodash.json`](grafana/nanodash.json) (Dashboards → New → Import) and pick your Prometheus data source. It shows service status over time, response times, 24-hour uptime, certificates, outages (also as annotations), inventory devices, recorded widget values, NanoDash's own backups, updates, memory and database size, its internals (widget fetches, alerts sent, checks, sign-ins, CPU) and, in a collapsed row, finance. It needs Grafana 10 or newer.
+**Grafana dashboard:** import [`grafana/dashboard.json`](grafana/dashboard.json) (Dashboards → New → Import) and pick your Prometheus data source. It shows service status over time, response times, 24-hour uptime, certificates, outages (also as annotations), inventory devices, recorded widget values, Dashboard's own backups, updates, memory and database size, its internals (widget fetches, alerts sent, checks, sign-ins, CPU) and, in a collapsed row, finance. It needs Grafana 10 or newer.
 
-For a panel on every exported metric, import [`grafana/nanodash-all-metrics.json`](grafana/nanodash-all-metrics.json) the same way. It adds service and device filters and covers what the main dashboard leaves out: maintenance and muted alerts, how long open outages have lasted, widget fetch errors, the backups kept on disk, the last update check and subscription costs.
+For a panel on every exported metric, import [`grafana/dashboard-all-metrics.json`](grafana/dashboard-all-metrics.json) the same way. It adds service and device filters and covers what the main dashboard leaves out: maintenance and muted alerts, how long open outages have lasted, widget fetch errors, the backups kept on disk, the last update check and subscription costs.
 
 ## Actions
 
@@ -643,33 +650,33 @@ Every action is confirmed first and recorded in the audit log. Only actions that
 
 ## Docker auto-discovery
 
-With `docker.discovery: true`, containers with `page.*` labels appear as services:
+With `docker.discovery: true`, containers with `dashboard.*` labels appear as services (`page.*`, their older name, still works):
 
 ```yaml
 labels:
-  page.group: Media
-  page.name: Jellyfin            # default: the container name
-  page.href: https://jellyfin.local
-  page.icon: jellyfin
-  page.description: Movies & TV
-  page.ping: "true"              # or a URL
-  page.size: wide
-  page.tab: Media
-  page.alert: "false"
-  # Any widget; without page.widget.type you get a docker widget for this container.
-  page.widget.type: customapi
-  page.widget.url: http://jellyfin:8096/System/Info/Public
+  dashboard.group: Media
+  dashboard.name: Jellyfin            # default: the container name
+  dashboard.href: https://jellyfin.local
+  dashboard.icon: jellyfin
+  dashboard.description: Movies & TV
+  dashboard.ping: "true"              # or a URL
+  dashboard.size: wide
+  dashboard.tab: Media
+  dashboard.alert: "false"
+  # Any widget; without dashboard.widget.type you get a docker widget for this container.
+  dashboard.widget.type: customapi
+  dashboard.widget.url: http://jellyfin:8096/System/Info/Public
 ```
 
 Discovered services join a YAML group with the same name, or get a new group. They're shown read-only in the editor.
 
 ## Install as an app
 
-Open the page in Chrome, Edge or Safari and choose **Install** / **Add to Home Screen**. Browsers only allow this over **HTTPS** (or on `localhost`), so put NanoDash behind your reverse proxy. Offline, the app shows the last loaded dashboard with an "Offline" badge.
+Open the page in Chrome, Edge or Safari and choose **Install** / **Add to Home Screen**. Browsers only allow this over **HTTPS** (or on `localhost`), so put Dashboard behind your reverse proxy. Offline, the app shows the last loaded dashboard with an "Offline" badge.
 
 ## Language
 
-NanoDash speaks English and French. `language: auto` (the default) follows each visitor's browser and falls back to English; `en` or `fr` sets one language for everyone. It's also under **Settings → General**. Dates, numbers and amounts follow the language too (`1 234,56 €` in French).
+Dashboard speaks English and French. `language: auto` (the default) follows each visitor's browser and falls back to English; `en` or `fr` sets one language for everyone. It's also under **Settings → General**. Dates, numbers and amounts follow the language too (`1 234,56 €` in French).
 
 Your own words stay as you wrote them (service, group and category names), and so do the values integrations report on tiles ("running", "CPU"…): thresholds and history use those labels as keys. To add a language, translate `src/i18n/fr.ts` into a new file; `npm test` checks that every text the UI shows has a translation (`node scripts/i18n-keys.mjs --missing` lists what's left).
 
@@ -725,9 +732,9 @@ Saving keeps the comments in `settings.yaml`, like the editor does.
 
 ## Backups
 
-Every night (03:00 by default) NanoDash writes one zip to `data/backups/` and keeps the newest 7. Each zip holds:
+Every night (03:00 by default) Dashboard writes one zip to `data/backups/` and keeps the newest 7. Each zip holds:
 - the config files, exactly as on disk
-- a consistent copy of the database (history, users, finance), taken safely while NanoDash runs
+- a consistent copy of the database (history, users, finance), taken safely while Dashboard runs
 - uploaded wallpapers, logos and profile pictures
 - `secret.key`, which signs sessions and encrypts two-factor secrets
 
@@ -745,11 +752,11 @@ backup:
   moduleRetentionDays: 30  # how long a turned-off app keeps its data
 ```
 
-**Turned-off apps:** when an app that holds data is turned off (finance, travel, watchlist, inventory, notes, tasks or stocks), NanoDash writes `page-module-<app>-<date>.zip` to the backup folder, with one JSON file per table. The app's data stays in the database for `moduleRetentionDays`: turn the app back on before then and nothing is lost (the archive is removed). After that, the app's data and its archive are both deleted, and the deletion is in the audit log. Nightly pruning never touches these archives. While an app is off, its background jobs (Firefly sync, recurring transactions, reminders, warranty alerts, watchlist sync) don't run.
+**Turned-off apps:** when an app that holds data is turned off (finance, travel, watchlist, inventory, notes, tasks or stocks), Dashboard writes `page-module-<app>-<date>.zip` to the backup folder, with one JSON file per table. The app's data stays in the database for `moduleRetentionDays`: turn the app back on before then and nothing is lost (the archive is removed). After that, the app's data and its archive are both deleted, and the deletion is in the audit log. Nightly pruning never touches these archives. While an app is off, its background jobs (Firefly sync, recurring transactions, reminders, warranty alerts, watchlist sync) don't run.
 
-Separately, `data/snapshots/` holds plain copies of the database taken before updates and database upgrades (see [Updating](#updating)). To use one: stop NanoDash, copy it over `data/page.db`, delete `page.db-wal` and `page.db-shm`, and start NanoDash again.
+Separately, `data/snapshots/` holds plain copies of the database taken before updates and database upgrades (see [Updating](#updating)). To use one: stop Dashboard, copy it over `data/page.db`, delete `page.db-wal` and `page.db-shm`, and start Dashboard again.
 
-**Restore:** stop NanoDash, unzip the backup, copy `config/` over your config folder and `data/` over your data folder (delete `page.db-wal` and `page.db-shm` there first), and start NanoDash again. The zip holds secrets: keep it somewhere safe.
+**Restore:** stop Dashboard, unzip the backup, copy `config/` over your config folder and `data/` over your data folder (delete `page.db-wal` and `page.db-shm` there first), and start Dashboard again. The zip holds secrets: keep it somewhere safe.
 
 ## Editing in the browser
 
@@ -781,7 +788,7 @@ On first start, create the admin account at **Set up**. Add more people under **
 auth:
   publicView: true            # false: everything requires signing in
   baseUrl: https://home.example.com   # public URL, needed for SSO behind a proxy
-  local: { enabled: true }    # username/password accounts stored in NanoDash
+  local: { enabled: true }    # username/password accounts stored in Dashboard
   providers:                  # single sign-on (callback: <baseUrl>/api/auth/oauth/<id>/callback)
     - id: authentik
       type: oidc              # oidc | google | github
@@ -789,7 +796,7 @@ auth:
       issuer: https://auth.example.com/application/o/page/
       clientId: page
       clientSecret: "{{HOMEPAGE_VAR_OIDC_SECRET}}"
-      signup: false           # only people who already have a NanoDash account may sign in
+      signup: false           # only people who already have a Dashboard account may sign in
       adminGroup: admins      # members become admins
     - { id: google, type: google, clientId: "…", clientSecret: "{{HOMEPAGE_VAR_GOOGLE_SECRET}}" }
     - { id: github, type: github, clientId: "…", clientSecret: "{{HOMEPAGE_VAR_GITHUB_SECRET}}" }
@@ -808,11 +815,11 @@ auth:
 
 **Who can sign in through SSO:** with `signup: false` (the default for Google, GitHub and OIDC), a person can sign in only if:
 - they have signed in before, or
-- the provider confirms their email and it matches an existing NanoDash user. Add the user with that email under **Users** first.
+- the provider confirms their email and it matches an existing Dashboard user. Add the user with that email under **Users** first.
 
 Everyone else is refused. Unverified emails are never used to match. LDAP and proxy logins create accounts automatically unless you set `signup: false` on them.
 
-**Proxy sign-in** trusts the `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` headers. It only does so when the request also carries the shared secret, so make sure only your proxy can reach NanoDash, and configure the proxy to add the header.
+**Proxy sign-in** trusts the `Remote-User`, `Remote-Email`, `Remote-Name` and `Remote-Groups` headers. It only does so when the request also carries the shared secret, so make sure only your proxy can reach Dashboard, and configure the proxy to add the header.
 
 **Profile:** everyone can open **Profile** from the account menu. There you can set a display name, upload a profile picture (PNG, JPEG, WebP, GIF or AVIF, up to 2 MB) and change your password if you have one. Email, role and SSO links stay with admins, because the email is what links SSO sign-ins to accounts.
 
@@ -861,7 +868,7 @@ Signed-in users get **Finance** in the header (the wallet button) and the accoun
 - **Flow:** a Sankey chart of where the money came from (income by category) and where it went (spending by category), with what was saved, or taken from savings when spending was higher. Categories under 2% are grouped as "Other". Hover a band for its amount and share.
 - **Export:** the **Export** button on the money flow (Overview and Flow) saves just the chart, cropped and on a transparent background, as a PNG image or an SVG you can edit; or a CSV of every band (source, target, amount, share). **Report (PDF)** opens a one-page summary of the period (totals, the flow, spending by category, budgets) and the print dialog: choose **Save as PDF**. The report always prints dark on white, whatever the theme. Open it any time at `/finance/report?period=2026-09` (or a year, `?period=2026`).
 - **Quick entry:** at the top of every tab. **Repeat** makes it a recurring transaction from that date. ☆ saves it as a **shortcut**: a one-tap button above the form that adds it again today, in the currency it was saved in. Remove a shortcut with its ×.
-- **Transactions:** quick entry at the top, search and filter, edit and delete. **Export CSV** downloads the period with the current filters. **All** downloads every transaction, and **JSON** gives the same data as JSON. The CSV opens in Excel and imports back into NanoDash as is. Text starting with `=`, `+`, `-` or `@` gets a leading `'`, so spreadsheets don't run it as a formula.
+- **Transactions:** quick entry at the top, search and filter, edit and delete. **Export CSV** downloads the period with the current filters. **All** downloads every transaction, and **JSON** gives the same data as JSON. The CSV opens in Excel and imports back into Dashboard as is. Text starting with `=`, `+`, `-` or `@` gets a leading `'`, so spreadsheets don't run it as a formula.
 - **Accounts:** bank accounts, cash, cards and savings, each with its balance (opening balance plus its transactions) and a 12-month balance line. Accounts named by Firefly III or a CSV import appear by themselves. **Transfer** moves money between two of your accounts (asking for the amount received when their currencies differ): it changes both balances but is never income or spending, and deleting one side deletes both. The **account picker** in the header shows one account's totals, charts and transactions; quick entry adds to the account you're viewing (or the last one used), and a CSV import can go into an account. Renaming an account renames it on its transactions; accounts with transactions can be archived, empty ones deleted.
 - **Currency:** the picker in the header shows everything in another currency, remembered per browser. Transactions in other currencies are converted at the latest ECB reference rates (via Frankfurter, no key, cached 6 hours and kept for offline use). Budgets are converted too. New transactions and imports use the currency being shown. A currency without an ECB rate is listed but left out of the totals, and the page says how many transactions that affects.
 - **Plan:**
@@ -874,7 +881,7 @@ Signed-in users get **Finance** in the header (the wallet button) and the accoun
   - Cards show the price, the billing cycle and the next renewal; the totals show what they cost per month and per year in the currency shown, and per category.
   - **Remind me N days before** sends a notice through your alert channels before each renewal, once per renewal. A **cancel by** date (a trial ending, a notice period) gets its own reminder.
   - **Track a recurring payment** turns an existing one from the Plan into a subscription (the card icon there does the same). Pausing stops it adding transactions; **End** stops it after today.
-  - The webhook receives `{ kind: "subscription", level, message, subscription, date, days, amount, currency, url }`. With `exportMetrics`, `page_finance_subscription_monthly_cost` gives each running one's monthly cost.
+  - The webhook receives `{ kind: "subscription", level, message, subscription, date, days, amount, currency, url }`. With `exportMetrics`, `dashboard_finance_subscription_monthly_cost` gives each running one's monthly cost.
 - **Savings:**
   - Goals with a target and an optional deadline. Each shows what is put aside, the share reached, and how much a month it takes to make the deadline.
   - **Put aside** and **Take out**, or the **Savings** button in the header, record moves between your own pots. They are not spending, so they stay out of the totals and charts.
@@ -882,7 +889,7 @@ Signed-in users get **Finance** in the header (the wallet button) and the accoun
   - **Subcategories:** put a category under another one (Food › Restaurants), one level deep. A subcategory without its own colour shows as its parent in the charts; its spending counts towards the parent's budget as well as its own. Filtering transactions by a parent includes its subcategories. Deleting a parent moves its subcategories to the top level.
   - **Rules:** "description contains NETFLIX → Subscriptions" (or starts with, is exactly, or a regular expression, optionally for one account only). A transaction added without a category, by hand, from a CSV or Excel import, from Firefly III or by a recurring payment, gets the category of the first rule that matches; a category it already has is kept. Reorder rules to decide which wins, try a description to see which one matches, and **Apply to uncategorised transactions** to fill in older ones. The import preview marks the categories a rule chose with ✦.
 - **Import:**
-  - Upload a bank CSV or Excel (.xlsx) export and match its columns. For Excel, the first sheet with data is read, and dates and amounts are taken as Excel stores them. Old .xls and .ods files need saving as .xlsx or .csv first. NanoDash guesses them from English and French headers and handles decimal commas, day-first dates and debit/credit columns.
+  - Upload a bank CSV or Excel (.xlsx) export and match its columns. For Excel, the first sheet with data is read, and dates and amounts are taken as Excel stores them. Old .xls and .ods files need saving as .xlsx or .csv first. Dashboard guesses them from English and French headers and handles decimal commas, day-first dates and debit/credit columns.
   - The mapping is remembered.
   - Importing the same file again adds nothing.
 
@@ -903,15 +910,15 @@ Add a `finance` widget to a tile to see it on the dashboard; bigger tiles show m
 **Travel** (in the Apps menu) keeps track of where you've been:
 - **Map:** a dotted globe that slowly turns (drag it, or pick a country) with the countries you've visited in your accent colour, the ones you want to visit outlined, and the cities you've been to glowing. **Flat map** shows the same as a world map. Pick a country to mark it as visited, lived there or want to go, and see your trips there.
 - **Stats:** countries out of 195 (UN members and the two observers) and the share of the world, continents, cities, trips, days away this year, and your longest trip.
-- **Trips:** a name, dates, the stops in order (search a city, or add a whole country), a rating, notes, and who came along. Companions (other NanoDash users) see the trip on their own map and in their stats; only you can change it, and they can remove it from their list.
+- **Trips:** a name, dates, the stops in order (search a city, or add a whole country), a rating, notes, and who came along. Companions (other Dashboard users) see the trip on their own map and in their stats; only you can change it, and they can remove it from their list.
 - **Places:** every country and city you've marked, with search to add more.
 
-Each person has their own log. It needs the `travel` permission, which signed-in users have by default (see `auth.userPermissions`). City search uses Open-Meteo's free place search through NanoDash; everything else (the map included) works offline. Country flags use the Twemoji Country Flags font (Twemoji graphics by Twitter, CC-BY 4.0) so they also show on Windows.
+Each person has their own log. It needs the `travel` permission, which signed-in users have by default (see `auth.userPermissions`). City search uses Open-Meteo's free place search through Dashboard; everything else (the map included) works offline. Country flags use the Twemoji Country Flags font (Twemoji graphics by Twitter, CC-BY 4.0) so they also show on Windows.
 
 ## Watchlist and reading list
 
 **Watchlist** (in the Apps menu) keeps the books, movies, shows and games you want to get to:
-- **Add:** pick the kind and type a title. For books, NanoDash searches Open Library as you type: pick one to get its cover, author, year and page count. Everything else you type yourself.
+- **Add:** pick the kind and type a title. For books, Dashboard searches Open Library as you type: pick one to get its cover, author, year and page count. Everything else you type yourself.
 - **Statuses:** in progress, planned, finished and dropped, each with its own tab, and a filter by kind. Starting something records the date; finishing it records that too and fills in the progress.
 - **Each item:** progress (pages, episodes, minutes or hours, shown on the cover while in progress), a rating out of 5, and notes.
 - **Stats:** what you're on, what's planned, what you finished this year by kind, and the pages read.
@@ -953,27 +960,27 @@ In Docker, a broadcast only reaches your LAN with `network_mode: host`; on a bri
 
 ### Claude and other MCP clients
 
-NanoDash serves your task boards as an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, so Claude can add, change, move, complete and delete your tasks. It runs on your Claude plan: NanoDash never calls Claude itself, so no API key is involved. The **Connect Claude** button (the robot, in **Tasks**) has both setups.
+Dashboard serves your task boards as an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, so Claude can add, change, move, complete and delete your tasks. It runs on your Claude plan: Dashboard never calls Claude itself, so no API key is involved. The **Connect Claude** button (the robot, in **Tasks**) has both setups.
 
 The tools are `list_boards`, `get_board`, `get_task`, `search_tasks`, `add_task`, `update_task`, `move_task`, `complete_task`, `delete_task` and `task_summary`. Boards, columns and lanes can be named by id or by name. They go through the same checks as the page, so the same limits and rules apply. A board already open in the browser shows Claude's changes on its next refresh. Claude only ever reaches the boards of the person who connected it, and needs the `tasks` permission.
 
 **Claude Code (or any MCP client that takes a header):** in **Connect Claude**, **Create token** (shown once), then run the command it gives you:
 
 ```sh
-claude mcp add --transport http nanodash http://<host>:3000/api/mcp --header "Authorization: Bearer page_…"
+claude mcp add --transport http dashboard http://<host>:3000/api/mcp --header "Authorization: Bearer dashboard_…"
 ```
 
-**claude.ai, on the web and the phone apps:** claude.ai connects from Anthropic's servers, so NanoDash must be reachable from the internet over HTTPS (see below). Then:
+**claude.ai, on the web and the phone apps:** claude.ai connects from Anthropic's servers, so Dashboard must be reachable from the internet over HTTPS (see below). Then:
 
 1. Set `auth.baseUrl` to the public address (e.g. `https://dash.example.com`). The OAuth addresses are built from it.
 2. In claude.ai, **Settings → Connectors → Add custom connector**, with the URL `https://dash.example.com/api/mcp`. Leave the OAuth fields empty.
-3. claude.ai sends you to NanoDash: sign in if needed, and **Allow**. The connector then works in every Claude app signed in to your account.
+3. claude.ai sends you to Dashboard: sign in if needed, and **Allow**. The connector then works in every Claude app signed in to your account.
 
-Behind the scenes, NanoDash is a small OAuth 2.1 authorization server: `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` for discovery, `/api/oauth/register` for dynamic client registration, the consent page at `/oauth/authorize`, and `/api/oauth/token`. Codes are used once, last 10 minutes and need PKCE (S256). The token an app receives is a tasks token like the ones above, named after the app. There are no refresh tokens: the token works until you revoke it.
+Behind the scenes, Dashboard is a small OAuth 2.1 authorization server: `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` for discovery, `/api/oauth/register` for dynamic client registration, the consent page at `/oauth/authorize`, and `/api/oauth/token`. Codes are used once, last 10 minutes and need PKCE (S256). The token an app receives is a tasks token like the ones above, named after the app. There are no refresh tokens: the token works until you revoke it.
 
 **Revoking:** in **Connect Claude**, or for admins, everyone's under **Settings → Monitoring & alerts → API tokens**. After a revoke, claude.ai has to be connected again. A Claude token can't read the Prometheus export, and a metrics token can't reach the boards. Registrations, approvals and refusals are in the audit log.
 
-#### Reaching NanoDash from the internet
+#### Reaching Dashboard from the internet
 
 Any HTTPS reverse proxy works. Two that need no open port:
 
@@ -1000,7 +1007,7 @@ ingress:
 - **Watched:** symbols to follow without owning them.
 - **Research page** (search a company, or click a holding): price over 1 month to all time, market value, P/E, P/S, P/B, free-cash-flow and dividend yields, net debt, and charts of revenue, net income, earnings per share, free cash flow, margins, EBITDA, cash and debt, share count, return on equity and dividend per share, by year or by quarter where Yahoo has quarters. Funds and indexes show their price only.
 
-Yahoo's endpoints are unofficial: NanoDash keeps the last answer to every request in its database and shows it when Yahoo doesn't respond, and a symbol Yahoo no longer knows is valued at the last price you paid, with a notice. Prices are kept for 15 minutes, company figures for 12 hours.
+Yahoo's endpoints are unofficial: Dashboard keeps the last answer to every request in its database and shows it when Yahoo doesn't respond, and a symbol Yahoo no longer knows is valued at the last price you paid, with a notice. Prices are kept for 15 minutes, company figures for 12 hours.
 
 ## Keyboard
 

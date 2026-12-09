@@ -70,6 +70,22 @@ describe("action metadata", () => {
     expect(new Set(withActions)).toEqual(ACTION_TYPES);
   });
 
+  it("each integration's form offers every setting its schema takes", async () => {
+    const { integrations } = await import("@/integrations");
+    const { integrationFields } = await import("@/integrations/fields");
+    // Cloud APIs: the URL has a default and is only there for tests.
+    const unlisted: Record<string, string[]> = { tailscale: ["url"], cloudflare: ["url"] };
+    expect(Object.keys(integrationFields).sort()).toEqual(Object.keys(integrations).sort());
+    const gaps = Object.entries(integrations).flatMap(([type, i]) => {
+      const shape = (i.schema as { shape?: Record<string, unknown> }).shape ?? {};
+      const offered = new Set([...integrationFields[type].fields.map((f) => f.key), ...(unlisted[type] ?? [])]);
+      return Object.keys(shape).filter((k) => !offered.has(k)).map((k) => `${type}.${k}`);
+    });
+    expect(gaps).toEqual([]);
+    const twice = Object.entries(integrationFields).filter(([, s]) => new Set(s.fields.map((f) => f.key)).size !== s.fields.length);
+    expect(twice.map(([type]) => type)).toEqual([]);
+  });
+
   it("STABLE_TYPES only names integrations that exist", async () => {
     const { integrations } = await import("@/integrations");
     const { STABLE_TYPES } = await import("@/integrations/fields");

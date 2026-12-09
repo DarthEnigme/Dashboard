@@ -16,7 +16,7 @@ import { big, percent, shares, stockHref } from "./format";
 import { Card, Stat } from "./parts";
 import { SymbolIcon } from "./SymbolIcon";
 
-const INVESTOR_KEY = "page.stocks.investor";
+const INVESTOR_KEY = "dashboard.stocks.investor";
 const usd = (n: number) => `${big(n)} $`;
 
 /** How a holding moved since the quarter before. */

@@ -20,8 +20,8 @@ interface WatchState {
 }
 
 // Route handlers can be bundled separately (and re-evaluated in dev), so the state lives on globalThis.
-const g = globalThis as typeof globalThis & { __pageConfigWatch?: WatchState };
-const state: WatchState = (g.__pageConfigWatch ??= { emitter: new EventEmitter().setMaxListeners(0), mtimes: new Map(), pending: new Map() });
+const g = globalThis as typeof globalThis & { __dashboardConfigWatch?: WatchState };
+const state: WatchState = (g.__dashboardConfigWatch ??= { emitter: new EventEmitter().setMaxListeners(0), mtimes: new Map(), pending: new Map() });
 
 const DEBOUNCE_MS = 250;
 const POLL_MS = 5000;

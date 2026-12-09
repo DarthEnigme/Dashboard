@@ -1,12 +1,12 @@
 // Rollback drill: runs the real one-click update on Docker with a release that fails on purpose,
-// and checks that NanoDash comes back as it was, with its database restored.
+// and checks that Dashboard comes back as it was, with its database restored.
 //
 //   npm run drill:rollback                  # with a small database made for the drill
 //   npm run drill:rollback -- --db data/page.db   # with a COPY of a real database (never the file itself)
 //   add --keep to leave the containers, images and files behind for a look
 //
 // What it does:
-//   1. starts a registry on localhost:5000 and a release feed (PAGE_UPDATE_FEED) announcing 0.6.1-drill.2
+//   1. starts a registry on localhost:5000 and a release feed (DASHBOARD_UPDATE_FEED) announcing 0.6.1-drill.2
 //   2. builds image A (this working tree, 0.6.1-drill.1) and image B (the same with an extra database
 //      migration and a healthcheck that always fails), and pushes both
 //   3. runs A with the Docker socket on a copy of the database, signs in, and installs B from Settings → Updates
@@ -24,10 +24,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = "localhost:5000";
-const IMAGE = `${REGISTRY}/nanodash-drill`;
+const IMAGE = `${REGISTRY}/dashboard-drill`;
 const FROM = "0.6.1-drill.1";
 const TO = "0.6.1-drill.2";
-const NAME = "nanodash-drill";
+const NAME = "dashboard-drill";
 const PORT = 3999;
 const FEED_PORT = 4011;
 const USER = "drill";
@@ -62,7 +62,7 @@ function hashPassword(password) {
   return ["scrypt", 16384, 8, 1, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
 
-/** A database as an older NanoDash left it (no schema version), or a copy of the one given. */
+/** A database as an older Dashboard left it (no schema version), or a copy of the one given. */
 function prepareDb(dataDir) {
   const file = path.join(dataDir, "page.db");
   if (dbArg) {
@@ -112,7 +112,7 @@ function copyTree(dir) {
 
 function buildImages(work) {
   log(`building image A (${FROM}) from the working tree…`);
-  dockerLoud("build", "-t", `${IMAGE}:${FROM}`, "--build-arg", `PAGE_VERSION=${FROM}`, "--build-arg", `PAGE_IMAGE=${IMAGE}`, ROOT);
+  dockerLoud("build", "-t", `${IMAGE}:${FROM}`, "--build-arg", `DASHBOARD_VERSION=${FROM}`, "--build-arg", `DASHBOARD_IMAGE=${IMAGE}`, ROOT);
 
   log(`building image B (${TO}): one more migration, and a healthcheck that always fails…`);
   const tree = path.join(work, "tree-b");
@@ -124,7 +124,7 @@ function buildImages(work) {
   fs.writeFileSync(dbTs, patched);
   const dockerfile = path.join(tree, "Dockerfile");
   fs.writeFileSync(dockerfile, fs.readFileSync(dockerfile, "utf8").replace(/^HEALTHCHECK .*$/m, "HEALTHCHECK --interval=15s --timeout=2s --start-period=0s --retries=1 CMD exit 1"));
-  dockerLoud("build", "-t", `${IMAGE}:${TO}`, "--build-arg", `PAGE_VERSION=${TO}`, "--build-arg", `PAGE_IMAGE=${IMAGE}`, tree);
+  dockerLoud("build", "-t", `${IMAGE}:${TO}`, "--build-arg", `DASHBOARD_VERSION=${TO}`, "--build-arg", `DASHBOARD_IMAGE=${IMAGE}`, tree);
 
   for (const tag of [FROM, TO]) dockerLoud("push", `${IMAGE}:${tag}`);
 }
@@ -133,7 +133,7 @@ function buildImages(work) {
 function startFeed() {
   const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
-    if (req.url?.startsWith("/repos/drill/nanodash/releases")) {
+    if (req.url?.startsWith("/repos/drill/dashboard/releases")) {
       res.end(JSON.stringify([{ tag_name: `v${TO}`, body: "Rollback drill: this release fails its healthcheck.", html_url: "http://drill", published_at: new Date().toISOString(), draft: false, prerelease: false }]));
     } else {
       res.statusCode = 404;
@@ -180,12 +180,12 @@ async function api(cookie, method, url, body) {
 function cleanup(work, feed) {
   feed?.close();
   if (keep) {
-    log(`kept everything: container ${NAME}, registry nanodash-drill-registry, files in ${work}`);
+    log(`kept everything: container ${NAME}, registry dashboard-drill-registry, files in ${work}`);
     return;
   }
   const leftovers = (tryDocker("ps", "-aq", "--filter", `name=${NAME}`) ?? "").split(/\s+/).filter(Boolean);
   for (const id of leftovers) tryDocker("rm", "-f", id);
-  tryDocker("rm", "-f", "nanodash-drill-registry");
+  tryDocker("rm", "-f", "dashboard-drill-registry");
   for (const tag of [FROM, TO]) tryDocker("rmi", "-f", `${IMAGE}:${tag}`);
   fs.rmSync(work, { recursive: true, force: true });
 }
@@ -195,7 +195,7 @@ async function main() {
   if (tryDocker("ps", "-aq", "--filter", `name=^${NAME}$`)) throw new Error(`a container named ${NAME} already exists (an earlier --keep run?): remove it first`);
   if (dbArg && !fs.existsSync(dbArg)) throw new Error(`no database at ${dbArg}`);
 
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "nanodash-drill-"));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "dashboard-drill-"));
   const dataDir = path.join(work, "data");
   const configDir = path.join(work, "config");
   fs.mkdirSync(dataDir);
@@ -203,14 +203,14 @@ async function main() {
   // The container runs as uid 1000; on Linux the host directories must be writable for it.
   fs.chmodSync(dataDir, 0o777);
   fs.chmodSync(configDir, 0o777);
-  fs.writeFileSync(path.join(configDir, "settings.yaml"), `title: Rollback drill\nupdates:\n  check: false\n  repo: drill/nanodash\n  image: ${IMAGE}\n`);
+  fs.writeFileSync(path.join(configDir, "settings.yaml"), `title: Rollback drill\nupdates:\n  check: false\n  repo: drill/dashboard\n  image: ${IMAGE}\n`);
 
   let feed;
   try {
     const before = prepareDb(dataDir);
     log(`database ready (${dbArg ? `copy of ${dbArg}` : "made for the drill"}): ${Object.entries(before).map(([t, n]) => `${t} ${n}`).join(", ")}`);
 
-    if (!tryDocker("ps", "-q", "--filter", "name=^nanodash-drill-registry$")) docker("run", "-d", "--name", "nanodash-drill-registry", "-p", "5000:5000", "registry:2");
+    if (!tryDocker("ps", "-q", "--filter", "name=^dashboard-drill-registry$")) docker("run", "-d", "--name", "dashboard-drill-registry", "-p", "5000:5000", "registry:2");
     feed = await startFeed();
     buildImages(work);
 
@@ -223,7 +223,7 @@ async function main() {
       "-v", "/var/run/docker.sock:/var/run/docker.sock",
       "--group-add", "0",
       "--add-host", "host.docker.internal:host-gateway",
-      "-e", `PAGE_UPDATE_FEED=http://host.docker.internal:${FEED_PORT}`,
+      "-e", `DASHBOARD_UPDATE_FEED=http://host.docker.internal:${FEED_PORT}`,
       `${IMAGE}:${FROM}`,
     );
     await waitFor("image A to answer", up, 120_000);
@@ -231,7 +231,7 @@ async function main() {
     const cookie = await signIn();
     const status = await api(cookie, "POST", "/api/update/check");
     if (!status.available) throw new Error(`the update check didn't offer ${TO}: ${JSON.stringify({ latest: status.latest, error: status.error, preflight: status.preflight })}`);
-    if (!status.preflight?.canApply) throw new Error(`NanoDash can't update itself here: ${status.preflight?.reason}`);
+    if (!status.preflight?.canApply) throw new Error(`Dashboard can't update itself here: ${status.preflight?.reason}`);
     log(`installing ${TO} from Settings → Updates (it will fail its healthcheck)…`);
     await api(cookie, "POST", "/api/update/apply", { version: TO });
 

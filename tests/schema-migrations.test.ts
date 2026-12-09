@@ -8,13 +8,13 @@ import { bootId, reconcilePendingUpdate, updateHistory } from "@/lib/update/appl
 import { readJournal, writeJournal, type Journal } from "@/lib/update/journal";
 import { buildInfo } from "@/lib/version";
 
-const g = globalThis as typeof globalThis & { __pageDb?: DatabaseSync; __pageDbSchema?: number };
+const g = globalThis as typeof globalThis & { __dashboardDb?: DatabaseSync; __dashboardDbSchema?: number };
 const FILE = path.join(DATA_DIR, "page.db");
 
 /** Close the shared handle and remove every database file, so the next db() opens from scratch. */
 function reset() {
-  g.__pageDb?.close();
-  g.__pageDb = undefined;
+  g.__dashboardDb?.close();
+  g.__dashboardDb = undefined;
   fs.rmSync(DATA_DIR, { recursive: true, force: true });
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -56,8 +56,8 @@ const journal = (over: Partial<Journal> = {}): Journal => ({ from: "0.6.0", from
 
 /** The newer version's leftovers: one more user, a newer schema, and (0.6.0 style) the record in app_meta. */
 function upgradedByNewerVersion(legacyPending?: Journal) {
-  g.__pageDb!.close();
-  g.__pageDb = undefined;
+  g.__dashboardDb!.close();
+  g.__dashboardDb = undefined;
   const d = new DatabaseSync(FILE);
   d.exec(`INSERT INTO users (username, created_at) VALUES ('after-update', 2); PRAGMA user_version = ${SCHEMA_VERSION + 1};`);
   if (legacyPending) d.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('update.pending', ?)").run(JSON.stringify(legacyPending));
@@ -71,8 +71,8 @@ describe("schema migrations", () => {
     reset();
     db();
     // As a dev server keeps its handle while the code changes: the handle was opened by code one step behind.
-    g.__pageDbSchema = SCHEMA_VERSION - 1;
-    const before = g.__pageDb;
+    g.__dashboardDbSchema = SCHEMA_VERSION - 1;
+    const before = g.__dashboardDb;
     const after = db();
     expect(after === before).toBe(false);
     expect(db() === after).toBe(true);
@@ -117,13 +117,13 @@ describe("schema migrations", () => {
     reset();
     legacyDb();
     db();
-    g.__pageDb!.close();
-    g.__pageDb = undefined;
+    g.__dashboardDb!.close();
+    g.__dashboardDb = undefined;
     expect(version()).toBe(SCHEMA_VERSION);
     expect(fs.readdirSync(SNAPSHOT_DIR)).toHaveLength(1);
   });
 
-  it("refuses to start on a database a newer NanoDash upgraded", () => {
+  it("refuses to start on a database a newer Dashboard upgraded", () => {
     reset();
     const d = new DatabaseSync(FILE);
     d.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY); PRAGMA user_version = ${SCHEMA_VERSION + 1};`);
@@ -231,8 +231,8 @@ describe("schema migrations", () => {
     reset();
     db().prepare("INSERT INTO users (username, created_at) VALUES ('from-snapshot', 1)").run();
     const snapshot = snapshotDb("pre-update", db());
-    g.__pageDb!.close();
-    g.__pageDb = undefined;
+    g.__dashboardDb!.close();
+    g.__dashboardDb = undefined;
     // The power went out between the two renames: the copy is in place as .restoring, page.db is gone.
     fs.renameSync(FILE, `${FILE}.schema-v9-1`);
     fs.copyFileSync(snapshot, `${FILE}.restoring`);
@@ -243,8 +243,8 @@ describe("schema migrations", () => {
   it("drops a leftover restore copy when the database is still there", () => {
     reset();
     db().prepare("INSERT INTO users (username, created_at) VALUES ('live', 1)").run();
-    g.__pageDb!.close();
-    g.__pageDb = undefined;
+    g.__dashboardDb!.close();
+    g.__dashboardDb = undefined;
     fs.writeFileSync(`${FILE}.restoring`, "stale");
     finishRestore(FILE);
     expect(fs.existsSync(`${FILE}.restoring`)).toBe(false);
@@ -255,8 +255,8 @@ describe("schema migrations", () => {
     reset();
     db().prepare("INSERT INTO users (username, created_at) VALUES ('live', 1)").run();
     const snapshot = snapshotDb("pre-update", db());
-    g.__pageDb!.close();
-    g.__pageDb = undefined;
+    g.__dashboardDb!.close();
+    g.__dashboardDb = undefined;
     fs.truncateSync(snapshot, 100);
     expect(() => restoreSnapshot(snapshot, FILE, `${FILE}.kept`)).toThrow(/damaged/);
     expect(fs.existsSync(`${FILE}.kept`)).toBe(false);

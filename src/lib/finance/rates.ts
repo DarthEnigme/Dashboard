@@ -9,8 +9,8 @@ export interface Rates {
 }
 
 const TTL = 6 * 60 * 60_000;
-const g = globalThis as typeof globalThis & { __pageRates?: Map<string, { at: number; value: Rates }> };
-const cache = (g.__pageRates ??= new Map());
+const g = globalThis as typeof globalThis & { __dashboardRates?: Map<string, { at: number; value: Rates }> };
+const cache = (g.__dashboardRates ??= new Map());
 
 /**
  * Latest rates for a base currency via Frankfurter (no key), cached for 6 hours. The last good answer is

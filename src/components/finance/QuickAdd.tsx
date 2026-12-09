@@ -12,7 +12,7 @@ import { useT } from "@/i18n/client";
 import { localDay } from "@/lib/day";
 
 const today = () => localDay();
-const ACCOUNT_KEY = "page.finance.account";
+const ACCOUNT_KEY = "dashboard.finance.account";
 
 /**
  * One-line entry: date, description, category, amount, expense/income, and how often it repeats.

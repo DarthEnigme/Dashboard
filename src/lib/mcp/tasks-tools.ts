@@ -105,10 +105,10 @@ const refuse = (message: string): CallToolResult => ({ content: [{ type: "text",
 
 export function tasksServer(userId: number, ctx: TaskToolsContext): McpServer {
   const server = new McpServer(
-    { name: "nanodash-tasks", title: "NanoDash tasks", version: ctx.version ?? "1.0.0" },
+    { name: "dashboard-tasks", title: "Dashboard tasks", version: ctx.version ?? "1.0.0" },
     {
       instructions:
-        "The signed-in person's task boards in NanoDash (kanban: boards → columns → tasks, with optional lanes as rows). " +
+        "The signed-in person's task boards in Dashboard (kanban: boards → columns → tasks, with optional lanes as rows). " +
         "Start with get_board to see columns and task ids. Boards, columns and lanes can be given by id or by name. " +
         "A task in a column marked done counts as finished; complete_task moves it there. Dates are YYYY-MM-DD in the server's time zone; " +
         "get_board and task_summary give today's date.",

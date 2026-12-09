@@ -1,5 +1,5 @@
 import { loadConfig } from "../config/load";
-import { hasAlertChannel, onlyChannels, sendNotice } from "../alerts";
+import { hasAlertChannel, notify, onlyChannels } from "../alerts";
 import { daysBefore, localDay } from "../day";
 import { ALERT_RULES, decide, read, type AlertContext, type AlertRule } from "./alerts";
 import { activeAlerts, markFired } from "./alertStore";
@@ -70,9 +70,8 @@ export async function stockAlertJob(now = new Date()) {
         }
         const message = rule.note ? `${send.message}\n${rule.note}` : send.message;
         const url = rule.symbol ? `/stocks/${encodeURIComponent(rule.symbol)}` : "/stocks";
-        const errors = await sendNotice(onlyChannels(settings.alerts, rule.channels), { kind: "stock", level: send.level, message, url, symbol: rule.symbol ?? "" });
-        // Not sent: try again next time.
-        if (!errors.length) markFired(rule, key, true);
+        // Not sent anywhere: try again next time.
+        if (await notify(onlyChannels(settings.alerts, rule.channels), { kind: "stock", level: send.level, message, url, symbol: rule.symbol ?? "" })) markFired(rule, key, true);
       }),
     );
   }

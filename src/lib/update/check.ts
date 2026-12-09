@@ -2,6 +2,7 @@ import { httpJson } from "../http";
 import { getAppMeta, setAppMeta } from "../db";
 import type { Settings } from "../config/schema";
 import { buildInfo, type BuildInfo } from "../version";
+import { ownEnv } from "@/lib/env";
 
 export interface Release {
   /** "0.3.1" for stable, "main@abc1234" for edge. */
@@ -45,8 +46,8 @@ export function compareSemver(a: string, b: string): number {
   return x.pre < y.pre ? -1 : 1;
 }
 
-/** GitHub API base; PAGE_UPDATE_FEED points tests (and mirrors) elsewhere. */
-const apiBase = () => (process.env.PAGE_UPDATE_FEED ?? "https://api.github.com").replace(/\/+$/, "");
+/** GitHub API base; DASHBOARD_UPDATE_FEED points tests (and mirrors) elsewhere. */
+const apiBase = () => (ownEnv("UPDATE_FEED") ?? "https://api.github.com").replace(/\/+$/, "");
 
 export const updateRepo = (cfg: Settings["updates"]) => cfg.repo || buildInfo().repo;
 
@@ -66,7 +67,7 @@ interface GhCommit {
   commit: { message: string; committer?: { date?: string } };
 }
 
-const headers = { Accept: "application/vnd.github+json", "User-Agent": "nanodash" };
+const headers = { Accept: "application/vnd.github+json", "User-Agent": "dashboard" };
 
 /** The newest release (stable) or commit on main (edge), and whether it is newer than this build. */
 export async function checkForUpdate(cfg: Settings["updates"], current = buildInfo()): Promise<UpdateStatus> {

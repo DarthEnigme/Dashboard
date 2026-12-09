@@ -56,7 +56,7 @@ export async function POST(req: Request) {
         else error = r.error;
       }
     } catch (e) {
-      console.error("[nanodash] LDAP login failed:", e);
+      console.error("[dashboard] LDAP login failed:", e);
       return fail("The directory server could not be reached", 502);
     }
   }
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
   if (!local?.hasPassword && !auth.ldap.enabled) await burnPasswordCheck(password);
   if (!user || user.disabled) {
     recordFailure(limitKey);
-    count("page_login_failures_total");
+    count("dashboard_login_failures_total");
     recordFailure(userKey);
     users.audit(name, "login-failed", { method: local?.hasPassword ? "local" : auth.ldap.enabled ? "ldap" : "local" });
     return fail(user?.disabled ? "This account is disabled." : error);
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ twoFactor: true, ticket });
   }
   users.audit(user.username, "login", { method });
-  count("page_logins_total");
+  count("dashboard_logins_total");
   const res = NextResponse.json({ ok: true });
   await startSession(res, req, user.id, method, !!remember);
   return res;

@@ -21,9 +21,9 @@ export async function register() {
     type App = import("./lib/config/schema").App;
     try {
       const outcome = reconcilePendingUpdate();
-      if (outcome) void announceUpdateOutcome(outcome).catch((e) => console.warn("[nanodash] could not send the update notice:", e));
+      if (outcome) void announceUpdateOutcome(outcome).catch((e) => console.warn("[dashboard] could not send the update notice:", e));
     } catch (e) {
-      console.warn("[nanodash] could not record the last update:", e);
+      console.warn("[dashboard] could not record the last update:", e);
     }
     startMonitor();
 

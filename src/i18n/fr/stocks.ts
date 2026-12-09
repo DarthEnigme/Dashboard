@@ -1,6 +1,6 @@
 /** French for the Stocks app: the texts only its pages and its server code use. */
 export const stocks: Record<string, string> = {
-  "A CSV or Excel export from Degiro, Trade Republic, Trading 212, Interactive Brokers, or NanoDash itself. Importing a file twice adds nothing.": "Un export CSV ou Excel de Degiro, Trade Republic, Trading 212, Interactive Brokers ou de NanoDash lui-même. Importer deux fois le même fichier n’ajoute rien.",
+  "A CSV or Excel export from Degiro, Trade Republic, Trading 212, Interactive Brokers, or Dashboard itself. Importing a file twice adds nothing.": "Un export CSV ou Excel de Degiro, Trade Republic, Trading 212, Interactive Brokers ou de Dashboard lui-même. Importer deux fois le même fichier n’ajoute rien.",
   "API key (or key:secret)": "Clé d’API (ou clé:secret)",
   "Above": "Au-dessus",
   "Across": "En abscisse",

@@ -146,8 +146,8 @@ test.describe.serial("tasks", () => {
     await dialog.getByLabel("Token name").fill("Claude e2e");
     await dialog.getByRole("button", { name: "Create token" }).click();
     const token = (await dialog.getByLabel("Token", { exact: true }).textContent())!.trim();
-    expect(token).toMatch(/^page_/);
-    await expect(dialog.getByLabel("Command")).toContainText(`claude mcp add --transport http nanodash`);
+    expect(token).toMatch(/^dashboard_/);
+    await expect(dialog.getByLabel("Command")).toContainText(`claude mcp add --transport http dashboard`);
     await expect(dialog.getByLabel("Command")).toContainText(`/api/mcp --header "Authorization: Bearer ${token}"`);
 
     // The token works on the MCP endpoint, as Claude would use it.

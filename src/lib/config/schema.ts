@@ -80,7 +80,7 @@ export const authSchema = z
   .object({
     /** Anyone can view the dashboard (items marked users/admins still need a login). */
     publicView: z.boolean().default(true),
-    /** Public URL of NanoDash, used for OAuth redirects when behind a proxy. */
+    /** Public URL of Dashboard, used for OAuth redirects when behind a proxy. */
     baseUrl: z.string().url().optional(),
     defaultRole: z.enum(["user", "admin"]).default("user"),
     /** What every signed-in user may do; groups add more (Settings → Accounts → Groups). */
@@ -123,7 +123,7 @@ export type AuthConfig = z.infer<typeof authSchema>;
 
 export const settingsSchema = z
   .object({
-    title: z.string().default("NanoDash"),
+    title: z.string().default("Dashboard"),
     /** UI language; auto follows the browser (English when it asks for neither). */
     language: z.enum(["auto", "en", "fr"]).default("auto"),
     description: z.string().optional(),
@@ -240,11 +240,11 @@ export const settingsSchema = z
         threshold: z.number().int().min(1).default(2),
         /** Warn this many days before an HTTPS certificate of a checked service expires (0 = never). */
         certDays: z.number().int().min(0).default(14),
-        /** Sender name: Discord username, Gotify and ntfy title, `title` in the webhook's JSON (default "NanoDash"). */
+        /** Sender name: Discord username, Gotify and ntfy title, `title` in the webhook's JSON (default "Dashboard"). */
         title: z.string().optional(),
         /** Message templates with {{variables}} (see renderTemplate in lib/alerts.ts); empty keeps the built-in text. */
         messages: z.object({ down: z.string().optional(), up: z.string().optional(), notice: z.string().optional() }).optional(),
-        /** JSON body for the generic webhook, with {{variables}}; empty sends NanoDash's own JSON. */
+        /** JSON body for the generic webhook, with {{variables}}; empty sends Dashboard's own JSON. */
         webhookBody: z.string().optional(),
       })
       .prefault({}),

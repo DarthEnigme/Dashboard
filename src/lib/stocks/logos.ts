@@ -4,6 +4,7 @@ import { loadConfig } from "../config/load";
 import { sniffImage } from "../uploads";
 import { cached } from "../cache";
 import { companyOf } from "./service";
+import { ownEnv } from "@/lib/env";
 
 /**
  * Company logos, by symbol: one a person uploaded for themselves first, else one fetched for
@@ -37,7 +38,7 @@ export function imageOf(bytes: Uint8Array): Logo | null {
 export async function logoUrl(symbol: string): Promise<string | null> {
   const website = (await companyOf(symbol))?.profile?.website;
   const domain = website ? new URL(website.includes("://") ? website : `https://${website}`).hostname.replace(/^www\./, "") : null;
-  const template = process.env.PAGE_LOGO_URL ?? loadConfig().settings.stocks.logoSource;
+  const template = ownEnv("LOGO_URL") ?? loadConfig().settings.stocks.logoSource;
   if (template) return template.includes("{domain}") && !domain ? null : template.replace("{symbol}", encodeURIComponent(symbol)).replace("{domain}", domain ?? "");
   return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null;
 }

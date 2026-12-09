@@ -1,5 +1,5 @@
 import { loadConfig } from "../config/load";
-import { hasAlertChannel, sendNotice } from "../alerts";
+import { hasAlertChannel, notify } from "../alerts";
 import { summarize, type BudgetStatus } from "./aggregate";
 import { allForSummary, getMeta, listCategories, setMeta } from "./store";
 import { money } from "./format";
@@ -34,7 +34,7 @@ export async function budgetAlertJob() {
   const s = summarize(allForSummary(), listCategories(), month, currency, (await ratesForSummary(currency))?.rates);
   for (const { budget: b, mark, key } of budgetCrossings(s.budgets, level, (k) => !!getMeta(k), month)) {
     const pct = Math.round((b.spent / b.budget) * 100);
-    const errors = await sendNotice(settings.alerts, {
+    const sent = await notify(settings.alerts, {
       kind: "budget",
       level: mark === "over" ? "error" : "warn",
       message:
@@ -45,7 +45,6 @@ export async function budgetAlertJob() {
       spentCents: b.spent,
       budgetCents: b.budget,
     });
-    if (!errors.length) setMeta(key, new Date().toISOString());
-    else console.warn(`[nanodash] budget alert for ${b.name} failed: ${errors.join("; ")}`);
+    if (sent) setMeta(key, new Date().toISOString());
   }
 }

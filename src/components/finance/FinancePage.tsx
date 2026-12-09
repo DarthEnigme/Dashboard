@@ -47,7 +47,7 @@ const shift = (period: string, n: number) => {
 
 /** Offered in the currency picker besides the ones transactions use (all have ECB rates). */
 const COMMON = ["EUR", "USD", "GBP", "CHF", "CAD", "AUD", "JPY", "SEK", "NOK", "DKK", "PLN", "CZK"];
-const CURRENCY_KEY = "page.finance.currency";
+const CURRENCY_KEY = "dashboard.finance.currency";
 
 type SummaryResponse = Summary & { currencies: string[]; ratesDate: string | null };
 

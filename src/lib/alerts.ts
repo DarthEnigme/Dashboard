@@ -1,8 +1,10 @@
 import { http } from "./http";
 import type { Settings } from "./config/schema";
 import { loadConfig } from "./config/load";
+import { getAppMeta, setAppMeta } from "./db";
 import { duration } from "@/integrations/format";
 import { count } from "./stats";
+import { ownEnv } from "@/lib/env";
 
 export interface AlertState {
   failures: number;
@@ -63,7 +65,7 @@ export interface AlertPayload {
 }
 
 export function describeAlert(p: AlertPayload): string {
-  if (p.status === "test") return "Test alert from NanoDash: notifications are working.";
+  if (p.status === "test") return "Test alert from Dashboard: notifications are working.";
   if (p.status === "down") {
     const why = p.httpStatus ? `HTTP ${p.httpStatus}` : p.error ?? "no response";
     return `${p.service} is DOWN (${why}).`;
@@ -158,14 +160,30 @@ export function sendNotice(cfg: Settings["alerts"], n: Notice): Promise<string[]
 
 /**
  * Channels need absolute links (Discord refuses an embed whose link is a bare path). A path into
- * NanoDash, like /tasks?task=3, is joined to its public URL (auth.baseUrl), or left out without one.
+ * Dashboard, like /tasks?task=3, is joined to its public URL (auth.baseUrl), or left out without one.
  */
 export function absoluteLink(url: string | undefined, base = loadConfig().settings.auth.baseUrl): string | undefined {
   if (!url || /^[a-z][a-z\d+.-]*:\/\//i.test(url)) return url || undefined;
   return base && url.startsWith("/") ? `${base.replace(/\/+$/, "")}${url}` : undefined;
 }
 
-const senderName = (cfg: Settings["alerts"]) => cfg.title?.trim() || "NanoDash";
+/**
+ * Send a notice and say whether it got out: true once any channel took it, so a channel that keeps
+ * failing doesn't make the others hear it again on every retry. Failures are logged here.
+ */
+export async function notify(cfg: Settings["alerts"], n: Notice): Promise<boolean> {
+  const errors = await sendNotice(cfg, n);
+  if (errors.length) console.warn(`[dashboard] ${n.kind} notice failed: ${errors.join("; ")}`);
+  return errors.length < configuredChannels(cfg).length;
+}
+
+/** A notice sent at most once per `key` (kept in app_meta); one that got out nowhere is tried again next time. */
+export async function notifyOnce(cfg: Settings["alerts"], key: string, n: Notice): Promise<void> {
+  if (getAppMeta(key)) return;
+  if (await notify(cfg, n)) setAppMeta(key, true);
+}
+
+const senderName = (cfg: Settings["alerts"]) => cfg.title?.trim() || "Dashboard";
 
 const withCommon = (cfg: Settings["alerts"], vars: Record<string, unknown>) => ({ time: new Date().toISOString(), title: senderName(cfg), ...vars });
 
@@ -173,8 +191,8 @@ const withCommon = (cfg: Settings["alerts"], vars: Record<string, unknown>) => (
 const headerText = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=`);
 
 const PRIORITY = { gotify: { info: 3, warn: 5, error: 8 }, ntfy: { info: "3", warn: "4", error: "5" }, pushover: { info: 0, warn: 0, error: 1 } } as const;
-/** Pushover's API; PAGE_PUSHOVER_URL points tests at a mock. */
-const PUSHOVER = process.env.PAGE_PUSHOVER_URL ?? "https://api.pushover.net";
+/** Pushover's API; DASHBOARD_PUSHOVER_URL points tests at a mock. */
+const PUSHOVER = ownEnv("PUSHOVER_URL") ?? "https://api.pushover.net";
 
 /** Email through SMTP; the subject is the alert's first line. */
 async function sendEmail(cfg: NonNullable<Settings["alerts"]["email"]>, title: string, text: string, url: string | undefined, level: Level) {
@@ -197,8 +215,8 @@ async function sendEmail(cfg: NonNullable<Settings["alerts"]["email"]>, title: s
   });
   transport.close();
 }
-/** Wait before the second try; PAGE_ALERT_RETRY_MS shortens it in tests. */
-const RETRY_MS = Number(process.env.PAGE_ALERT_RETRY_MS ?? 2000);
+/** Wait before the second try; DASHBOARD_ALERT_RETRY_MS shortens it in tests. */
+const RETRY_MS = Number(ownEnv("ALERT_RETRY_MS") ?? 2000);
 const TAGS = { info: "information_source", warn: "warning", error: "rotating_light" } as const;
 
 async function deliver(
@@ -213,9 +231,9 @@ async function deliver(
   const errors: string[] = [];
   const title = senderName(cfg);
   // Counted per channel for the Prometheus export.
-  const sent = (channel: string) => count("page_alerts_sent_total", { channel });
+  const sent = (channel: string) => count("dashboard_alerts_sent_total", { channel });
   const failed = (channel: string, why: string) => {
-    count("page_alerts_failed_total", { channel });
+    count("dashboard_alerts_failed_total", { channel });
     errors.push(`${channel}: ${why}`);
   };
   const post = async (name: string, target: string, body: unknown, headers: Record<string, string> = { "Content-Type": "application/json" }) => {

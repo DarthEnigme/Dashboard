@@ -67,10 +67,10 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           # Read by the in-app updater; branch builds fall back to package.json's version.
           build-args: |
-            PAGE_VERSION=${{ startsWith(github.ref, 'refs/tags/v') && steps.meta.outputs.version || '' }}
-            PAGE_COMMIT=${{ github.sha }}
-            PAGE_REPO=${{ github.repository }}
-            PAGE_IMAGE=${{ env.IMAGE }}
+            DASHBOARD_VERSION=${{ startsWith(github.ref, 'refs/tags/v') && steps.meta.outputs.version || '' }}
+            DASHBOARD_COMMIT=${{ github.sha }}
+            DASHBOARD_REPO=${{ github.repository }}
+            DASHBOARD_IMAGE=${{ env.IMAGE }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,scope=${{ matrix.arch }},mode=max
       - name: Save the digest

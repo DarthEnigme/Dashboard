@@ -10,7 +10,7 @@ import type { Cell } from "./cells";
 import type { Naming, PartMove, TaskDraft } from "./model";
 import { refreshTasksSummary } from "./useTasksSummary";
 
-const BOARD_KEY = "page.tasks.board";
+const BOARD_KEY = "dashboard.tasks.board";
 const PATHS = { board: "boards", column: "columns", lane: "lanes" } as const;
 const boardUrl = (id?: number) => (id ? `/api/tasks?board=${id}` : "/api/tasks");
 

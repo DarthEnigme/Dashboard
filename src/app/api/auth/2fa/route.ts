@@ -37,12 +37,12 @@ export async function POST(req: Request) {
   }
   if (!ok) {
     recordFailure(limitKey);
-    count("page_login_failures_total");
+    count("dashboard_login_failures_total");
     users.audit(user.username, "login-failed", { method: "2fa" });
     return fail("Wrong code");
   }
   clearFailures(limitKey);
-  count("page_logins_total");
+  count("dashboard_logins_total");
   if (!usedRecovery) users.setTotpStep(user.id, step!);
   const method = typeof claims.method === "string" ? claims.method : "password";
   users.audit(user.username, "login", { method, twoFactor: usedRecovery ? "recovery-code" : "totp" });

@@ -45,7 +45,7 @@ export function archiveModule(app: App, now = new Date(), days = retentionDays()
   const deadline = new Date(now.getTime() + days * DAY);
   files.push({
     name: "README.txt",
-    data: `NanoDash "${app}" was turned off on ${now.toISOString()}.\n\nIts data stays in NanoDash until ${deadline.toISOString()}: turn "${app}" back on in Settings before then and nothing is lost.\nAfter that it is deleted from the database, and this archive with it. Each <table>.json holds that table's rows.\n`,
+    data: `Dashboard "${app}" was turned off on ${now.toISOString()}.\n\nIts data stays in Dashboard until ${deadline.toISOString()}: turn "${app}" back on in Settings before then and nothing is lost.\nAfter that it is deleted from the database, and this archive with it. Each <table>.json holds that table's rows.\n`,
   });
   const out = path.join(dir, name);
   // Write then rename, so a half-written zip never looks like an archive.

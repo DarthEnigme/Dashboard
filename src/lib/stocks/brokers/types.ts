@@ -2,7 +2,7 @@ import { msg } from "@/i18n";
 import type { ImportedTrade } from "../import/presets";
 
 /**
- * The brokers NanoDash can read trades from, described once: what the connect dialog asks for and
+ * The brokers Dashboard can read trades from, described once: what the connect dialog asks for and
  * says, and what a connection must carry. Pure, so the page reads it too; each broker's client is
  * in its own file.
  */

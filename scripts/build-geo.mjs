@@ -1,6 +1,6 @@
 // Builds src/lib/travel/geo.json for the travel globe: every country (code, names, continent,
 // centre) and an even lattice of land dots, each tagged with its country. Run once after changing
-// the sources: node scripts/build-geo.mjs. The output is committed; nothing here runs in NanoDash.
+// the sources: node scripts/build-geo.mjs. The output is committed; nothing here runs in Dashboard.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";

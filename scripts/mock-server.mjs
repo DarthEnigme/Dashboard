@@ -1,4 +1,4 @@
-// Fake homelab APIs for trying NanoDash without real services: `npm run mock`, then point widgets at
+// Fake homelab APIs for trying Dashboard without real services: `npm run mock`, then point widgets at
 // http://localhost:4010/<service>. Serves the test fixtures and checks each API's auth the same way
 // the real service does. /webhook records alerts; /flaky?up=0|1 toggles a service for alert testing.
 // /oidc is a minimal OpenID provider that signs in whoever GET /oidc/_as?email=… last set.
@@ -62,7 +62,7 @@ const readBody = (req) =>
     req.on("end", () => resolve(data));
   });
 
-// Yahoo Finance (Stocks app, PAGE_YAHOO_URL=http://localhost:4010/yahoo): a few symbols with steady, made-up prices.
+// Yahoo Finance (Stocks app, DASHBOARD_YAHOO_URL=http://localhost:4010/yahoo): a few symbols with steady, made-up prices.
 const yahooSymbols = {
   "MC.PA": { name: "LVMH Moët Hennessy", currency: "EUR", exchange: "Paris", base: 600, sector: "Consumer Cyclical", industry: "Luxury Goods", dividend: 6.5, isin: "FR0000121014", country: "France", website: "https://www.lvmh.com" },
   AAPL: { name: "Apple Inc.", currency: "USD", exchange: "NasdaqGS", base: 200, sector: "Technology", industry: "Consumer Electronics", dividend: 0.5, isin: "US0378331005", cusip: "037833100", country: "United States", website: "https://www.apple.com" },
@@ -158,7 +158,7 @@ const yahooSummary = (symbol) => {
   };
 };
 
-// SEC EDGAR (investors' 13F reports, PAGE_SEC_URL=http://localhost:4010/sec and PAGE_SEC_DATA_URL=…/sec-data):
+// SEC EDGAR (investors' 13F reports, DASHBOARD_SEC_URL=http://localhost:4010/sec and DASHBOARD_SEC_DATA_URL=…/sec-data):
 // Berkshire's last two reports. Like the SEC, it refuses tools that give no contact e-mail.
 const secRow = (issuer, cusip, value, shares) =>
   `<infoTable><nameOfIssuer>${issuer}</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>${cusip}</cusip><value>${value}</value><shrsOrPrnAmt><sshPrnamt>${shares}</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt></infoTable>`;
@@ -194,13 +194,13 @@ const routes = {
       .map(([symbol, s]) => ({ symbol, shortname: s.name, longname: s.name, exchDisp: s.exchange, quoteType: symbol.startsWith("^") ? "INDEX" : "EQUITY", sector: s.sector, industry: s.industry }));
     json(res, 200, { quotes });
   },
-  // GitHub API for the update checker (PAGE_UPDATE_FEED=http://localhost:4010/gh).
+  // GitHub API for the update checker (DASHBOARD_UPDATE_FEED=http://localhost:4010/gh).
   "GET /gh/repos/test/page/releases": (_q, res) =>
     json(res, 200, [
       { tag_name: "v0.9.0-rc.1", body: "pre", html_url: "https://example.com/rc", published_at: "2026-10-04T10:00:00Z", draft: false, prerelease: true },
       {
         tag_name: "v0.9.0",
-        name: "NanoDash 0.9.0",
+        name: "Dashboard 0.9.0",
         body: "## What's new\n- **Faster** dashboards\n- Fixed `ping` timeouts, see [the issue](https://example.com/issues/1)\n\nThanks to everyone who tested.",
         html_url: "https://example.com/releases/v0.9.0",
         published_at: "2026-10-03T10:00:00Z",

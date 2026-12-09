@@ -1,4 +1,4 @@
-// NanoDash self-updater. Runs in a short-lived helper container started by the old NanoDash container
+// Dashboard self-updater. Runs in a short-lived helper container started by the old Dashboard container
 // (from the NEW image, with the Docker socket mounted), because a container can't replace itself:
 //
 //   node scripts/updater.mjs <old-container-id> <new-image>
@@ -30,7 +30,7 @@ export function planRecreate(old, oldImage, newImageRef) {
   const imageLabels = ic.Labels ?? {};
 
   const config = { ...oc, Image: newImageRef };
-  // Env baked into the old image (PAGE_VERSION, NODE_ENV, PATH…) comes from the new image instead.
+  // Env baked into the old image (DASHBOARD_VERSION, NODE_ENV, PATH…) comes from the new image instead.
   config.Env = (oc.Env ?? []).filter((e) => !imageEnv.has(e));
   // Same for labels (org.opencontainers.image.version…); compose and user labels stay.
   config.Labels = Object.fromEntries(Object.entries(oc.Labels ?? {}).filter(([k, v]) => imageLabels[k] !== v));
@@ -111,7 +111,7 @@ const safeJson = (t) => {
   }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const log = (msg) => console.log(`[nanodash-updater] ${new Date().toISOString()} ${msg}`);
+const log = (msg) => console.log(`[dashboard-updater] ${new Date().toISOString()} ${msg}`);
 const q = (s) => encodeURIComponent(s);
 
 async function waitHealthy(id, call, wait, timeoutMs) {
@@ -135,7 +135,7 @@ async function waitHealthy(id, call, wait, timeoutMs) {
 
 /** `deps` replaces the Docker API and the waits in tests. */
 export async function run(oldId, newImage, { api: call = api, sleep: wait = sleep, healthTimeoutMs = HEALTH_TIMEOUT_MS } = {}) {
-  // Any failure is undone: NanoDash must never be left stopped (a container stopped through the API
+  // Any failure is undone: Dashboard must never be left stopped (a container stopped through the API
   // isn't restarted by its restart policy). Starting it again is harmless when it never stopped.
   let plan;
   let renamed = false;

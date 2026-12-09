@@ -26,8 +26,8 @@ function unauthorized(req: Request): Response {
   const meta = endpoints(publicOrigin(req)).resourceMetadata;
   return withCors(
     Response.json(
-      { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized: sign in with OAuth, or send a tasks API token as Authorization: Bearer page_…" }, id: null },
-      { status: 401, headers: { "WWW-Authenticate": `Bearer realm="page", resource_metadata="${meta}", scope="${SCOPE}"` } },
+      { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized: sign in with OAuth, or send a tasks API token as Authorization: Bearer dashboard_…" }, id: null },
+      { status: 401, headers: { "WWW-Authenticate": `Bearer realm="dashboard", resource_metadata="${meta}", scope="${SCOPE}"` } },
     ),
   );
 }

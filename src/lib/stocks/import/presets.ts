@@ -106,9 +106,9 @@ function trade(f: { date: string; kind: Kind | null; quantity: number | null; pr
 
 export const PRESETS: Preset[] = [
   {
-    // What NanoDash exports: it comes back as it left.
-    id: "nanodash",
-    label: "NanoDash",
+    // What Dashboard exports: it comes back as it left.
+    id: "dashboard",
+    label: "Dashboard",
     signature: [["date"], ["symbol"], ["kind"], ["quantity"], ["price"]],
     read: (c) => trade({ date: c("date"), kind: kindOf(c("kind")), quantity: numberOf(c("quantity")), price: numberOf(c("price")), fees: numberOf(c("fees")), symbol: c("symbol"), isin: c("isin"), name: c("name"), currency: c("currency"), id: c("id") }),
   },
@@ -231,8 +231,8 @@ export function readTrades(rows: string[][], presetId?: string): { preset: Prese
     const key = `${t.date}|${t.isin ?? t.symbol}|${t.kind}|${t.quantity}|${t.price}`;
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
-    // NanoDash's own ids come back as they were written.
-    const externalId = id ? (preset.id === "nanodash" ? id : `${preset.id}:${id}`) : `line:${crypto.createHash("sha1").update(`${key}|${n}`).digest("hex").slice(0, 20)}`;
+    // Dashboard's own ids come back as they were written.
+    const externalId = id ? (preset.id === "dashboard" ? id : `${preset.id}:${id}`) : `line:${crypto.createHash("sha1").update(`${key}|${n}`).digest("hex").slice(0, 20)}`;
     trades.push({ ...t, externalId, line });
   });
   return { preset, trades, errors };

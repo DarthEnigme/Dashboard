@@ -22,16 +22,16 @@ export interface PingRow {
 const COUNTED = "NOT (maint = 1 AND up = 0)";
 
 // One handle per process: route handlers and the monitor may load this module separately.
-const g = globalThis as typeof globalThis & { __pageDb?: DatabaseSync; __pageDbSchema?: number };
+const g = globalThis as typeof globalThis & { __dashboardDb?: DatabaseSync; __dashboardDbSchema?: number };
 
 export function db(): DatabaseSync {
   // Code with newer schema steps than the open handle (a dev server reloading changed code keeps its
   // handle): open again, so the new steps run, after their snapshot, like at a start.
-  if (g.__pageDb && g.__pageDbSchema !== SCHEMA_VERSION) {
-    g.__pageDb.close();
-    g.__pageDb = undefined;
+  if (g.__dashboardDb && g.__dashboardDbSchema !== SCHEMA_VERSION) {
+    g.__dashboardDb.close();
+    g.__dashboardDb = undefined;
   }
-  if (!g.__pageDb) {
+  if (!g.__dashboardDb) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const file = path.join(DATA_DIR, "page.db");
     finishRestore(file);
@@ -53,10 +53,10 @@ export function db(): DatabaseSync {
       }
       return s;
     };
-    g.__pageDb = d;
-    g.__pageDbSchema = SCHEMA_VERSION;
+    g.__dashboardDb = d;
+    g.__dashboardDbSchema = SCHEMA_VERSION;
   }
-  return g.__pageDb;
+  return g.__dashboardDb;
 }
 
 function open(file: string): DatabaseSync {
@@ -94,7 +94,7 @@ function migrate(d: DatabaseSync) {
 }
 
 /**
- * The database is newer than this code: a newer NanoDash migrated it. When that happened during an
+ * The database is newer than this code: a newer Dashboard migrated it. When that happened during an
  * update that was then rolled back, put back the snapshot taken before the handover (the newer file is
  * kept next to it). Otherwise refuse to start rather than run against a schema this code doesn't know.
  */
@@ -116,17 +116,17 @@ function restoreAfterRollback(d: DatabaseSync, file: string): DatabaseSync {
   d.close();
   if (!snapshot || !fs.existsSync(snapshot)) {
     throw new Error(
-      `${file} has schema version ${v}, but this NanoDash only knows up to ${SCHEMA_VERSION}: a newer NanoDash upgraded it. ` +
-        `Run that version again, or restore a copy from ${SNAPSHOT_DIR} (stop NanoDash, copy it over page.db, delete page.db-wal and page.db-shm).`,
+      `${file} has schema version ${v}, but this Dashboard only knows up to ${SCHEMA_VERSION}: a newer Dashboard upgraded it. ` +
+        `Run that version again, or restore a copy from ${SNAPSHOT_DIR} (stop Dashboard, copy it over page.db, delete page.db-wal and page.db-shm).`,
     );
   }
   const kept = `${file}.schema-v${v}-${Date.now()}`;
   restoreSnapshot(snapshot, file, kept);
-  console.warn(`[nanodash] update rolled back: restored the database from ${snapshot} (the upgraded one is kept as ${kept})`);
+  console.warn(`[dashboard] update rolled back: restored the database from ${snapshot} (the upgraded one is kept as ${kept})`);
   const restored = open(file);
   if (schemaVersion(restored) > SCHEMA_VERSION) {
     restored.close();
-    throw new Error(`The snapshot ${snapshot} is also newer than this NanoDash (schema ${SCHEMA_VERSION}).`);
+    throw new Error(`The snapshot ${snapshot} is also newer than this Dashboard (schema ${SCHEMA_VERSION}).`);
   }
   // For reconcilePendingUpdate: whatever was saved in the newer version is only in the kept file now.
   if (journal) writeJournal({ ...journal, restored: { snapshot, kept, at: new Date().toISOString() } });

@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hasAlertChannel, sendNotice } from "@/lib/alerts";
+import { hasAlertChannel, notify, sendNotice } from "@/lib/alerts";
 
 describe("gotify and ntfy channels", () => {
   let server: http.Server;
@@ -35,10 +35,10 @@ describe("gotify and ntfy channels", () => {
     expect(errors).toEqual([]);
     const gotify = got.find((g) => g.url.startsWith("/message"))!;
     expect(gotify.url).toBe("/message?token=AppTok");
-    expect(JSON.parse(gotify.body)).toEqual({ title: "NanoDash", message: "NAS: the TLS certificate expired.\nhttps://nas", priority: 8 });
+    expect(JSON.parse(gotify.body)).toEqual({ title: "Dashboard", message: "NAS: the TLS certificate expired.\nhttps://nas", priority: 8 });
     const ntfy = got.find((g) => g.url === "/homelab")!;
     expect(ntfy.body).toBe("NAS: the TLS certificate expired.");
-    expect(ntfy.headers).toMatchObject({ title: "NanoDash", priority: "5", tags: "rotating_light", click: "https://nas", authorization: "Bearer tk_1" });
+    expect(ntfy.headers).toMatchObject({ title: "Dashboard", priority: "5", tags: "rotating_light", click: "https://nas", authorization: "Bearer tk_1" });
   });
 });
 
@@ -50,8 +50,8 @@ describe("retrying a channel", () => {
     server = http.createServer((req, res) => {
       const n = (hits[req.url ?? ""] = (hits[req.url ?? ""] ?? 0) + 1);
       req.resume();
-      // /flaky fails once, /down always, /refused answers 400.
-      res.statusCode = req.url === "/flaky" ? (n === 1 ? 503 : 200) : req.url === "/down" ? 500 : 400;
+      // /flaky fails once, /down always, /ok never, /refused answers 400.
+      res.statusCode = req.url === "/flaky" ? (n === 1 ? 503 : 200) : req.url === "/down" ? 500 : req.url === "/ok" ? 200 : 400;
       res.end("{}");
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -66,6 +66,14 @@ describe("retrying a channel", () => {
     expect(hits["/flaky"]).toBe(2);
     expect(await send("/down")).toEqual(["Webhook: HTTP 500"]);
     expect(hits["/down"]).toBe(2);
+  });
+
+  it("counts a notice as sent once any channel took it", async () => {
+    const n = { kind: "test", level: "info", message: "hello" } as const;
+    const both = (webhook: string, slack: string) => notify({ threshold: 2, certDays: 14, webhook: `${base}${webhook}`, slack: `${base}${slack}` }, n);
+    expect(await both("/refused", "/ok")).toBe(true);
+    expect(await both("/refused", "/refused")).toBe(false);
+    expect(await notify({ threshold: 2, certDays: 14 }, n)).toBe(false);
   });
 
   it("does not retry what the channel refused", async () => {

@@ -113,7 +113,7 @@ export type ImportedInput = TransactionInput & { currency: string; external_id: 
 
 /**
  * Trades from an import or a broker, into one portfolio, all or none: one already there (same id at
- * its source, or a NanoDash export's `tx:<id>` of a trade in this portfolio) is skipped.
+ * its source, or a Dashboard export's `tx:<id>` of a trade in this portfolio) is skipped.
  */
 export function addImported(userId: number, portfolio: number, trades: ImportedInput[]): { added: number; skipped: number } {
   const own = ownPortfolio(userId, portfolio);

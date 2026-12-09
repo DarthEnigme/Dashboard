@@ -2,7 +2,7 @@ import { getConfig } from "./config";
 import { serviceIds } from "./config/slug";
 import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, pingsBetween, pruneHistory, setAppMeta, unrolledHours, upsertHour } from "./db";
 import { checkSpec, runCheck, type CertInfo, type PingResult } from "./checks";
-import { alertDecision, evaluate, hasAlertChannel, sendAlert, sendNotice, type AlertState } from "./alerts";
+import { alertDecision, evaluate, hasAlertChannel, notify, sendAlert, type AlertState } from "./alerts";
 import { listMaintenance, listMutes, mutedNow, quietNow, type Maintenance, type Mutes } from "./maintenance";
 import type { Service, Settings } from "./config/schema";
 import { fetchWidget } from "./widgets";
@@ -67,7 +67,7 @@ async function recordMetrics(state: MonitorState, services: { id: string; servic
       const { state: next, event } = evaluateThreshold(state.breaches.get(key) ?? { firing: false }, v, rule, now);
       state.breaches.set(key, next);
       if (!event || !alertsOn || service.alert === false) continue;
-      const errors = await sendNotice(settings.alerts, {
+      await notify(settings.alerts, {
         kind: "threshold",
         level: event === "breach" ? "warn" : "info",
         message:
@@ -80,13 +80,12 @@ async function recordMetrics(state: MonitorState, services: { id: string; servic
         value: v,
         state: event,
       });
-      if (errors.length) console.warn(`[nanodash] threshold alert for ${service.name} failed: ${errors.join("; ")}`);
     }
   });
 }
 
 /** The certificate of a service's HTTPS check, as last seen by the monitor. */
-export const certFor = (id: string): CertInfo | undefined => g.__pageMonitor?.certs.get(id);
+export const certFor = (id: string): CertInfo | undefined => g.__dashboardMonitor?.certs.get(id);
 
 /** Why a check failed, for incidents and alerts: the check's own reason beats the bare status. */
 const failureCause = (r: PingResult) => r.error ?? (r.status ? `HTTP ${r.status}` : "no response");
@@ -99,7 +98,7 @@ async function certNotice(settings: Settings, id: string, service: Service, cert
   const key = `cert.${id}`;
   if (getAppMeta<string>(key) === today) return;
   const when = cert.expires.slice(0, 10);
-  const errors = await sendNotice(settings.alerts, {
+  const sent = await notify(settings.alerts, {
     kind: "cert",
     level: cert.daysLeft < 0 ? "error" : "warn",
     message:
@@ -111,10 +110,10 @@ async function certNotice(settings: Settings, id: string, service: Service, cert
     expires: cert.expires,
     daysLeft: cert.daysLeft,
   });
-  if (!errors.length) setAppMeta(key, today);
+  if (sent) setAppMeta(key, today);
 }
 
-const g = globalThis as typeof globalThis & { __pageMonitor?: MonitorState };
+const g = globalThis as typeof globalThis & { __dashboardMonitor?: MonitorState };
 
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
   let i = 0;
@@ -166,7 +165,7 @@ async function tick(state: MonitorState): Promise<number> {
   if (Date.now() - state.lastMetrics >= settings.metricsInterval * 1000 - 1000) {
     state.lastMetrics = Date.now();
     const widgets = cfg.services.flatMap((grp, gi) => grp.services.map((s, si) => ({ id: ids[gi][si], service: s }))).filter((t) => t.service.widget);
-    metrics = recordMetrics(state, widgets, settings, mutes, oneoffs).catch((e) => console.error("[nanodash] recording metrics failed:", e));
+    metrics = recordMetrics(state, widgets, settings, mutes, oneoffs).catch((e) => console.error("[dashboard] recording metrics failed:", e));
   }
 
   await mapLimit(targets, CONCURRENCY, async ({ id, service, check }) => {
@@ -174,10 +173,10 @@ async function tick(state: MonitorState): Promise<number> {
     const now = r.at ?? Date.now();
     const { maintenance, held } = quietNow(settings.maintenance, mutes, oneoffs, id, new Date(now));
     insertPing({ service_id: id, ts: now, up: r.up ? 1 : 0, status: r.status ?? null, latency_ms: r.latencyMs ?? null, maint: maintenance ? 1 : 0 });
-    count("page_checks_total", { result: r.up ? "up" : "down" });
+    count("dashboard_checks_total", { result: r.up ? "up" : "down" });
     if (r.cert) {
       state.certs.set(id, r.cert);
-      if (!held) await certNotice(settings, id, service, r.cert).catch((e) => console.warn(`[nanodash] certificate notice for ${service.name} failed:`, e));
+      if (!held) await certNotice(settings, id, service, r.cert).catch((e) => console.warn(`[dashboard] certificate notice for ${service.name} failed:`, e));
     }
 
     // Outages are always recorded as incidents; alerts are only sent when a channel is configured.
@@ -200,7 +199,7 @@ async function tick(state: MonitorState): Promise<number> {
       error: r.error,
       httpStatus: r.error ? undefined : r.status,
     });
-    if (errors.length) console.warn(`[nanodash] alert for ${service.name} failed: ${errors.join("; ")}`);
+    if (errors.length) console.warn(`[dashboard] alert for ${service.name} failed: ${errors.join("; ")}`);
   });
   await metrics;
 
@@ -215,19 +214,19 @@ async function tick(state: MonitorState): Promise<number> {
       try {
         step();
       } catch (e) {
-        console.error(`[nanodash] ${what} maintenance failed:`, e);
+        console.error(`[dashboard] ${what} maintenance failed:`, e);
       }
     }
     // The jobs don't depend on each other: a slow sync shouldn't hold back the rest.
-    await Promise.all(state.hourly.map((job) => job().catch((e) => console.error("[nanodash] hourly job failed:", e))));
+    await Promise.all(state.hourly.map((job) => job().catch((e) => console.error("[dashboard] hourly job failed:", e))));
   }
   for (const p of state.periodic ?? []) {
     if (Date.now() - p.last < p.every()) continue;
     p.last = Date.now();
-    await p.job().catch((e) => console.error("[nanodash] periodic job failed:", e));
+    await p.job().catch((e) => console.error("[dashboard] periodic job failed:", e));
   }
-  gauge("page_monitor_pass_duration_ms", {}, Date.now() - started);
-  gauge("page_monitor_last_pass_timestamp_seconds", {}, Math.round(Date.now() / 1000));
+  gauge("dashboard_monitor_pass_duration_ms", {}, Date.now() - started);
+  gauge("dashboard_monitor_last_pass_timestamp_seconds", {}, Math.round(Date.now() / 1000));
   dropLabel("service", new Set(ids.flat()));
   // Checks start every pingInterval, however long this pass took.
   return Math.max(1000, settings.pingInterval * 1000 - (Date.now() - started));
@@ -236,35 +235,35 @@ async function tick(state: MonitorState): Promise<number> {
 /** Register a job for the monitor's hourly maintenance pass. */
 export function onHourly(job: () => Promise<void>) {
   startMonitor();
-  g.__pageMonitor!.hourly.push(job);
+  g.__dashboardMonitor!.hourly.push(job);
 }
 
 /** Register a job run every `every()` milliseconds (checked on each monitor pass, so no finer than the ping interval). */
 export function onEvery(every: () => number, job: () => Promise<void>) {
   startMonitor();
   // A monitor started by older code (dev reloads) has no list yet.
-  (g.__pageMonitor!.periodic ??= []).push({ every, last: 0, job });
+  (g.__dashboardMonitor!.periodic ??= []).push({ every, last: 0, job });
 }
 
 /** Ping every service on the configured interval, store results, track incidents and fire alerts. Idempotent. */
 export function startMonitor() {
-  if (g.__pageMonitor) return;
+  if (g.__dashboardMonitor) return;
   const state: MonitorState = { outages: new Map(), lastMaintenance: 0, hourly: [], periodic: [], certs: new Map(), lastMetrics: 0, breaches: new Map() };
-  g.__pageMonitor = state;
+  g.__dashboardMonitor = state;
   // Outages that were open when the server stopped stay open until the service is seen up again.
   try {
     // Held back if planned, or if the service is still muted (a muted outage is not planned).
     const mutes = listMutes();
     for (const i of openIncidents()) state.outages.set(i.service_id, { failures: 1, down: true, since: i.start, suppressed: !!i.planned || !!mutedNow(mutes, i.service_id) });
   } catch (e) {
-    console.warn("[nanodash] could not load open incidents:", e);
+    console.warn("[dashboard] could not load open incidents:", e);
   }
   const loop = async () => {
     let delay = 30_000;
     try {
       delay = await tick(state);
     } catch (e) {
-      console.error("[nanodash] monitor tick failed:", e);
+      console.error("[dashboard] monitor tick failed:", e);
     }
     state.timer = setTimeout(loop, delay);
     state.timer.unref?.();

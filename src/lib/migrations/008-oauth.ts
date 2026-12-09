@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 /**
- * Schema step 8: NanoDash as an OAuth authorization server for MCP clients (claude.ai's custom
+ * Schema step 8: Dashboard as an OAuth authorization server for MCP clients (claude.ai's custom
  * connectors). Clients register themselves; a person approves one, and it trades the one-time code
  * for a `tasks` API token (api_tokens), revoked like any other.
  */

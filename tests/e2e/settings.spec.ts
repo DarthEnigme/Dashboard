@@ -101,7 +101,7 @@ test.describe.serial("settings page", () => {
     await page.getByLabel("Token name").fill("Prometheus e2e");
     await page.getByRole("button", { name: "Create token" }).click();
     const token = (await page.locator("[data-token]").innerText()).trim();
-    expect(token).toMatch(/^page_/);
+    expect(token).toMatch(/^dashboard_/);
     await expect(page.getByRole("list", { name: "API tokens" })).toContainText("Prometheus e2e");
 
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -109,9 +109,9 @@ test.describe.serial("settings page", () => {
     const res = await anon.request.get("http://localhost:3300/api/export/metrics", { headers: { Authorization: `Bearer ${token}` } });
     expect(res.status()).toBe(200);
     const body = await res.text();
-    expect(body).toContain("# TYPE page_service_up gauge");
-    expect(body).toMatch(/^page_service_up\{service="[^"]+",name="[^"]+",group="[^"]+"\} [01]$/m);
-    expect(body).toContain("page_build_info");
+    expect(body).toContain("# TYPE dashboard_service_up gauge");
+    expect(body).toMatch(/^dashboard_service_up\{service="[^"]+",name="[^"]+",group="[^"]+"\} [01]$/m);
+    expect(body).toContain("dashboard_build_info");
     await anon.close();
 
     await page.getByRole("button", { name: "Revoke Prometheus e2e" }).click();

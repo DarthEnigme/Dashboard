@@ -1,6 +1,6 @@
-import { db, getAppMeta, setAppMeta } from "../db";
+import { db } from "../db";
 import { loadConfig } from "../config/load";
-import { hasAlertChannel, sendNotice } from "../alerts";
+import { hasAlertChannel, notifyOnce } from "../alerts";
 import { cached } from "../cache";
 import { runCheck, type PingResult } from "../checks";
 import { parseCsv } from "../finance/csv";
@@ -190,9 +190,8 @@ export async function warrantyJob(now = new Date()) {
   for (const d of listDevices()) {
     if (!d.warranty_until || d.warranty_until < today || d.warranty_until > limit) continue;
     const key = `warranty:${d.id}:${d.warranty_until}`;
-    if (getAppMeta(key)) continue;
     const left = Math.round((Date.parse(d.warranty_until) - Date.parse(today)) / 86_400_000);
-    const errors = await sendNotice(settings.alerts, {
+    await notifyOnce(settings.alerts, key, {
       kind: "warranty",
       level: "warn",
       message: `The warranty of ${d.name} ends ${left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`} (${d.warranty_until}).`,
@@ -200,6 +199,5 @@ export async function warrantyJob(now = new Date()) {
       until: d.warranty_until,
       days: left,
     });
-    if (!errors.length) setAppMeta(key, true);
   }
 }

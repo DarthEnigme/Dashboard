@@ -43,9 +43,9 @@ export async function checkImage(client: Client, ref: string, now = Date.now()):
   }
 }
 
-const g = globalThis as typeof globalThis & { __pageImageChecks?: Map<string, ImageCheck>; __pageImageInflight?: Map<string, Promise<ImageCheck>> };
-const cache = (g.__pageImageChecks ??= new Map());
-const inflight = (g.__pageImageInflight ??= new Map());
+const g = globalThis as typeof globalThis & { __dashboardImageChecks?: Map<string, ImageCheck>; __dashboardImageInflight?: Map<string, Promise<ImageCheck>> };
+const cache = (g.__dashboardImageChecks ??= new Map());
+const inflight = (g.__dashboardImageInflight ??= new Map());
 
 /**
  * The last known answer for an image, refreshed in the background when it's old: widgets never
@@ -59,7 +59,7 @@ export function imageUpdate(client: Client, host: string | undefined, ref: strin
     const p = checkImage(client, ref, now)
       .then((r) => {
         cache.set(key, r);
-        if (r.state === "unknown" && r.error) console.warn(`[nanodash] image update check for ${ref} failed: ${r.error}`);
+        if (r.state === "unknown" && r.error) console.warn(`[dashboard] image update check for ${ref} failed: ${r.error}`);
         return r;
       })
       .finally(() => inflight.delete(key));

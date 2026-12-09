@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import pkg from "../../package.json";
+import { ownEnv } from "@/lib/env";
 
 export interface BuildInfo {
   /** Semver without a leading "v", e.g. "0.3.0". */
@@ -26,13 +27,13 @@ export function buildInfo(): BuildInfo {
   } catch {
     // dev server: no BUILD_ID
   }
-  const version = (process.env.PAGE_VERSION || pkg.version).replace(/^v/, "");
-  const commit = process.env.PAGE_COMMIT ?? "";
+  const version = (ownEnv("VERSION") || pkg.version).replace(/^v/, "");
+  const commit = ownEnv("COMMIT") ?? "";
   cached = {
     version,
     commit,
-    repo: process.env.PAGE_REPO ?? "",
-    image: (process.env.PAGE_IMAGE ?? "").toLowerCase(),
+    repo: ownEnv("REPO") ?? "",
+    image: (ownEnv("IMAGE") ?? "").toLowerCase(),
     buildId: nextBuild || `${version}-${commit.slice(0, 7) || "dev"}`,
   };
   return cached;

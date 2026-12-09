@@ -55,8 +55,8 @@ const TABS: ({ id: TradesTab; label: string } | { id: Exclude<Tab, TradesTab>; l
   { id: "import", label: msg("Import & brokers"), render: (c) => <ImportTab portfolios={c.portfolios} portfolio={c.shown?.id ?? null} onImported={c.changed} /> },
 ];
 
-const PORTFOLIO_KEY = "page.stocks.portfolio";
-const BENCHMARK_KEY = "page.stocks.benchmark";
+const PORTFOLIO_KEY = "dashboard.stocks.portfolio";
+const BENCHMARK_KEY = "dashboard.stocks.benchmark";
 
 /**
  * Stocks: what you hold and how it is doing, your trades, your dividends, symbols you watch, alerts,

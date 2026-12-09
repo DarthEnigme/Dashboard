@@ -40,15 +40,15 @@ export interface Maintenance {
 const MUTES = "maintenance.mutes";
 const ONEOFF = "maintenance.oneoff";
 // Read on every tile refresh, written a few times a year: kept in memory (one process owns the database).
-const g = globalThis as typeof globalThis & { __pageMutes?: Mutes; __pageMaint?: Maintenance[] };
-const storedMutes = () => (g.__pageMutes ??= getAppMeta<Mutes>(MUTES) ?? {});
+const g = globalThis as typeof globalThis & { __dashboardMutes?: Mutes; __dashboardMaint?: Maintenance[] };
+const storedMutes = () => (g.__dashboardMutes ??= getAppMeta<Mutes>(MUTES) ?? {});
 const storeMutes = (m: Mutes) => {
-  g.__pageMutes = m;
+  g.__dashboardMutes = m;
   setAppMeta(MUTES, m);
 };
-const storedMaint = () => (g.__pageMaint ??= getAppMeta<Maintenance[]>(ONEOFF) ?? []);
+const storedMaint = () => (g.__dashboardMaint ??= getAppMeta<Maintenance[]>(ONEOFF) ?? []);
 const storeMaint = (m: Maintenance[]) => {
-  g.__pageMaint = m;
+  g.__dashboardMaint = m;
   setAppMeta(ONEOFF, m);
 };
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));

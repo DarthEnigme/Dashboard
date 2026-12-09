@@ -13,20 +13,23 @@ export interface ContainerInfo {
   Labels: Record<string, string>;
 }
 
-const PREFIX = "page.";
+/** Label prefixes: dashboard.*, and page.*, their name before the rename (a container's dashboard.* label wins). */
+const PREFIXES = ["page.", "dashboard."];
 
 /**
  * Turn container labels into services:
- *   page.group, page.name, page.href, page.icon, page.description, page.ping, page.size, page.tab, page.alert
- *   page.widget.<key>   widget settings (defaults to a docker widget for the container itself)
+ *   dashboard.group, .name, .href, .icon, .description, .ping, .size, .tab, .alert
+ *   dashboard.widget.<key>   widget settings (defaults to a docker widget for the container itself)
  */
 export function servicesFromContainers(containers: ContainerInfo[], host?: string): DiscoveredService[] {
   const out: DiscoveredService[] = [];
   for (const c of containers) {
     const labels = Object.fromEntries(
-      Object.entries(c.Labels ?? {})
-        .filter(([k]) => k.startsWith(PREFIX))
-        .map(([k, v]) => [k.slice(PREFIX.length), substituteEnv(v)]),
+      PREFIXES.flatMap((prefix) =>
+        Object.entries(c.Labels ?? {})
+          .filter(([k]) => k.startsWith(prefix))
+          .map(([k, v]) => [k.slice(prefix.length), substituteEnv(v)]),
+      ),
     );
     if (!Object.keys(labels).length) continue;
 

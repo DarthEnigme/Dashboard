@@ -28,15 +28,18 @@ const hash = (token: string) => crypto.createHash("sha256").update(token).digest
 
 export const isScope = (v: unknown): v is TokenScope => (TOKEN_SCOPES as readonly unknown[]).includes(v);
 
+/** What new tokens start with; tokens made before the rename start with page_ and still work. */
+export const TOKEN_PREFIX = "dashboard_";
+
 /** A new token for `userId`; `clientId` is the OAuth client it was issued to, if any. */
 export function createToken(userId: number, name: string, scope: TokenScope = "metrics", clientId?: string): { token: string; list: ApiToken[] } {
   const label = name.trim().slice(0, 60);
   if (!label) throw new Error("Give the token a name, e.g. Prometheus");
   if (!isScope(scope)) throw new Error("Unknown token scope");
-  const token = `page_${crypto.randomBytes(24).toString("base64url")}`;
+  const token = `${TOKEN_PREFIX}${crypto.randomBytes(24).toString("base64url")}`;
   db()
     .prepare("INSERT INTO api_tokens (user_id, name, token_hash, prefix, scope, client_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(userId, label, hash(token), token.slice(0, 10), scope, clientId ?? null, Date.now());
+    .run(userId, label, hash(token), token.slice(0, TOKEN_PREFIX.length + 4), scope, clientId ?? null, Date.now());
   return { token, list: listTokens() };
 }
 
@@ -60,7 +63,7 @@ export function revokeToken(id: number, userId?: number): ApiToken[] {
  * needs an enabled admin, a tasks token an enabled account with the `tasks` permission.
  */
 export function verifyToken(header: string | null, scope: TokenScope): { userId: number; username: string } | undefined {
-  const m = /^Bearer\s+(page_[\w-]{20,})$/i.exec(header?.trim() ?? "");
+  const m = /^Bearer\s+((?:dashboard|page)_[\w-]{20,})$/i.exec(header?.trim() ?? "");
   if (!m) return undefined;
   const row = db()
     .prepare("SELECT t.id, u.id AS userId, u.username, u.role FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.scope = ? AND u.disabled = 0")

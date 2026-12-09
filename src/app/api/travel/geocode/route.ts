@@ -3,11 +3,12 @@ import { httpJson } from "@/lib/http";
 import { cached } from "@/lib/cache";
 import { getLocale } from "@/i18n/server";
 import { guard } from "../_shared";
+import { ownEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-/** Open-Meteo's place search (no key); PAGE_GEOCODER_URL points tests at a mock. */
-const BASE = process.env.PAGE_GEOCODER_URL ?? "https://geocoding-api.open-meteo.com";
+/** Open-Meteo's place search (no key); DASHBOARD_GEOCODER_URL points tests at a mock. */
+const BASE = ownEnv("GEOCODER_URL") ?? "https://geocoding-api.open-meteo.com";
 
 interface OmResult {
   name: string;

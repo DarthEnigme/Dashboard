@@ -71,8 +71,9 @@ describe("history", () => {
 
 describe("docker discovery", () => {
   const containers: ContainerInfo[] = [
+    // Labelled the old way (page.*): still found.
     { Names: ["/jellyfin"], Labels: { "page.group": "Media", "page.icon": "jellyfin", "page.href": "http://jf", "page.ping": "true", "page.size": "wide" } },
-    { Names: ["/kuma"], Labels: { "page.name": "Kuma", "page.widget.type": "uptimekuma", "page.widget.url": "http://kuma", "page.widget.slug": "home", "page.widget.insecure": "true" } },
+    { Names: ["/kuma"], Labels: { "dashboard.name": "Kuma", "dashboard.widget.type": "uptimekuma", "dashboard.widget.url": "http://kuma", "dashboard.widget.slug": "home", "dashboard.widget.insecure": "true" } },
     { Names: ["/db"], Labels: { "com.docker.compose.service": "db" } },
   ];
 

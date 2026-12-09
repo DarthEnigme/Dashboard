@@ -1,6 +1,6 @@
 const WINDOW = 15 * 60_000;
 const MAX_FAILURES = 10;
-/** For a username whatever the address: X-Forwarded-For can be made up by a client that reaches NanoDash directly. */
+/** For a username whatever the address: X-Forwarded-For can be made up by a client that reaches Dashboard directly. */
 export const MAX_USER_FAILURES = 30;
 const MAX_KEYS = 10_000;
 

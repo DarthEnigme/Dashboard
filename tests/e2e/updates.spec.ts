@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { shot } from "./helpers";
 
-// The e2e app checks the mock GitHub API (PAGE_UPDATE_FEED, PAGE_REPO=test/page), where v0.9.0 is
+// The e2e app checks the mock GitHub API (DASHBOARD_UPDATE_FEED, DASHBOARD_REPO=test/page), where v0.9.0 is
 // the newest stable release. The app doesn't run in Docker, so it can't install it itself.
 
 test.describe.serial("updates", () => {

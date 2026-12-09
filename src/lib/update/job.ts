@@ -1,6 +1,6 @@
 import { loadConfig } from "../config/load";
 import { getAppMeta, setAppMeta } from "../db";
-import { hasAlertChannel, sendNotice } from "../alerts";
+import { hasAlertChannel, notify } from "../alerts";
 import { CHECK_EVERY_MS, refreshStatus, savedStatus } from "./check";
 import { applyUpdate, ImageMissingError, preflight } from "./apply";
 
@@ -20,15 +20,15 @@ export async function updateJob(now = new Date()) {
   const version = status.latest.version;
 
   if (cfg.notify && hasAlertChannel(settings.alerts) && getAppMeta<string>("update.notified") !== version) {
-    const errors = await sendNotice(settings.alerts, {
+    const sent = await notify(settings.alerts, {
       kind: "update",
       level: "info",
-      message: `NanoDash ${version} is available (running ${status.current.version}).${cfg.auto ? ` It will be installed at ${cfg.window}.` : ""}`,
+      message: `Dashboard ${version} is available (running ${status.current.version}).${cfg.auto ? ` It will be installed at ${cfg.window}.` : ""}`,
       url: status.latest.url,
       version,
       current: status.current.version,
     });
-    if (!errors.length) setAppMeta("update.notified", version);
+    if (sent) setAppMeta("update.notified", version);
   }
 
   // One automatic attempt per version: a failed one waits for an admin. An image that isn't

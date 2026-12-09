@@ -13,7 +13,7 @@ export const KEEP_SNAPSHOTS = 5;
 /** pre-update-0.6.0-to-0.6.1-2026-10-19T17-00-56-516Z.db: one file name, no path. */
 const SNAPSHOT_NAME = /^[\w-][\w.-]*\.db$/;
 
-/** Copy the database to `out` with VACUUM INTO (consistent while NanoDash runs), through `out.tmp`. */
+/** Copy the database to `out` with VACUUM INTO (consistent while Dashboard runs), through `out.tmp`. */
 export function vacuumInto(d: DatabaseSync, out: string) {
   const tmp = `${out}.tmp`;
   fs.rmSync(tmp, { force: true });

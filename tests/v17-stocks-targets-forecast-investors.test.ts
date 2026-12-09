@@ -233,15 +233,15 @@ describe("13F reports", () => {
       });
       await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
       const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      Object.assign(process.env, { PAGE_SEC_URL: base, PAGE_SEC_DATA_URL: `${base}/data` });
+      Object.assign(process.env, { DASHBOARD_SEC_URL: base, DASHBOARD_SEC_DATA_URL: `${base}/data` });
     });
     afterAll(() => {
       server.close();
-      delete process.env.PAGE_SEC_CONTACT;
+      delete process.env.DASHBOARD_SEC_CONTACT;
     });
 
     it("asks for the contact e-mail the SEC wants, and never shows it to the browser", async () => {
-      delete process.env.PAGE_SEC_CONTACT;
+      delete process.env.DASHBOARD_SEC_CONTACT;
       await expect(loadInvestor(me, 1067983)).rejects.toThrow(/contact e-mail/);
       expect(agents).toEqual([]);
       const client = sanitize({ ...loadConfig(), settings: { ...loadConfig().settings, stocks: { ...loadConfig().settings.stocks, secContact: "me@example.com" } } });
@@ -249,7 +249,7 @@ describe("13F reports", () => {
     });
 
     it("compares the last two reports, matches symbols by CUSIP and marks what you hold", async () => {
-      process.env.PAGE_SEC_CONTACT = "admin@example.com";
+      process.env.DASHBOARD_SEC_CONTACT = "admin@example.com";
       vi.spyOn(yahoo, "searchSymbols").mockImplementation(async (q) =>
         q === "037833100" ? [{ symbol: "AAPL", name: "Apple", exchange: "NASDAQ", type: "EQUITY", sector: null, industry: null }] : q === "BANK AMER CORP" ? [{ symbol: "BAC.MX", name: "Bank of America", exchange: "Mexico", type: "EQUITY", sector: null, industry: null }] : [],
       );

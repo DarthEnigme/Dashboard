@@ -4,7 +4,7 @@ import path from "node:path";
 import { SignJWT, jwtVerify } from "jose";
 import { DATA_DIR } from "../db";
 
-export const SESSION_COOKIE = "page_session";
+export const SESSION_COOKIE = "dashboard_session";
 export const SESSION_DAYS = 30;
 
 let key: Uint8Array | undefined;

@@ -132,30 +132,30 @@ describe("Prometheus export: internals and finance", () => {
   beforeEach(() => settings("title: Test\n"));
 
   it("exports its own work and process, with counters typed as counters", async () => {
-    count("page_alerts_sent_total", { channel: "Webhook" }, 4);
-    count("page_alerts_failed_total", { channel: "Webhook" });
-    count("page_checks_total", { result: "up" }, 10);
-    count("page_login_failures_total");
-    gauge("page_widget_fetch_ok", { service: "infra.nas" }, 1);
-    gauge("page_widget_fetch_duration_ms", { service: "infra.nas" }, 42);
+    count("dashboard_alerts_sent_total", { channel: "Webhook" }, 4);
+    count("dashboard_alerts_failed_total", { channel: "Webhook" });
+    count("dashboard_checks_total", { result: "up" }, 10);
+    count("dashboard_login_failures_total");
+    gauge("dashboard_widget_fetch_ok", { service: "infra.nas" }, 1);
+    gauge("dashboard_widget_fetch_duration_ms", { service: "infra.nas" }, 42);
     const out = await collectMetrics();
-    expect(out).toContain('# TYPE page_alerts_sent_total counter\npage_alerts_sent_total{channel="Webhook"} 4\n');
-    expect(out).toContain('page_alerts_failed_total{channel="Webhook"} 1');
-    expect(out).toContain('page_checks_total{result="up"} 10');
-    expect(out).toContain("\npage_login_failures_total 1\n");
-    expect(out).toContain('page_widget_fetch_ok{service="infra.nas"} 1');
-    expect(out).toContain('page_widget_fetch_duration_ms{service="infra.nas"} 42');
-    expect(out).toContain("\npage_config_errors 0\n");
-    expect(out).toMatch(/^# TYPE page_process_cpu_seconds_total counter\npage_process_cpu_seconds_total [\d.]+$/m);
-    expect(out).toMatch(/^page_nodejs_heap_used_bytes \d+$/m);
-    expect(out).toMatch(/^page_nodejs_eventloop_lag_seconds [\d.e-]+$/m);
-    expect(out).toMatch(/^page_table_rows\{table="pings"\} \d+$/m);
-    expect(out).toMatch(/^page_backups \d+$/m);
+    expect(out).toContain('# TYPE dashboard_alerts_sent_total counter\ndashboard_alerts_sent_total{channel="Webhook"} 4\n');
+    expect(out).toContain('dashboard_alerts_failed_total{channel="Webhook"} 1');
+    expect(out).toContain('dashboard_checks_total{result="up"} 10');
+    expect(out).toContain("\ndashboard_login_failures_total 1\n");
+    expect(out).toContain('dashboard_widget_fetch_ok{service="infra.nas"} 1');
+    expect(out).toContain('dashboard_widget_fetch_duration_ms{service="infra.nas"} 42');
+    expect(out).toContain("\ndashboard_config_errors 0\n");
+    expect(out).toMatch(/^# TYPE dashboard_process_cpu_seconds_total counter\ndashboard_process_cpu_seconds_total [\d.]+$/m);
+    expect(out).toMatch(/^dashboard_nodejs_heap_used_bytes \d+$/m);
+    expect(out).toMatch(/^dashboard_nodejs_eventloop_lag_seconds [\d.e-]+$/m);
+    expect(out).toMatch(/^dashboard_table_rows\{table="pings"\} \d+$/m);
+    expect(out).toMatch(/^dashboard_backups \d+$/m);
   });
 
   it("counts a broken config file", async () => {
     settings("title: [unclosed\n");
-    expect(await collectMetrics()).toContain("\npage_config_errors 1\n");
+    expect(await collectMetrics()).toContain("\ndashboard_config_errors 1\n");
   });
 
   it("leaves finance out unless it is asked for", async () => {
@@ -164,14 +164,14 @@ describe("Prometheus export: internals and finance", () => {
     const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
     addTransaction({ date: day, amountCents: 250_000, currency: "EUR", description: "Salary", category: "Income", account: "Checking" });
     addTransaction({ date: day, amountCents: -4_250, currency: "EUR", description: "Groceries", category: "Food", account: "Checking" });
-    expect(await collectMetrics()).not.toContain("page_finance_");
+    expect(await collectMetrics()).not.toContain("dashboard_finance_");
 
     settings("title: Test\nfinance:\n  currency: EUR\n  exportMetrics: true\n");
     const { seedAccounts } = await import("@/lib/finance/accounts");
     seedAccounts("EUR");
     const out = await collectMetrics();
-    expect(out).toContain('page_finance_month_income{currency="EUR"} 2500');
-    expect(out).toContain('page_finance_month_spending{currency="EUR"} 42.5');
-    expect(out).toContain('page_finance_account_balance{account="Checking",currency="EUR"} 2457.5');
+    expect(out).toContain('dashboard_finance_month_income{currency="EUR"} 2500');
+    expect(out).toContain('dashboard_finance_month_spending{currency="EUR"} 42.5');
+    expect(out).toContain('dashboard_finance_account_balance{account="Checking",currency="EUR"} 2457.5');
   });
 });

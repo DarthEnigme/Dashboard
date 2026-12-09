@@ -40,11 +40,11 @@ describe("update check", () => {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    process.env.PAGE_UPDATE_FEED = base;
+    process.env.DASHBOARD_UPDATE_FEED = base;
   });
   afterAll(() => {
     server.close();
-    delete process.env.PAGE_UPDATE_FEED;
+    delete process.env.DASHBOARD_UPDATE_FEED;
   });
 
   const cur = (version: string, commit = "") => ({ version, commit, repo: "me/page", image: "", buildId: "b" });
@@ -75,7 +75,7 @@ describe("update check", () => {
 describe("updater", () => {
   const oldImage = {
     Config: {
-      Env: ["PATH=/usr/bin", "NODE_ENV=production", "PAGE_VERSION=0.3.0"],
+      Env: ["PATH=/usr/bin", "NODE_ENV=production", "DASHBOARD_VERSION=0.3.0"],
       Labels: { "org.opencontainers.image.version": "0.3.0" },
       Cmd: ["node", "server.js"],
       WorkingDir: "/app",
@@ -90,7 +90,7 @@ describe("updater", () => {
     Config: {
       Hostname: "abcdef123456",
       Image: "ghcr.io/me/page:0.3.0",
-      Env: ["PATH=/usr/bin", "NODE_ENV=production", "PAGE_VERSION=0.3.0", "HOMEPAGE_ADMIN_PASSWORD=x"],
+      Env: ["PATH=/usr/bin", "NODE_ENV=production", "DASHBOARD_VERSION=0.3.0", "HOMEPAGE_ADMIN_PASSWORD=x"],
       Labels: { "org.opencontainers.image.version": "0.3.0", "com.docker.compose.project": "home", "traefik.enable": "true" },
       Cmd: ["node", "server.js"],
       WorkingDir: "/app",
@@ -221,5 +221,20 @@ describe("missing image", () => {
     ).toBe(true);
     expect(isMissingImage("manifest unknown")).toBe(true);
     expect(isMissingImage("connect ECONNREFUSED /var/run/docker.sock")).toBe(false);
+  });
+});
+
+describe("Dashboard's own environment variables", () => {
+  it("reads DASHBOARD_*, then PAGE_* from before the rename", async () => {
+    const { ownEnv } = await import("@/lib/env");
+    const keep = { d: process.env.DASHBOARD_ZZ_TEST, p: process.env.PAGE_ZZ_TEST };
+    process.env.PAGE_ZZ_TEST = "old";
+    expect(ownEnv("ZZ_TEST")).toBe("old");
+    process.env.DASHBOARD_ZZ_TEST = "new";
+    expect(ownEnv("ZZ_TEST")).toBe("new");
+    for (const [k, v] of [["DASHBOARD_ZZ_TEST", keep.d], ["PAGE_ZZ_TEST", keep.p]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   });
 });

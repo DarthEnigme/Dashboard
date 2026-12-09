@@ -29,7 +29,7 @@ export const ACTION_TYPES = new Set(["docker", "proxmox", "dockhand", "arcane", 
 
 /**
  * Integrations checked against a live instance, plus the generic ones that follow a standard or read
- * NanoDash's own data. The others are marked experimental in the editor: written from the API docs and
+ * Dashboard's own data. The others are marked experimental in the editor: written from the API docs and
  * tested on recorded responses only. Add a type here once it has run against the real thing.
  */
 export const STABLE_TYPES = new Set([
@@ -39,6 +39,9 @@ export const STABLE_TYPES = new Set([
   "customapi", "metric", "calendar", "rss", "snmp", "finance", "stocks",
 ]);
 export const isExperimental = (type: string) => !STABLE_TYPES.has(type);
+
+/** Every integration that talks HTTPS to a host of yours can accept a self-signed certificate. */
+const SELF_SIGNED: FieldSpec = { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" };
 
 const promQueriesPlaceholder =
   '- label: CPU\n  query: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))\n  format: percent\n  warn: 75\n  error: 90\n  chart: true\n- label: Memory\n  query: sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)\n  format: bytes';
@@ -58,7 +61,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "https://portainer.local:9443", required: true },
       { key: "key", label: "API key", secret: true, required: true },
       { key: "env", label: "Environment ID", kind: "number", placeholder: "1" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   proxmox: {
@@ -68,7 +71,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "API token ID", placeholder: "api@pam!homepage", required: true },
       { key: "password", label: "API token secret", secret: true, required: true },
       { key: "node", label: "Node (optional)", placeholder: "pve" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
       { key: "backups", label: "Show backups", kind: "boolean", default: true, help: "Needs Datastore.Audit on the backup storages." },
       { key: "backupMaxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
     ],
@@ -80,7 +83,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "API token ID", placeholder: "page@pbs!dashboard", required: true, help: "Needs Datastore.Audit and Sys.Audit." },
       { key: "password", label: "API token secret", secret: true, required: true },
       { key: "maxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   uptimekuma: {
@@ -88,7 +91,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://uptime.local:3001", required: true },
       { key: "slug", label: "Status page slug", placeholder: "default", required: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   customapi: {
@@ -105,7 +108,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
         placeholder: "- label: Users\n  field: data.users.count\n  format: number   # text | number | percent | bytes | duration",
         help: "Leave empty to show the first few values of the response.",
       },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   pihole: {
@@ -114,7 +117,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://pi.hole", required: true },
       { key: "key", label: "Password (v6) / API token (v5)", secret: true },
       { key: "version", label: "Version", kind: "select", options: ["6", "5"] },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   adguard: {
@@ -123,7 +126,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://adguard.local:3000", required: true },
       { key: "username", label: "Username" },
       { key: "password", label: "Password", secret: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   unifi: {
@@ -133,7 +136,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "Local account username", required: true },
       { key: "password", label: "Password", secret: true, required: true },
       { key: "site", label: "Site", placeholder: "default" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   firefly: {
@@ -142,7 +145,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "https://firefly.local", required: true },
       { key: "token", label: "Personal access token", secret: true, required: true },
       { key: "currency", label: "Currency", placeholder: "EUR (default: first)" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   ghostfolio: {
@@ -151,7 +154,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "https://ghostfolio.local", required: true },
       { key: "token", label: "Security token", secret: true, required: true },
       { key: "currency", label: "Base currency", placeholder: "USD" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   homeassistant: {
@@ -166,7 +169,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
         placeholder: "- sensor.living_room_temperature\n- entity: binary_sensor.front_door\n  label: Front door",
         help: "Leave empty for a summary (lights on, unavailable entities…). Lights, switches, fans, covers, scenes and scripts listed here get a switch or button on the tile.",
       },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
       { key: "controls", label: "Controls on the tile", kind: "boolean", default: true, help: "For people allowed to run actions (admins, or groups with the actions permission)." },
     ],
   },
@@ -175,7 +178,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "https://truenas.local", required: true },
       { key: "key", label: "API key", secret: true, required: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   synology: {
@@ -184,7 +187,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "https://nas.local:5001", required: true },
       { key: "username", label: "Username", required: true, help: "Use an account without 2-step verification." },
       { key: "password", label: "Password", secret: true, required: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   calendar: {
@@ -237,7 +240,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "password", label: "Password", secret: true },
       { key: "token", label: "Bearer token", secret: true },
       { key: "headers", label: "Headers", kind: "yaml", secret: true, placeholder: "X-Scope-OrgID: tenant-1" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   grafana: {
@@ -245,6 +248,8 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://grafana:3000", required: true },
       { key: "token", label: "Service account token", secret: true, help: "Viewer role is enough. Without a token only health is shown." },
+      { key: "username", label: "Username", help: "Instead of a token: a Grafana user (basic auth)." },
+      { key: "password", label: "Password", secret: true },
       {
         key: "panels",
         label: "Panels on the service page",
@@ -252,7 +257,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
         placeholder: "- dashboard: rYdddlPWk   # dashboard UID\n  panel: 2\n  title: CPU\n  from: now-6h",
         help: "Needs allow_embedding = true in grafana.ini; viewers must be signed in to Grafana (or anonymous access on).",
       },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   glances: {
@@ -264,7 +269,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
       { key: "username", label: "Username" },
       { key: "password", label: "Password", secret: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   netdata: {
@@ -273,7 +278,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://server:19999", required: true },
       { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
       { key: "token", label: "Bearer token", secret: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   metric: {
@@ -292,7 +297,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "token", label: "InfluxDB token", secret: true },
       { key: "org", label: "InfluxDB organisation" },
       { key: "headers", label: "Headers", kind: "yaml", secret: true, placeholder: "Authorization: Bearer {{HOMEPAGE_VAR_TOKEN}}" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   dockhand: {
@@ -301,7 +306,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://dockhand:3000", required: true },
       { key: "token", label: "API token", secret: true, help: "Profile → API tokens (dh_…). Not needed when Dockhand authentication is off." },
       { key: "env", label: "Environment ID", kind: "number", placeholder: "1" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   pelican: {
@@ -309,7 +314,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "Panel URL", placeholder: "https://panel.example.com", required: true },
       { key: "key", label: "Client API key", secret: true, required: true, help: "Account → API Credentials (ptlc_… or pacc_…). Pterodactyl works too." },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   wireguard: {
@@ -319,7 +324,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "Username", help: "wg-easy 15 and later. Leave empty for wg-easy 14 (password only)." },
       { key: "password", label: "Password", secret: true, required: true },
       { key: "onlineMinutes", label: "Connected = handshake within (minutes)", kind: "number", placeholder: "3" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   wgdashboard: {
@@ -328,7 +333,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "WGDashboard URL", placeholder: "http://wgdashboard:10086", required: true, help: "Include the path prefix if WGDashboard runs under one." },
       { key: "key", label: "API key", secret: true, required: true, help: "Settings → API Keys: turn the API on and create a key." },
       { key: "config", label: "Configuration", placeholder: "all (e.g. wg0)", help: "Only this WireGuard interface. Empty shows them all." },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   minecraft: {
@@ -345,7 +350,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://arcane:3552", required: true },
       { key: "key", label: "API key", secret: true, required: true, help: "Settings → API Keys." },
       { key: "env", label: "Environment ID", placeholder: "0", help: "0 is the local Docker host." },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   opnsense: {
@@ -373,6 +378,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "Email", required: true },
       { key: "password", label: "Password", secret: true, required: true },
       { key: "certDays", label: "Flag certificates expiring within (days)", kind: "number", placeholder: "14" },
+      SELF_SIGNED,
     ],
   },
   traefik: {
@@ -381,7 +387,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "API URL", placeholder: "http://traefik:8080", required: true },
       { key: "username", label: "Username (basic auth)" },
       { key: "password", label: "Password", secret: true },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   tailscale: {
@@ -407,6 +413,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://immich:2283", required: true },
       { key: "key", label: "API key (admin)", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   nextcloud: {
@@ -416,6 +423,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "token", label: "Server info token", secret: true, help: "occ config:app:set serverinfo token --value <token>. Or use an admin login below." },
       { key: "username", label: "Admin username" },
       { key: "password", label: "App password", secret: true },
+      SELF_SIGNED,
     ],
   },
   gitea: {
@@ -423,6 +431,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "https://git.example.com", required: true },
       { key: "key", label: "Access token", secret: true, required: true, help: "Settings → Applications (read scopes are enough)." },
+      SELF_SIGNED,
     ],
   },
   speedtest: {
@@ -431,6 +440,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://speedtest:8080", required: true },
       { key: "key", label: "API token", secret: true, help: "Needed for v0.20+ (version 1)." },
       { key: "version", label: "API version", kind: "select", options: ["1", "0"], placeholder: "1" },
+      SELF_SIGNED,
     ],
   },
   paperless: {
@@ -438,6 +448,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://paperless:8000", required: true },
       { key: "key", label: "API token", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   authentik: {
@@ -445,7 +456,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "https://auth.example.com", required: true },
       { key: "key", label: "API token", secret: true, required: true, help: "Outposts and version need a token of a user who may see them (admin)." },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   vaultwarden: {
@@ -458,7 +469,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
         secret: true,
         help: "The ADMIN_TOKEN (the plain one, not its hash). Adds users, 2FA and activity. Only use it on a private network.",
       },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   "homeassistant-energy": {
@@ -476,7 +487,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       },
       { key: "price", label: "Price per kWh from the grid", kind: "number", placeholder: "0.25" },
       { key: "currency", label: "Currency", placeholder: "€" },
-      { key: "insecure", label: "Allow self-signed TLS", kind: "boolean" },
+      SELF_SIGNED,
     ],
   },
   jellyfin: {
@@ -484,6 +495,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://jellyfin:8096", required: true },
       { key: "key", label: "API key", secret: true, required: true, help: "Dashboard → API Keys." },
+      SELF_SIGNED,
     ],
   },
   plex: {
@@ -491,6 +503,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://plex:32400", required: true },
       { key: "key", label: "X-Plex-Token", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   tautulli: {
@@ -498,6 +511,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://tautulli:8181", required: true },
       { key: "key", label: "API key", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   arr: {
@@ -506,6 +520,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "app", label: "App", kind: "select", options: ["sonarr", "radarr", "lidarr", "readarr", "prowlarr"], required: true },
       { key: "url", label: "URL", placeholder: "http://sonarr:8989", required: true },
       { key: "key", label: "API key", secret: true, required: true, help: "Settings → General." },
+      SELF_SIGNED,
     ],
   },
   overseerr: {
@@ -513,6 +528,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://overseerr:5055", required: true },
       { key: "key", label: "API key", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   qbittorrent: {
@@ -521,6 +537,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "url", label: "URL", placeholder: "http://qbittorrent:8080", required: true },
       { key: "username", label: "Username" },
       { key: "password", label: "Password", secret: true },
+      SELF_SIGNED,
     ],
   },
   transmission: {
@@ -530,6 +547,7 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
       { key: "username", label: "Username" },
       { key: "password", label: "Password", secret: true },
       { key: "rpcPath", label: "RPC path", placeholder: "/transmission/rpc" },
+      SELF_SIGNED,
     ],
   },
   sabnzbd: {
@@ -537,26 +555,28 @@ export const integrationFields: Record<string, { label: string; fields: FieldSpe
     fields: [
       { key: "url", label: "URL", placeholder: "http://sabnzbd:8080", required: true },
       { key: "key", label: "API key", secret: true, required: true },
+      SELF_SIGNED,
     ],
   },
   frigate: {
     label: "Frigate",
-    fields: [{ key: "url", label: "URL", placeholder: "http://frigate:5000", required: true }],
+    fields: [{ key: "url", label: "URL", placeholder: "http://frigate:5000", required: true }, SELF_SIGNED],
   },
   scrutiny: {
     label: "Scrutiny (disk health)",
-    fields: [{ key: "url", label: "URL", placeholder: "http://scrutiny:8080", required: true }],
+    fields: [{ key: "url", label: "URL", placeholder: "http://scrutiny:8080", required: true }, SELF_SIGNED],
   },
   gotify: {
     label: "Gotify",
     fields: [
       { key: "url", label: "URL", placeholder: "http://gotify", required: true },
       { key: "key", label: "Client token", secret: true, required: true, help: "A client token (not an app token): Clients → Create." },
+      SELF_SIGNED,
     ],
   },
   ntfy: {
     label: "ntfy",
-    fields: [{ key: "url", label: "URL", placeholder: "https://ntfy.sh", required: true }],
+    fields: [{ key: "url", label: "URL", placeholder: "https://ntfy.sh", required: true }, SELF_SIGNED],
   },
   snmp: {
     label: "SNMP (switches, NAS, printers, UPS…)",

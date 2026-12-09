@@ -1,5 +1,5 @@
 import { transaction } from "../db";
-import { configuredChannels, sendNotice, type Notice } from "../alerts";
+import { hasAlertChannel, notify, type Notice } from "../alerts";
 import { loadConfig } from "../config/load";
 import { localDay } from "../day";
 import { daysLeft, dueLimit } from "./due";
@@ -32,14 +32,10 @@ export function reminder(due: readonly DueTask[], today: string): Notice {
  */
 export async function taskReminderJob(now = new Date()) {
   const { settings } = loadConfig();
-  const channels = configuredChannels(settings.alerts).length;
-  if (!channels) return;
+  if (!hasAlertChannel(settings.alerts)) return;
   const today = localDay(now);
   const due = dueToRemind(dueLimit(now, settings.tasks.dueSoonDays), today);
-  if (!due.length) return;
-  const errors = await sendNotice(settings.alerts, reminder(due, today));
-  if (errors.length) console.warn(`[nanodash] task reminder failed: ${errors.join("; ")}`);
-  if (errors.length >= channels) return;
+  if (!due.length || !(await notify(settings.alerts, reminder(due, today)))) return;
   transaction(() => {
     for (const t of due) run("UPDATE tasks SET reminded_on = ? WHERE id = ?", today, t.id);
   });

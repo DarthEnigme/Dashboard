@@ -14,7 +14,7 @@ export const tasks: Record<string, string> = {
   "Only allow apps you've just connected yourself.": "N’autorisez que les applications que vous venez de connecter vous-même.",
   "Signed in to {title} as {user}.": "Connecté à {title} en tant que {user}.",
   "The app asked to send the answer to an address it didn't register (redirect_uri).": "L’application demande à recevoir la réponse à une adresse qu’elle n’a pas enregistrée (redirect_uri).",
-  "This app isn't registered with NanoDash (unknown client_id). Connect it again from the app.": "Cette application n’est pas enregistrée auprès de NanoDash (client_id inconnu). Connectez-la de nouveau depuis l’application.",
+  "This app isn't registered with Dashboard (unknown client_id). Connect it again from the app.": "Cette application n’est pas enregistrée auprès de Dashboard (client_id inconnu). Connectez-la de nouveau depuis l’application.",
   "You don't have access to the task boards. Ask an admin.": "Vous n’avez pas accès aux tableaux de tâches. Demandez à un administrateur.",
   "Claude can read and change your task boards: add tasks, move them, tick them off. It sees only your boards, and only while its token is valid.": "Claude peut lire et modifier vos tableaux de tâches : ajouter des tâches, les déplacer, les cocher. Il ne voit que vos tableaux, et seulement tant que son jeton est valide.",
   "Connect Claude": "Connecter Claude",

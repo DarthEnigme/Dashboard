@@ -3,9 +3,9 @@ import type { ProviderConfig } from "../config/schema";
 import type { ExternalIdentity } from "./identity";
 import { signToken, verifyToken } from "./session";
 
-export const STATE_COOKIE = "page_oauth";
+export const STATE_COOKIE = "dashboard_oauth";
 /** The page to land on after signing in with a provider (a path on this site, checked again when read). */
-export const NEXT_COOKIE = "page_oauth_next";
+export const NEXT_COOKIE = "dashboard_oauth_next";
 
 const GOOGLE_ISSUER = "https://accounts.google.com";
 
@@ -108,7 +108,7 @@ async function githubIdentity(p: ProviderConfig, origin: string, url: URL, expec
   if (!token.access_token) throw new Error(token.error_description ?? "GitHub login failed");
   const gh = (path: string) =>
     fetch(`https://api.github.com${path}`, {
-      headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/vnd.github+json", "User-Agent": "NanoDash" },
+      headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/vnd.github+json", "User-Agent": "Dashboard" },
     }).then((r) => r.json());
   const [user, emails] = (await Promise.all([gh("/user"), gh("/user/emails")])) as [
     { id: number; login: string; name?: string },

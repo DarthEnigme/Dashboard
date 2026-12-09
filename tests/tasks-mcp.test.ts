@@ -173,7 +173,7 @@ describe("POST /api/mcp", () => {
     const token = createToken(me, "Claude", "tasks").token;
     const ok = await POST(rpc(init, token));
     expect(ok.status).toBe(200);
-    expect((await ok.json()).result.serverInfo.name).toBe("nanodash-tasks");
+    expect((await ok.json()).result.serverInfo.name).toBe("dashboard-tasks");
 
     const call = await POST(rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "add_task", arguments: { title: "Over HTTP", column: "To do" } } }, token));
     const out = await call.json();

@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   }
   audit(g.user.username, "stocks-export", { what, format, rows: table.length - 1 });
 
-  const name = `nanodash-stocks-${what}${portfolio ? `-${portfolio.name.replace(/[^\w-]+/g, "_")}` : ""}.${format}`;
+  const name = `dashboard-stocks-${what}${portfolio ? `-${portfolio.name.replace(/[^\w-]+/g, "_")}` : ""}.${format}`;
   const headers = { "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" };
   if (format === "json") {
     const [head, ...rows] = table;

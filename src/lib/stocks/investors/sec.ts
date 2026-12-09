@@ -1,15 +1,16 @@
 import { XMLParser } from "fast-xml-parser";
 import { http, httpJson, trimSlash } from "../../http";
+import { ownEnv } from "@/lib/env";
 
 /**
  * The SEC's EDGAR, without a key: a filer's list of filings, and the holdings table of a 13F report.
  * The SEC asks automated tools to say who they are with a contact e-mail in the User-Agent, and
- * refuses the archives otherwise: the admin sets it (settings, or PAGE_SEC_CONTACT). PAGE_SEC_URL and
- * PAGE_SEC_DATA_URL point tests at a mock.
+ * refuses the archives otherwise: the admin sets it (settings, or DASHBOARD_SEC_CONTACT). DASHBOARD_SEC_URL and
+ * DASHBOARD_SEC_DATA_URL point tests at a mock.
  */
 
-const archives = () => trimSlash(process.env.PAGE_SEC_URL ?? "https://www.sec.gov");
-const data = () => trimSlash(process.env.PAGE_SEC_DATA_URL ?? "https://data.sec.gov");
+const archives = () => trimSlash(ownEnv("SEC_URL") ?? "https://www.sec.gov");
+const data = () => trimSlash(ownEnv("SEC_DATA_URL") ?? "https://data.sec.gov");
 
 export class NoContact extends Error {
   constructor() {
@@ -19,7 +20,7 @@ export class NoContact extends Error {
 
 const headers = (contact: string | undefined) => {
   if (!contact) throw new NoContact();
-  return { "User-Agent": `NanoDash self-hosted dashboard ${contact}` };
+  return { "User-Agent": `Dashboard self-hosted dashboard ${contact}` };
 };
 
 export interface Filing {

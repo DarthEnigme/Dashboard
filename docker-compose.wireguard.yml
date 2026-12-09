@@ -1,9 +1,9 @@
-# Reach services behind a WireGuard VPN (a second site, a remote homelab) from NanoDash.
+# Reach services behind a WireGuard VPN (a second site, a remote homelab) from Dashboard.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.wireguard.yml up -d
 #
-# A small WireGuard client runs next to NanoDash, and NanoDash shares its network: every check,
-# widget and integration can then reach the subnets the tunnel carries. NanoDash itself stays
+# A small WireGuard client runs next to Dashboard, and Dashboard shares its network: every check,
+# widget and integration can then reach the subnets the tunnel carries. Dashboard itself stays
 # unprivileged; only the "wg" container gets NET_ADMIN.
 #
 # Put the client config at ./wireguard/wg_confs/wg0.conf (see wireguard/wg0.conf.example). Keep its
@@ -12,7 +12,7 @@
 services:
   wg:
     image: lscr.io/linuxserver/wireguard:latest
-    container_name: page-wg
+    container_name: dashboard-wg
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -25,11 +25,11 @@ services:
     volumes:
       # wg_confs/wg0.conf holds the client's private key: keep this folder private.
       - ./wireguard:/config
-    # NanoDash's port is published here: a container sharing another one's network can't publish its own.
+    # Dashboard's port is published here: a container sharing another one's network can't publish its own.
     ports:
       - "3000:3000"
 
-  page:
+  dashboard:
     network_mode: service:wg
     depends_on:
       - wg

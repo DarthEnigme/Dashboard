@@ -2,16 +2,17 @@ import { httpJson, trimSlash } from "../../http";
 import { localDay } from "../../day";
 import type { ImportedTrade } from "../import/presets";
 import type { Broker } from "./types";
+import { ownEnv } from "@/lib/env";
 
 /**
  * Trading 212's public API (v0): filled orders from the history, with each instrument's ISIN from
  * the instruments list. The key is either an API key alone, or "key:secret" for the newer keys
  * (sent as Basic auth). The history endpoint allows a few calls a minute, so pages are fetched
- * slowly (PAGE_T212_DELAY_MS shortens that in tests).
+ * slowly (DASHBOARD_T212_DELAY_MS shortens that in tests).
  */
 
-const base = () => trimSlash(process.env.PAGE_T212_URL ?? "https://live.trading212.com");
-const delay = () => Number(process.env.PAGE_T212_DELAY_MS ?? 10_000);
+const base = () => trimSlash(ownEnv("T212_URL") ?? "https://live.trading212.com");
+const delay = () => Number(ownEnv("T212_DELAY_MS") ?? 10_000);
 const MAX_PAGES = 100;
 
 const auth = (secret: string) => (secret.includes(":") ? `Basic ${Buffer.from(secret).toString("base64")}` : secret);

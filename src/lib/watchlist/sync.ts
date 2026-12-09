@@ -187,5 +187,5 @@ export async function syncUser(userId: number): Promise<{ added: number; updated
 /** Hourly: sync each linked user once a day. */
 export async function watchSyncJob(now = Date.now()) {
   const due = db().prepare("SELECT owner_id FROM watch_sync WHERE last_sync IS NULL OR last_sync < ?").all(now - 23 * 3_600_000) as { owner_id: number }[];
-  for (const { owner_id } of due) await syncUser(owner_id).catch((e) => console.warn(`[nanodash] watchlist sync for user ${owner_id} failed:`, (e as Error).message));
+  for (const { owner_id } of due) await syncUser(owner_id).catch((e) => console.warn(`[dashboard] watchlist sync for user ${owner_id} failed:`, (e as Error).message));
 }

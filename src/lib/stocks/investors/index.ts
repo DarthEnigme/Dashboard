@@ -4,6 +4,7 @@ import { search } from "../service";
 import { heldSymbols } from "../store";
 import { INVESTORS } from "./list";
 import { fetchFilings, fetchHoldings, type FilerFilings, type Holding13F } from "./sec";
+import { ownEnv } from "@/lib/env";
 
 /**
  * What a well-known investor holds: the last 13F report, compared with the one before, each
@@ -76,7 +77,7 @@ async function symbolOf(h: Holding13F): Promise<string | null> {
   return null;
 }
 
-const contact = () => process.env.PAGE_SEC_CONTACT || loadConfig().settings.stocks.secContact || undefined;
+const contact = () => ownEnv("SEC_CONTACT") || loadConfig().settings.stocks.secContact || undefined;
 
 /** A filer's last two 13F reports, compared, matched to symbols and crossed with what `userId` holds. */
 export async function loadInvestor(userId: number, cik: number): Promise<InvestorData> {

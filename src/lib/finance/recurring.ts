@@ -1,8 +1,8 @@
-import { db, getAppMeta, setAppMeta } from "../db";
+import { db } from "../db";
 import { addTransaction } from "./store";
 import { localDay } from "@/lib/day";
 import { loadConfig } from "@/lib/config/load";
-import { hasAlertChannel, sendNotice } from "@/lib/alerts";
+import { hasAlertChannel, notifyOnce } from "@/lib/alerts";
 
 export const EVERY = ["week", "month", "year"] as const;
 export type Every = (typeof EVERY)[number];
@@ -154,7 +154,7 @@ export function runRecurring(until = today()): number {
 /** Hourly: add recurring transactions that came due. */
 export async function recurringJob() {
   const n = runRecurring();
-  if (n) console.log(`[nanodash] added ${n} recurring transaction${n === 1 ? "" : "s"}`);
+  if (n) console.log(`[dashboard] added ${n} recurring transaction${n === 1 ? "" : "s"}`);
 }
 
 // --- subscriptions ---
@@ -190,8 +190,8 @@ export async function subscriptionReminderJob(now = new Date()) {
     if (r.cancel_by) notices.push({ key: `sub-cancel:${r.id}:${r.cancel_by}`, date: r.cancel_by, kind: "cancel", message: (left) => `Cancel ${r.description} ${when(left)} (by ${r.cancel_by}) if you don't want to keep it.` });
     for (const n of notices) {
       const left = daysBetween(day, n.date);
-      if (left < 0 || left > r.remind_days || getAppMeta(n.key)) continue;
-      const errors = await sendNotice(settings.alerts, {
+      if (left < 0 || left > r.remind_days) continue;
+      await notifyOnce(settings.alerts, n.key, {
         kind: "subscription",
         level: n.kind === "cancel" ? "warn" : "info",
         message: n.message(left),
@@ -202,7 +202,6 @@ export async function subscriptionReminderJob(now = new Date()) {
         currency: r.currency,
         url: r.url ?? undefined,
       });
-      if (!errors.length) setAppMeta(n.key, true);
     }
   }
 }

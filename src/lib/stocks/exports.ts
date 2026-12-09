@@ -8,7 +8,7 @@ import type { Position, Snapshot, Transaction } from "./types";
 
 export type Table = (string | number | null)[][];
 
-/** The columns NanoDash's own import preset reads, so an export imports back unchanged. */
+/** The columns Dashboard's own import preset reads, so an export imports back unchanged. */
 export const TRANSACTION_COLUMNS = ["date", "symbol", "kind", "quantity", "price", "fees", "currency", "note", "portfolio", "id"];
 
 export function transactionsTable(transactions: Transaction[], portfolioName: (id: number) => string): Table {

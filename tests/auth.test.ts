@@ -91,7 +91,7 @@ describe("identity resolution (signup policy)", () => {
   it("refuses unknown people when signups are disabled", () => {
     const repo = fakeRepo();
     const r = resolveIdentity(google(), closed, repo as never);
-    expect(r).toEqual({ ok: false, error: "No NanoDash account for alice@example.com. Ask an admin to add you." });
+    expect(r).toEqual({ ok: false, error: "No Dashboard account for alice@example.com. Ask an admin to add you." });
     expect(repo.rows).toHaveLength(0);
   });
 

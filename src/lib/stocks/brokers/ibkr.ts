@@ -2,6 +2,7 @@ import { XMLParser } from "fast-xml-parser";
 import { http, trimSlash } from "../../http";
 import { readTrades } from "../import/presets";
 import type { Broker } from "./types";
+import { ownEnv } from "@/lib/env";
 
 /**
  * Interactive Brokers' Flex Web Service: a Flex query of trades (set up once in the Client Portal)
@@ -9,8 +10,8 @@ import type { Broker } from "./types";
  * same names as a Flex CSV, so they go through the same reading as an imported file.
  */
 
-const base = () => trimSlash(process.env.PAGE_IBKR_URL ?? "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService");
-const wait = () => Number(process.env.PAGE_IBKR_WAIT_MS ?? 5000);
+const base = () => trimSlash(ownEnv("IBKR_URL") ?? "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService");
+const wait = () => Number(ownEnv("IBKR_WAIT_MS") ?? 5000);
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "", isArray: (name) => name === "Trade" || name === "FlexStatement" });
 
 type Xml = Record<string, unknown>;

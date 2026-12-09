@@ -95,7 +95,7 @@ export function BackupsPanel() {
         <>
           <h4 className="mt-2 text-sm font-medium">{t("Before updates and upgrades")}</h4>
           <p className="-mt-2 text-xs text-muted">
-            {t("Copies of the database alone, taken before an update or a database upgrade (the newest {n} are kept). To go back to one: stop NanoDash, copy it over data/page.db, delete page.db-wal and page.db-shm, and start NanoDash again.", { n: data.keepSnapshots })}
+            {t("Copies of the database alone, taken before an update or a database upgrade (the newest {n} are kept). To go back to one: stop Dashboard, copy it over data/page.db, delete page.db-wal and page.db-shm, and start Dashboard again.", { n: data.keepSnapshots })}
           </p>
           <ul className="flex flex-col divide-y divide-line/60 rounded-2xl ring-1 ring-line" aria-label={t("Before updates and upgrades")}>
             {data.snapshots.map((b) => (

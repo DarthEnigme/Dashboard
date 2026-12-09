@@ -40,7 +40,7 @@ export async function PUT(req: Request) {
     try {
       reconcileModules();
     } catch (e) {
-      console.error("[nanodash] could not archive turned-off apps:", e);
+      console.error("[dashboard] could not archive turned-off apps:", e);
     }
   }
   return NextResponse.json({ ok: true });

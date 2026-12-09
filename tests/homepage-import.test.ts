@@ -101,7 +101,7 @@ describe("Homepage import", () => {
     );
   });
 
-  it("produces YAML that NanoDash's schemas accept", () => {
+  it("produces YAML that Dashboard's schemas accept", () => {
     const y = toYaml(out);
     expect(settingsSchema.safeParse(YAML.parse(y.settings)).success).toBe(true);
     expect(servicesFileSchema.safeParse(YAML.parse(y.services)).success).toBe(true);

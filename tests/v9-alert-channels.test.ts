@@ -61,7 +61,7 @@ describe("email, Pushover and Matrix alerts", () => {
     await new Promise<void>((r) => smtp.server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
     smtpPort = (smtp.server.address() as AddressInfo).port;
-    process.env.PAGE_PUSHOVER_URL = `${base}/pushover`;
+    process.env.DASHBOARD_PUSHOVER_URL = `${base}/pushover`;
     alerts = await import("@/lib/alerts");
   });
   afterAll(() => {
@@ -115,7 +115,7 @@ describe("email, Pushover and Matrix alerts", () => {
   it("reports a channel that fails, and still sends the others", async () => {
     const errors = await alerts.sendNotice(
       { threshold: 2, certDays: 14, email: { host: "127.0.0.1", port: 1, from: "a@b.c", to: "d@e.f" }, pushoverToken: "t", pushoverUser: "u" },
-      { kind: "update", level: "info", message: "NanoDash 1.0 is out" },
+      { kind: "update", level: "info", message: "Dashboard 1.0 is out" },
     );
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^Email: /);

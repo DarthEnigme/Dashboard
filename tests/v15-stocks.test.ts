@@ -344,7 +344,7 @@ describe("importing trades", () => {
     const asRows = (t: typeof table) => t.map((r) => r.map((v) => (v === null ? "" : String(v))));
     // The same portfolio: nothing doubles, even for trades typed in by hand.
     const back = await prepareImport(me, p.id, asRows(table));
-    expect(back.preset).toBe("nanodash");
+    expect(back.preset).toBe("dashboard");
     expect(back.trades.map((t) => t.duplicate)).toEqual([true]);
     // Through a spreadsheet file.
     const xlsx = rowsOf("x.xlsx", new Uint8Array(writeXlsx(table)));
@@ -452,7 +452,7 @@ describe("broker connections", () => {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    Object.assign(process.env, { PAGE_T212_URL: base, PAGE_T212_DELAY_MS: "0", PAGE_IBKR_URL: `${base}/flex`, PAGE_IBKR_WAIT_MS: "0" });
+    Object.assign(process.env, { DASHBOARD_T212_URL: base, DASHBOARD_T212_DELAY_MS: "0", DASHBOARD_IBKR_URL: `${base}/flex`, DASHBOARD_IBKR_WAIT_MS: "0" });
   });
   afterAll(() => server.close());
 

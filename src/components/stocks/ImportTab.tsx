@@ -94,7 +94,7 @@ function ImportCard({ portfolios, start, onImported }: { portfolios: Portfolio[]
 
   return (
     <Card title={t("Import trades")}>
-      <p className="text-sm text-muted">{t("A CSV or Excel export from Degiro, Trade Republic, Trading 212, Interactive Brokers, or NanoDash itself. Importing a file twice adds nothing.")}</p>
+      <p className="text-sm text-muted">{t("A CSV or Excel export from Degiro, Trade Republic, Trading 212, Interactive Brokers, or Dashboard itself. Importing a file twice adds nothing.")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <PortfolioSelect portfolios={portfolios} value={portfolio} onChange={(id) => id && setPortfolio(id)} label={t("Into portfolio")} className={`${inputBase} w-44`} />
         <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">

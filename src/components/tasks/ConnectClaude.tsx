@@ -80,7 +80,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
           <p>{t("Copy it now: it won't be shown again.")}</p>
           <CopyBox text={fresh} label={t("Token")} />
           <p>{t("In a terminal, add it to Claude Code:")}</p>
-          <CopyBox wrap label={t("Command")} text={`claude mcp add --transport http nanodash ${endpoint} --header "Authorization: Bearer ${fresh}"`} />
+          <CopyBox wrap label={t("Command")} text={`claude mcp add --transport http dashboard ${endpoint} --header "Authorization: Bearer ${fresh}"`} />
           <p className="text-xs text-muted">{t("Other MCP clients: the server is {url}, with the token as a bearer token.", { url: endpoint })}</p>
         </div>
       ) : (

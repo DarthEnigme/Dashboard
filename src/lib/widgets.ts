@@ -38,14 +38,14 @@ export async function fetchWidget(id: string, service: Service): Promise<WidgetR
     const started = performance.now();
     try {
       const r = toResult(await integration.fetch(parsed.data, { serviceName: service.name }));
-      gauge("page_widget_fetch_ok", { service: id }, 1);
+      gauge("dashboard_widget_fetch_ok", { service: id }, 1);
       return r;
     } catch (e) {
-      gauge("page_widget_fetch_ok", { service: id }, 0);
-      count("page_widget_fetch_errors_total", { service: id });
+      gauge("dashboard_widget_fetch_ok", { service: id }, 0);
+      count("dashboard_widget_fetch_errors_total", { service: id });
       throw e;
     } finally {
-      gauge("page_widget_fetch_duration_ms", { service: id }, Math.round(performance.now() - started));
+      gauge("dashboard_widget_fetch_duration_ms", { service: id }, Math.round(performance.now() - started));
     }
   });
   const extras = widgetExtras(service.widget);

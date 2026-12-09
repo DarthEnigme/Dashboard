@@ -45,7 +45,7 @@ export function PointerLight() {
     if (!canRefract() || !svg.current) return;
     root.dataset.refract = "";
     const lenses = new LensCache(svg.current);
-    (window as Window & { __pageLens?: LensCache }).__pageLens = lenses;
+    (window as Window & { __dashboardLens?: LensCache }).__dashboardLens = lenses;
     const RAISED = ".glass-lens, [role='dialog'].glass, [role='dialog'] .glass";
     const sized = new ResizeObserver((entries) => {
       if (root.dataset.style === "liquid") for (const e of entries) lenses.apply(e.target as HTMLElement);
@@ -95,7 +95,7 @@ export function PointerLight() {
       if (lit) lit.dataset.lit = "";
       // The hovered tile refracts too: give it a lens of its size.
       if (lit && root.dataset.style === "liquid" && lit.classList.contains("glass-interactive")) {
-        (window as Window & { __pageLens?: LensCache }).__pageLens?.apply(lit);
+        (window as Window & { __dashboardLens?: LensCache }).__dashboardLens?.apply(lit);
       }
     };
     const update = () => {

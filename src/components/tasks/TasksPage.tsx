@@ -19,7 +19,7 @@ import type { Naming, NewTask } from "./model";
 import { useTaskBoard } from "./useTaskBoard";
 import { Progress, WorkflowView } from "./WorkflowView";
 
-const VIEW_KEY = "page.tasks.view";
+const VIEW_KEY = "dashboard.tasks.view";
 
 /** Task boards: a kanban view to move work along, a list to sort and scan it, and a project's steps. */
 export function TasksPage() {

@@ -1,9 +1,9 @@
 # Task: let Claude manage Dashboard tasks through MCP (no Anthropic API)
 
 **Status (2026-11-18):** Phases 1 and 2 are built, tested and committed on branch `tasks-mcp`, with a PR open against `main`. Claude Code works now (Tasks → **Connect Claude** → token). What's left is the exposure step, which needs your own infrastructure:
-1. Put NanoDash behind a Cloudflare Tunnel or Tailscale Funnel (the README has both, and a path-limited `cloudflared` config).
+1. Put Dashboard behind a Cloudflare Tunnel or Tailscale Funnel (the README has both, and a path-limited `cloudflared` config).
 2. Set `auth.baseUrl` to the public HTTPS address.
-3. In claude.ai, **Settings → Connectors → Add custom connector** with `https://<public>/api/mcp`, then **Allow** on NanoDash's consent page.
+3. In claude.ai, **Settings → Connectors → Add custom connector** with `https://<public>/api/mcp`, then **Allow** on Dashboard's consent page.
 4. Run the Phase 2 checks under "Verification" below against the real claude.ai (not done yet: it needs the public address).
 
 **Decisions already made:**
@@ -22,7 +22,7 @@ What exists today:
   - `store.ts`: loadBoard
 - The `/api/tasks/*` routes go through `guardFor("tasks")`, which leads to `guardPermission` (`src/lib/auth/index.ts:163`). It only accepts the session cookie or proxy headers.
 - API tokens already exist (`src/lib/auth/tokens.ts`):
-  - They look like `page_…` and only their SHA-256 hash is stored.
+  - They look like `dashboard_…` and only their SHA-256 hash is stored.
   - `verifyToken` only accepts tokens owned by an admin.
   - Only `/api/export/metrics` uses them.
 - There is no MCP server, CLI or OAuth provider yet.
@@ -46,7 +46,7 @@ What exists today:
   - Optional, later: create, edit and delete columns, lanes and boards through `parts.ts` and `boards.ts`.
 - [x] **Connect Claude Code:**
   ```
-  claude mcp add --transport http dashboard http://<host>:3000/api/mcp --header "Authorization: Bearer page_…"
+  claude mcp add --transport http dashboard http://<host>:3000/api/mcp --header "Authorization: Bearer dashboard_…"
   ```
   A board already open in the browser won't update live; Claude's changes show on the next refresh or poll.
 

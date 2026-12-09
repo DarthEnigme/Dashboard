@@ -4,7 +4,7 @@ import { createToken } from "../auth/tokens";
 import { msg } from "@/i18n";
 
 /**
- * NanoDash as a small OAuth 2.1 authorization server, for MCP clients that can't take a pasted
+ * Dashboard as a small OAuth 2.1 authorization server, for MCP clients that can't take a pasted
  * token (claude.ai's custom connectors). It does only what MCP needs:
  * - dynamic client registration (RFC 7591), public clients only;
  * - the authorization code flow with PKCE (S256 only), approved by a signed-in person;
@@ -51,7 +51,7 @@ export const endpoints = (origin: string) => ({
 /** RFC 9728: what /api/mcp is and who issues tokens for it. */
 export const protectedResourceMetadata = (origin: string) => {
   const e = endpoints(origin);
-  return { resource: e.resource, authorization_servers: [e.issuer], scopes_supported: [SCOPE], bearer_methods_supported: ["header"], resource_name: "NanoDash tasks" };
+  return { resource: e.resource, authorization_servers: [e.issuer], scopes_supported: [SCOPE], bearer_methods_supported: ["header"], resource_name: "Dashboard tasks" };
 };
 
 /** RFC 8414: how to register, authorize and get a token. */
@@ -171,7 +171,7 @@ export interface AuthorizeRequest {
  */
 export function checkAuthorize(p: Record<string, string | undefined>, origin: string): { ok: AuthorizeRequest } | { fatal: string } | { redirect: string } {
   const client = getClient(p.client_id);
-  if (!client) return { fatal: msg("This app isn't registered with NanoDash (unknown client_id). Connect it again from the app.") };
+  if (!client) return { fatal: msg("This app isn't registered with Dashboard (unknown client_id). Connect it again from the app.") };
   const redirectUri = p.redirect_uri ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : undefined);
   if (!redirectUri || !redirectAllowed(client, redirectUri)) return { fatal: msg("The app asked to send the answer to an address it didn't register (redirect_uri).") };
   const back = (error: string, description: string) => ({ redirect: errorRedirect(redirectUri, error, description, p.state, origin) });

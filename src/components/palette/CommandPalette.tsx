@@ -51,7 +51,7 @@ export interface PaletteItem {
 
 type Mode = { kind: "root" } | { kind: "actions"; service: ClientService } | { kind: "confirm"; service: ClientService; action: ServiceAction };
 
-const RECENT_KEY = "page.palette.recent";
+const RECENT_KEY = "dashboard.palette.recent";
 const readRecent = (): string[] => {
   try {
     return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[];

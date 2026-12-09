@@ -14,11 +14,11 @@
       "version": "1.0.0"
     }
   ],
-  "uid": "nanodash",
-  "title": "NanoDash",
-  "description": "Services, devices and the instance itself, from NanoDash's Prometheus export (/api/export/metrics).",
+  "uid": "dashboard",
+  "title": "Dashboard",
+  "description": "Services, devices and the instance itself, from Dashboard's Prometheus export (/api/export/metrics).",
   "tags": [
-    "nanodash",
+    "dashboard",
     "homelab"
   ],
   "schemaVersion": 39,
@@ -53,7 +53,7 @@
         },
         "enable": true,
         "iconColor": "red",
-        "expr": "page_service_incident_open{group=~\"$group\"} == 1 unless (page_service_incident_open{group=~\"$group\"} offset 2m == 1)",
+        "expr": "dashboard_service_incident_open{group=~\"$group\"} == 1 unless (dashboard_service_incident_open{group=~\"$group\"} offset 2m == 1)",
         "titleFormat": "{{name}} went down",
         "step": "60s"
       }
@@ -79,10 +79,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(page_service_up, group)",
+          "query": "label_values(dashboard_service_up, group)",
           "refId": "group"
         },
-        "definition": "label_values(page_service_up, group)",
+        "definition": "label_values(dashboard_service_up, group)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -103,10 +103,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(page_widget_value, field)",
+          "query": "label_values(dashboard_widget_value, field)",
           "refId": "field"
         },
-        "definition": "label_values(page_widget_value, field)",
+        "definition": "label_values(dashboard_widget_value, field)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -153,7 +153,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(page_service_up{group=~\"$group\"})",
+          "expr": "sum(dashboard_service_up{group=~\"$group\"})",
           "refId": "A",
           "legendFormat": "Up",
           "instant": true,
@@ -164,7 +164,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(page_service_up{group=~\"$group\"})",
+          "expr": "count(dashboard_service_up{group=~\"$group\"})",
           "refId": "B",
           "legendFormat": "Checked",
           "instant": true,
@@ -216,7 +216,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(page_service_up{group=~\"$group\"} == 0) or vector(0)",
+          "expr": "count(dashboard_service_up{group=~\"$group\"} == 0) or vector(0)",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -279,7 +279,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(page_service_incident_open{group=~\"$group\"}) or vector(0)",
+          "expr": "sum(dashboard_service_incident_open{group=~\"$group\"}) or vector(0)",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -343,7 +343,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg(page_service_uptime_ratio{group=~\"$group\"})",
+          "expr": "avg(dashboard_service_uptime_ratio{group=~\"$group\"})",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -414,7 +414,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "min(page_service_cert_days_left{group=~\"$group\"})",
+          "expr": "min(dashboard_service_cert_days_left{group=~\"$group\"})",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -484,7 +484,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(page_service_incidents_24h{group=~\"$group\"}) or vector(0)",
+          "expr": "sum(dashboard_service_incidents_24h{group=~\"$group\"}) or vector(0)",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -564,7 +564,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_up{group=~\"$group\"}",
+          "expr": "dashboard_service_up{group=~\"$group\"}",
           "refId": "A",
           "legendFormat": "{{name}}"
         }
@@ -648,7 +648,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_up{group=~\"$group\"}",
+          "expr": "dashboard_service_up{group=~\"$group\"}",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -660,7 +660,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_latency_ms{group=~\"$group\"}",
+          "expr": "dashboard_service_latency_ms{group=~\"$group\"}",
           "refId": "B",
           "legendFormat": "__auto",
           "instant": true,
@@ -672,7 +672,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_uptime_ratio{group=~\"$group\"}",
+          "expr": "dashboard_service_uptime_ratio{group=~\"$group\"}",
           "refId": "C",
           "legendFormat": "__auto",
           "instant": true,
@@ -684,7 +684,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_cert_days_left{group=~\"$group\"}",
+          "expr": "dashboard_service_cert_days_left{group=~\"$group\"}",
           "refId": "D",
           "legendFormat": "__auto",
           "instant": true,
@@ -696,7 +696,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_incidents_24h{group=~\"$group\"}",
+          "expr": "dashboard_service_incidents_24h{group=~\"$group\"}",
           "refId": "E",
           "legendFormat": "__auto",
           "instant": true,
@@ -708,7 +708,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "time() - page_service_last_check_timestamp_seconds{group=~\"$group\"}",
+          "expr": "time() - dashboard_service_last_check_timestamp_seconds{group=~\"$group\"}",
           "refId": "F",
           "legendFormat": "__auto",
           "instant": true,
@@ -1022,7 +1022,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_service_latency_ms{group=~\"$group\"}",
+          "expr": "dashboard_service_latency_ms{group=~\"$group\"}",
           "refId": "A",
           "legendFormat": "{{name}}"
         }
@@ -1078,7 +1078,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sort(page_service_uptime_ratio{group=~\"$group\"})",
+          "expr": "sort(dashboard_service_uptime_ratio{group=~\"$group\"})",
           "refId": "A",
           "legendFormat": "{{name}}",
           "instant": true,
@@ -1151,7 +1151,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sort(page_service_cert_days_left{group=~\"$group\"})",
+          "expr": "sort(dashboard_service_cert_days_left{group=~\"$group\"})",
           "refId": "A",
           "legendFormat": "{{name}}",
           "instant": true,
@@ -1238,7 +1238,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_device_up",
+          "expr": "dashboard_device_up",
           "refId": "A",
           "legendFormat": "{{name}}"
         }
@@ -1322,7 +1322,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_device_latency_ms",
+          "expr": "dashboard_device_latency_ms",
           "refId": "A",
           "legendFormat": "{{name}}"
         }
@@ -1386,7 +1386,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_widget_value{field=~\"$field\"}",
+          "expr": "dashboard_widget_value{field=~\"$field\"}",
           "refId": "A",
           "legendFormat": "{{service}}"
         }
@@ -1422,7 +1422,7 @@
     {
       "id": 19,
       "type": "row",
-      "title": "NanoDash itself",
+      "title": "Dashboard itself",
       "gridPos": {
         "x": 0,
         "y": 59,
@@ -1452,7 +1452,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_build_info",
+          "expr": "dashboard_build_info",
           "refId": "A",
           "legendFormat": "{{version}}",
           "instant": true,
@@ -1502,7 +1502,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_update_available",
+          "expr": "dashboard_update_available",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1581,7 +1581,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_process_uptime_seconds",
+          "expr": "dashboard_process_uptime_seconds",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1633,7 +1633,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_backup_last_ok",
+          "expr": "dashboard_backup_last_ok",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1713,7 +1713,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "time() - page_backup_last_run_timestamp_seconds",
+          "expr": "time() - dashboard_backup_last_run_timestamp_seconds",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1783,7 +1783,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_backup_last_size_bytes",
+          "expr": "dashboard_backup_last_size_bytes",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1836,7 +1836,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_process_resident_memory_bytes",
+          "expr": "dashboard_process_resident_memory_bytes",
           "refId": "A",
           "legendFormat": "Resident memory"
         }
@@ -1887,7 +1887,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_database_size_bytes",
+          "expr": "dashboard_database_size_bytes",
           "refId": "A",
           "legendFormat": "Database and write-ahead log"
         }
@@ -1938,7 +1938,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_users",
+          "expr": "dashboard_users",
           "refId": "A",
           "legendFormat": "Accounts"
         },
@@ -1947,7 +1947,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_sessions_active",
+          "expr": "dashboard_sessions_active",
           "refId": "B",
           "legendFormat": "Active sign-ins"
         }
@@ -2013,7 +2013,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(page_process_cpu_seconds_total[$__rate_interval])",
+          "expr": "rate(dashboard_process_cpu_seconds_total[$__rate_interval])",
           "refId": "A",
           "legendFormat": "Share of one core"
         }
@@ -2065,7 +2065,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_nodejs_heap_used_bytes",
+          "expr": "dashboard_nodejs_heap_used_bytes",
           "refId": "A",
           "legendFormat": "Used"
         },
@@ -2074,7 +2074,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_nodejs_heap_total_bytes",
+          "expr": "dashboard_nodejs_heap_total_bytes",
           "refId": "B",
           "legendFormat": "Reserved"
         }
@@ -2125,7 +2125,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_nodejs_eventloop_lag_seconds",
+          "expr": "dashboard_nodejs_eventloop_lag_seconds",
           "refId": "A",
           "legendFormat": "Mean delay"
         }
@@ -2177,7 +2177,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (result) (increase(page_checks_total[$__rate_interval]))",
+          "expr": "sum by (result) (increase(dashboard_checks_total[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{result}}"
         }
@@ -2261,7 +2261,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_monitor_pass_duration_ms",
+          "expr": "dashboard_monitor_pass_duration_ms",
           "refId": "A",
           "legendFormat": "Duration"
         }
@@ -2313,7 +2313,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "time() - page_monitor_last_pass_timestamp_seconds",
+          "expr": "time() - dashboard_monitor_last_pass_timestamp_seconds",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -2382,7 +2382,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_config_errors",
+          "expr": "dashboard_config_errors",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -2446,7 +2446,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (channel) (increase(page_alerts_sent_total[$__rate_interval]))",
+          "expr": "sum by (channel) (increase(dashboard_alerts_sent_total[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{channel}} sent"
         },
@@ -2455,7 +2455,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (channel) (increase(page_alerts_failed_total[$__rate_interval]))",
+          "expr": "sum by (channel) (increase(dashboard_alerts_failed_total[$__rate_interval]))",
           "refId": "B",
           "legendFormat": "{{channel}} failed"
         }
@@ -2508,7 +2508,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "increase(page_logins_total[$__rate_interval])",
+          "expr": "increase(dashboard_logins_total[$__rate_interval])",
           "refId": "A",
           "legendFormat": "Signed in"
         },
@@ -2517,7 +2517,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "increase(page_login_failures_total[$__rate_interval])",
+          "expr": "increase(dashboard_login_failures_total[$__rate_interval])",
           "refId": "B",
           "legendFormat": "Failed"
         }
@@ -2601,7 +2601,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sort_desc(page_table_rows)",
+          "expr": "sort_desc(dashboard_table_rows)",
           "refId": "A",
           "legendFormat": "{{table}}",
           "instant": true,
@@ -2654,7 +2654,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_widget_fetch_ok",
+          "expr": "dashboard_widget_fetch_ok",
           "refId": "A",
           "legendFormat": "{{service}}"
         }
@@ -2737,7 +2737,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "page_widget_fetch_duration_ms",
+          "expr": "dashboard_widget_fetch_duration_ms",
           "refId": "A",
           "legendFormat": "{{service}}"
         }
@@ -2805,7 +2805,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "page_finance_month_income",
+              "expr": "dashboard_finance_month_income",
               "refId": "A",
               "legendFormat": "{{currency}}",
               "instant": true,
@@ -2856,7 +2856,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "page_finance_month_spending",
+              "expr": "dashboard_finance_month_spending",
               "refId": "A",
               "legendFormat": "{{currency}}",
               "instant": true,
@@ -2907,7 +2907,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sort_desc(page_finance_budget_used_ratio)",
+              "expr": "sort_desc(dashboard_finance_budget_used_ratio)",
               "refId": "A",
               "legendFormat": "{{category}}",
               "instant": true,
@@ -2978,7 +2978,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "page_finance_account_balance",
+              "expr": "dashboard_finance_account_balance",
               "refId": "A",
               "legendFormat": "{{account}} ({{currency}})"
             }
@@ -3028,7 +3028,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "page_finance_goal_saved / page_finance_goal_target",
+              "expr": "dashboard_finance_goal_saved / dashboard_finance_goal_target",
               "refId": "A",
               "legendFormat": "{{goal}}",
               "instant": true,

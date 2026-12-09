@@ -14,6 +14,7 @@ import type { Settings } from "../config/schema";
 import { buildInfo } from "../version";
 import type { UpdateStatus } from "./check";
 import { clearJournal, LEGACY_PENDING, readJournal, writeJournal, type Journal, type RestoredDb } from "./journal";
+import { ownEnv } from "@/lib/env";
 
 export type Phase = "idle" | "preparing" | "pulling" | "restarting" | "failed";
 
@@ -43,13 +44,13 @@ const HISTORY = "update.history";
  */
 const HANDOVER_TIMEOUT_MS = 5 * 60_000;
 
-const g = globalThis as typeof globalThis & { __pageUpdate?: { progress: Progress; events: EventEmitter }; __pageBootId?: string };
+const g = globalThis as typeof globalThis & { __dashboardUpdate?: { progress: Progress; events: EventEmitter }; __dashboardBootId?: string };
 /** This process, for the journal: a later process of the same build means the helper put this one back. */
-export const bootId = () => (g.__pageBootId ??= crypto.randomUUID());
+export const bootId = () => (g.__dashboardBootId ??= crypto.randomUUID());
 function state() {
-  g.__pageUpdate ??= { progress: { phase: "idle" }, events: new EventEmitter() };
-  g.__pageUpdate.events.setMaxListeners(0);
-  return g.__pageUpdate;
+  g.__dashboardUpdate ??= { progress: { phase: "idle" }, events: new EventEmitter() };
+  g.__dashboardUpdate.events.setMaxListeners(0);
+  return g.__dashboardUpdate;
 }
 
 export const updateProgress = () => state().progress;
@@ -109,8 +110,8 @@ export function imageRepo(ref: string): string {
 }
 
 export async function preflight(cfg: Settings["updates"]): Promise<Preflight & { self?: Docker.ContainerInspectInfo; docker?: Docker }> {
-  if (!fs.existsSync("/.dockerenv") && !process.env.PAGE_FORCE_DOCKER) {
-    return { canApply: false, reason: "NanoDash isn't running in Docker. Update it the way you installed it (see below)." };
+  if (!fs.existsSync("/.dockerenv") && !ownEnv("FORCE_DOCKER")) {
+    return { canApply: false, reason: "Dashboard isn't running in Docker. Update it the way you installed it (see below)." };
   }
   const docker = dockerClient();
   try {
@@ -254,7 +255,7 @@ function record(entry: HistoryEntry, action: string, detail: Record<string, unkn
 /** Still running long after the handover: the helper failed before it stopped this container. */
 function handoverTimedOut(j: Journal) {
   if (updateProgress().phase !== "restarting" || readJournal()?.startedAt !== j.startedAt) return;
-  const message = "The updater never replaced this container; NanoDash kept running the current version.";
+  const message = "The updater never replaced this container; Dashboard kept running the current version.";
   record({ at: new Date().toISOString(), from: j.from, to: j.to, result: "failed", user: j.user, detail: message }, "update-failed", { error: message });
   setProgress({ phase: "failed", target: j.to, message });
 }
@@ -284,7 +285,7 @@ export function reconcilePendingUpdate(): Reconciled | undefined {
         try {
           reconcilePendingUpdate();
         } catch (e) {
-          console.warn("[nanodash] could not record the last update:", e);
+          console.warn("[dashboard] could not record the last update:", e);
         }
       }, settleIn).unref();
       return undefined;

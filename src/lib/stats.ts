@@ -1,5 +1,5 @@
 /**
- * Counters and last-seen values about NanoDash itself, for the Prometheus export. Kept in memory:
+ * Counters and last-seen values about Dashboard itself, for the Prometheus export. Kept in memory:
  * counters start again from zero with the process, which is what Prometheus expects of them.
  */
 type Labels = Record<string, string>;
@@ -9,8 +9,8 @@ interface Sample {
 }
 type Table = Map<string, Map<string, Sample>>;
 
-const g = globalThis as typeof globalThis & { __pageStats?: { counters: Table; gauges: Table } };
-const state = () => (g.__pageStats ??= { counters: new Map(), gauges: new Map() });
+const g = globalThis as typeof globalThis & { __dashboardStats?: { counters: Table; gauges: Table } };
+const state = () => (g.__dashboardStats ??= { counters: new Map(), gauges: new Map() });
 
 function cell(table: Table, name: string, labels: Labels): Sample {
   let rows = table.get(name);

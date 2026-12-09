@@ -9,7 +9,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The whole job takes about 8 minutes; the margin is for slow package mirrors.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +24,23 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      # The browser is cached per Playwright version; only its system libraries come from apt each
+      # time. A slow apt mirror once made this step take 13 minutes, so it has its own limit.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browser-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+        timeout-minutes: 8
+      - name: Install the browser's system libraries
+        run: npx playwright install-deps chromium
+        timeout-minutes: 8
       - name: End-to-end tests (mock services)
         run: npm run e2e
         env:
