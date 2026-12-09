@@ -16,7 +16,7 @@ export const gradientPresets = [
   "aurora", "sunset", "ocean", "midnight", "forest", "aero", "dawn", "lagoon", "graphite", "nebula", "synthwave",
   "ember", "arctic", "rose", "mint", "dusk", "cyberpunk", "sand", "deep-sea",
   "mint-apple", "citrus-sherbert", "retro-raincloud", "hanami", "sunrise", "cotton-candy", "lofi-vibes", "desert-khaki",
-  "chroma-glow", "crimson-moon", "midnight-blurple", "under-the-sea", "neon-nights", "strawberry-lemonade",
+  "chroma-glow", "crimson-moon", "midnight-blurple", "under-the-sea", "neon-nights", "strawberry-lemonade", "matcha",
 ] as const;
 export const stylePresets = ["glass", "liquid", "aero", "neon", "brutal", "soft", "retro", "minimal", "solid"] as const;
 /** oled and sepia are tones of dark and light (see themeAttrs in lib/theme.ts). */

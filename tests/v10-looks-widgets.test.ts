@@ -46,6 +46,18 @@ describe("fonts", () => {
   });
 });
 
+describe("Matcha Latte themes", () => {
+  it("has readable palettes in both modes, and a look that uses them", () => {
+    for (const id of ["matcha", "matcha-light"]) {
+      const p = paletteThemes[id];
+      expect(contrastRatio(p.colors.fg, p.colors.page)).toBeGreaterThan(7);
+      expect(contrastRatio(p.colors.fg, p.colors.surface)).toBeGreaterThan(7);
+      expect(settingsSchema.safeParse({ theme: id }).success).toBe(true);
+    }
+    expect(lookPresets.find((l) => l.id === "matcha-latte")).toMatchObject({ theme: "matcha", gradient: "matcha" });
+  });
+});
+
 describe("Discord themes", () => {
   it("has readable palettes", () => {
     for (const id of ["discord-dark", "discord-ash", "discord-onyx", "discord-light"]) {

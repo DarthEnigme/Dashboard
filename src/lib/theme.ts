@@ -30,6 +30,8 @@ export const gradientColors: Record<string, { base: string; blobs: [string, stri
   "under-the-sea": { base: "#081410", blobs: ["#647962", "#588575", "#6a6981"] },
   "neon-nights": { base: "#061018", blobs: ["#01a89e", "#7d60ba", "#b43898"] },
   "strawberry-lemonade": { base: "#1a0710", blobs: ["#af1a6c", "#c26b20", "#e7c33a"] },
+  // Matcha Latte Panel's background: matcha greens and a latte cream on a near-black green.
+  matcha: { base: "#07100b", blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
   // Drawn by Background.tsx with their own layers (blobs are only used for "auto" accents).
   nebula: {
     base: "#05030f",
@@ -91,6 +93,7 @@ export const lookPresets: LookPreset[] = [
   { id: "strawberry-lemonade", label: "Strawberry Lemonade", style: "liquid", gradient: "strawberry-lemonade", accent: "#e7c33a", glow: "subtle", theme: "discord-dark" },
   { id: "cotton-candy", label: "Cotton Candy", style: "soft", gradient: "cotton-candy", accent: "#d97fc0", glow: "subtle", theme: "discord-light" },
   { id: "hanami", label: "Hanami", style: "soft", gradient: "hanami", accent: "#d9707f", glow: "subtle", theme: "discord-light" },
+  { id: "matcha-latte", label: "Matcha Latte", style: "glass", gradient: "matcha", accent: "#7cc48a", glow: "subtle", theme: "matcha" },
 ];
 
 /**
@@ -126,6 +129,9 @@ export const paletteThemes: Record<string, PaletteTheme> = {
   "discord-dark": { label: "Discord Dark", base: "dark", colors: { page: "#313338", surface: "#2b2d31", fg: "#f2f3f5", accent: "#5865f2", ok: "#23a55a", warn: "#f0b232", err: "#f23f43", surfaceOpacity: 0.75 } },
   "discord-ash": { label: "Discord Ash", base: "dark", colors: { page: "#323339", surface: "#3b3c42", fg: "#f2f3f5", accent: "#5865f2", ok: "#23a55a", warn: "#f0b232", err: "#f23f43", surfaceOpacity: 0.7 } },
   "discord-onyx": { label: "Discord Onyx", base: "dark", colors: { page: "#070709", surface: "#121214", fg: "#ececee", accent: "#5865f2", ok: "#23a55a", warn: "#f0b232", err: "#f23f43", surfaceOpacity: 0.7 } },
+  // The look of Matcha Latte Panel (its v1.2.0 "London Fog" tokens), in both modes.
+  matcha: { label: "Matcha Latte", base: "dark", colors: { page: "#07100b", surface: "#101a14", fg: "#eef3ee", accent: "#7cc48a", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.55 } },
+  "matcha-light": { label: "Matcha Latte Light", base: "light", colors: { page: "#eef2ea", surface: "#fafcf8", fg: "#12201a", accent: "#2f7a43", ok: "#059669", warn: "#b45309", err: "#e11d48", surfaceOpacity: 0.6 } },
   "discord-light": { label: "Discord Light", base: "light", colors: { page: "#f2f3f5", surface: "#ffffff", fg: "#060607", accent: "#5865f2", ok: "#1a8b4c", warn: "#a86f00", err: "#d22d39", surfaceOpacity: 0.7 } },
 };
 
