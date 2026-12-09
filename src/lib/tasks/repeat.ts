@@ -1,4 +1,5 @@
 /** Tasks that repeat: when the next one is due. Pure, so the store and the page share it. */
+import { DAY } from "./due";
 
 export const REPEAT_UNITS = ["day", "week", "month"] as const;
 export type RepeatUnit = (typeof REPEAT_UNITS)[number];
@@ -9,7 +10,6 @@ export interface Repeat {
   unit: RepeatUnit;
 }
 
-const DAY = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /** `day` moved on by `n` units; a month keeps the day of the month, or the last day of a shorter month (Jan 31 → Feb 28). */

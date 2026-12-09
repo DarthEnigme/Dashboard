@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, MoreHorizontal, Pencil } from "lucide-react";
 import type { Column } from "@/lib/tasks/types";
 import { useT } from "@/i18n/client";
@@ -56,9 +56,14 @@ export function PartMenu({ label, first, last, axis, deleteLabel, deleteHint, on
   );
 }
 
-/** A column's menu: also makes it the "done" kind. */
+/**
+ * A column's menu: also makes it the "done" kind. Undoing that reopens every task in it, so a done
+ * column with tasks asks once more first.
+ */
 export function ColumnMenu({ column, first, last, onChange }: { column: Column; first: boolean; last: boolean; onChange: (change: PartChange) => void }) {
   const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const reopens = column.done && column.tasks.length > 0;
   return (
     <PartMenu
       label={t("Column options: {column}", { column: column.name })}
@@ -69,8 +74,26 @@ export function ColumnMenu({ column, first, last, onChange }: { column: Column; 
       deleteHint={t("Delete (when empty)")}
       onChange={onChange}
       extra={(pick) => (
-        <button type="button" role="menuitemcheckbox" aria-checked={column.done} className={menuItem} onClick={() => pick({ done: !column.done })}>
-          <CheckCircle2 className={`h-4 w-4 ${column.done ? "text-[var(--ok)]" : "text-muted"}`} /> {column.done ? t("Tasks here are finished") : t("Count tasks here as finished")}
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={column.done}
+          className={menuItem}
+          onBlur={() => setConfirming(false)}
+          onClick={() => {
+            if (reopens && !confirming) return setConfirming(true);
+            setConfirming(false);
+            pick({ done: !column.done });
+          }}
+        >
+          <CheckCircle2 className={`h-4 w-4 ${column.done ? "text-[var(--ok)]" : "text-muted"}`} />
+          {confirming ? (
+            <span className="text-[var(--warn)]">{t("Reopen its {n} tasks? Click again", { n: column.tasks.length })}</span>
+          ) : column.done ? (
+            t("Tasks here are finished")
+          ) : (
+            t("Count tasks here as finished")
+          )}
         </button>
       )}
     />

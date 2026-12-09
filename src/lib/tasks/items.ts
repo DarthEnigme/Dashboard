@@ -3,7 +3,7 @@ import { cleanTags, day, int, text } from "../clean";
 import { createsCycle } from "./graph";
 import { REPEAT_UNITS, type RepeatUnit } from "./repeat";
 import { boardWaits, checkNewBlockers, enterColumn } from "./rules";
-import { all, fail, lastOrd, ownColumn, ownLane, ownTask, patch, place, run, type ColumnRow, type TaskRow } from "./sql";
+import { all, fail, insertTask, ownColumn, ownLane, ownTask, patch, place, run, type ColumnRow, type TaskRow } from "./sql";
 import { PRIORITIES, type CheckItem, type Task, type TaskInput } from "./types";
 
 const MAX_BODY = 20_000;
@@ -89,28 +89,20 @@ export function addTask(userId: number, b: TaskInput): number {
   const lane = b.lane === undefined ? null : laneOn(userId, b.lane, column.board_id);
   const f = fields(b);
   const title = f.title ?? fail("Title required");
-  const now = Date.now();
   transaction(() => {
-    const id = Number(
-      run(
-        `INSERT INTO tasks (column_id, lane_id, title, body, priority, due, labels, checklist, service_id, repeat_every, repeat_unit, ord, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        column.id,
-        lane,
-        title,
-        f.body ?? "",
-        f.priority ?? 0,
-        f.due ?? null,
-        f.labels ?? "[]",
-        f.checklist ?? "[]",
-        f.service_id ?? null,
-        f.repeat_every ?? null,
-        f.repeat_unit ?? null,
-        lastOrd("tasks", { column_id: column.id, lane_id: lane }),
-        now,
-        now,
-      ).lastInsertRowid,
-    );
+    const id = insertTask({
+      column_id: column.id,
+      lane_id: lane,
+      title,
+      body: f.body ?? "",
+      priority: f.priority ?? 0,
+      due: f.due ?? null,
+      labels: f.labels ?? "[]",
+      checklist: f.checklist ?? "[]",
+      service_id: f.service_id ?? null,
+      repeat_every: f.repeat_every ?? null,
+      repeat_unit: f.repeat_unit ?? null,
+    });
     if (b.blocked_by !== undefined) setBlockers({ id, board_id: column.board_id }, b.blocked_by);
     enterColumn({ id, completed_at: null }, column);
   });

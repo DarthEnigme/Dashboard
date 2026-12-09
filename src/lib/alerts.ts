@@ -1,5 +1,6 @@
 import { http } from "./http";
 import type { Settings } from "./config/schema";
+import { loadConfig } from "./config/load";
 import { duration } from "@/integrations/format";
 import { count } from "./stats";
 
@@ -73,7 +74,6 @@ export function describeAlert(p: AlertPayload): string {
 
 type Level = "info" | "warn" | "error";
 
-/** Is any alert channel configured? */
 /** Each alert channel and the settings it needs, all of them set, to be on. */
 const CHANNELS = {
   discord: ["discord"],
@@ -122,6 +122,7 @@ const jsonEscape = (s: string) => JSON.stringify(s).slice(1, -1);
 export async function sendAlert(cfg: Settings["alerts"], p: AlertPayload): Promise<string[]> {
   const level: Level = p.status === "down" ? "error" : "info";
   const color = p.status === "down" ? 0xf43f5e : p.status === "up" ? 0x10b981 : 0x8b5cf6;
+  p = { ...p, url: absoluteLink(p.url) };
   const builtIn = describeAlert(p);
   const secs = Math.round(p.durationSeconds ?? 0);
   const vars = {
@@ -148,10 +149,20 @@ export interface Notice {
 
 /** Anything that is not a service going up or down (budgets, updates, certificates…). */
 export function sendNotice(cfg: Settings["alerts"], n: Notice): Promise<string[]> {
+  n = { ...n, url: absoluteLink(n.url) };
   const color = n.level === "error" ? 0xf43f5e : n.level === "warn" ? 0xf59e0b : 0x8b5cf6;
   const tpl = cfg.messages?.notice;
   const text = tpl?.trim() ? renderTemplate(tpl, withCommon(cfg, n)) : n.message;
   return deliver(cfg, text, n.level, color, n.url, { ...n, message: text }, n);
+}
+
+/**
+ * Channels need absolute links (Discord refuses an embed whose link is a bare path). A path into
+ * NanoDash, like /tasks?task=3, is joined to its public URL (auth.baseUrl), or left out without one.
+ */
+export function absoluteLink(url: string | undefined, base = loadConfig().settings.auth.baseUrl): string | undefined {
+  if (!url || /^[a-z][a-z\d+.-]*:\/\//i.test(url)) return url || undefined;
+  return base && url.startsWith("/") ? `${base.replace(/\/+$/, "")}${url}` : undefined;
 }
 
 const senderName = (cfg: Settings["alerts"]) => cfg.title?.trim() || "NanoDash";

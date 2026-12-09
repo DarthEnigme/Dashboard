@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCorners, useDroppable, useSensor, useSensors, type DragOverEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import type { Column, Lane, Task } from "@/lib/tasks/types";
 import { useT } from "@/i18n/client";
 import { inputClass } from "../edit/FieldInput";
@@ -31,6 +31,7 @@ interface Props {
  * between and within cells, or moved with the keyboard.
  */
 export function Board({ columns, lanes, canMove, onOpen, onAdd, onMove, onColumn, onLane }: Props) {
+  const t = useT();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   // While a task is dragged, the board is drawn from this copy, which follows the pointer.
   const [drag, setDrag] = useState<{ task: Task; columns: Column[] }>();
@@ -74,6 +75,7 @@ export function Board({ columns, lanes, canMove, onOpen, onAdd, onMove, onColumn
           {shown.map((c, i) => (
             <header key={c.id} className="relative flex items-center gap-2 px-4 pt-3 pb-2" style={{ gridColumn: i + 1, gridRow: 1 }}>
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{c.name}</h2>
+              {c.done && <CheckCircle2 role="img" aria-label={t("Tasks here are finished")} className="h-4 w-4 shrink-0 text-[var(--ok)]" />}
               <span className="text-xs text-muted tabular-nums">{c.tasks.length}</span>
               <ColumnMenu column={c} first={i === 0} last={i === shown.length - 1} onChange={(change) => onColumn(c.id, change)} />
             </header>

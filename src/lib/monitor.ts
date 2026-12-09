@@ -206,15 +206,20 @@ async function tick(state: MonitorState): Promise<number> {
 
   if (Date.now() - state.lastMaintenance > HOUR) {
     state.lastMaintenance = Date.now();
-    rollup();
-    pruneHistory(Date.now() - RAW_RETENTION, Date.now() - settings.history.retentionDays * 24 * HOUR);
-    try {
-      rollupMetrics();
-      pruneMetrics(Date.now() - RAW_RETENTION, Date.now() - settings.history.retentionDays * 24 * HOUR);
-    } catch (e) {
-      console.error("[nanodash] metrics maintenance failed:", e);
+    const keep = Date.now() - settings.history.retentionDays * 24 * HOUR;
+    // Each step on its own: one failing must not skip the others, nor the hourly jobs after them.
+    for (const [what, step] of [
+      ["history", () => (rollup(), pruneHistory(Date.now() - RAW_RETENTION, keep))],
+      ["metrics", () => (rollupMetrics(), pruneMetrics(Date.now() - RAW_RETENTION, keep))],
+    ] as const) {
+      try {
+        step();
+      } catch (e) {
+        console.error(`[nanodash] ${what} maintenance failed:`, e);
+      }
     }
-    for (const job of state.hourly) await job().catch((e) => console.error("[nanodash] hourly job failed:", e));
+    // The jobs don't depend on each other: a slow sync shouldn't hold back the rest.
+    await Promise.all(state.hourly.map((job) => job().catch((e) => console.error("[nanodash] hourly job failed:", e))));
   }
   for (const p of state.periodic ?? []) {
     if (Date.now() - p.last < p.every()) continue;

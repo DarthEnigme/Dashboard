@@ -1,12 +1,13 @@
 import { msg } from "@/i18n";
 import { localDay } from "@/lib/day";
+import { isOverdue } from "@/lib/tasks/due";
 import type { Column, Priority, Task } from "@/lib/tasks/types";
 
 export const PRIORITY_LABELS: Record<Priority, string> = { 0: msg("No priority"), 1: msg("Low"), 2: msg("Medium"), 3: msg("High") };
 export const PRIORITY_COLORS: Record<Priority, string> = { 0: "var(--fg-muted)", 1: "var(--series-1)", 2: "var(--warn)", 3: "var(--err)" };
 
 /** Past its due date and still open. */
-export const overdue = (t: Pick<Task, "due" | "completed_at">) => t.due !== null && t.completed_at === null && t.due < localDay();
+export const overdue = (t: Pick<Task, "due" | "completed_at">) => isOverdue(t.due, t.completed_at, localDay());
 
 export interface Filter {
   text: string;

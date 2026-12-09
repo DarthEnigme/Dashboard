@@ -1,6 +1,6 @@
 import { localDay } from "../day";
 import { nextDue, type RepeatUnit } from "./repeat";
-import { all, lastOrd, one, run } from "./sql";
+import { all, insertTask, one, run } from "./sql";
 import type { CheckItem } from "./types";
 
 interface Finished {
@@ -35,25 +35,19 @@ export function repeatFinished(ids: readonly number[], today = localDay()) {
     const open = one<{ id: number }>("SELECT id FROM task_columns WHERE board_id = ? AND done = 0 ORDER BY ord, id LIMIT 1", t.board_id);
     if (!open) continue;
     const checklist = (JSON.parse(t.checklist) as CheckItem[]).map((c) => ({ ...c, done: false }));
-    const now = Date.now();
-    run(
-      `INSERT INTO tasks (column_id, lane_id, title, body, priority, due, labels, checklist, service_id, repeat_every, repeat_unit, ord, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      open.id,
-      t.lane_id,
-      t.title,
-      t.body,
-      t.priority,
-      nextDue(t.due, { every: t.repeat_every, unit: t.repeat_unit }, today),
-      t.labels,
-      JSON.stringify(checklist),
-      t.service_id,
-      t.repeat_every,
-      t.repeat_unit,
-      lastOrd("tasks", { column_id: open.id, lane_id: t.lane_id }),
-      now,
-      now,
-    );
+    insertTask({
+      column_id: open.id,
+      lane_id: t.lane_id,
+      title: t.title,
+      body: t.body,
+      priority: t.priority,
+      due: nextDue(t.due, { every: t.repeat_every, unit: t.repeat_unit }, today),
+      labels: t.labels,
+      checklist: JSON.stringify(checklist),
+      service_id: t.service_id,
+      repeat_every: t.repeat_every,
+      repeat_unit: t.repeat_unit,
+    });
     run("UPDATE tasks SET repeat_every = NULL, repeat_unit = NULL WHERE id = ?", t.id);
   }
 }

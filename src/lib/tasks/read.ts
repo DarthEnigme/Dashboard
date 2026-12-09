@@ -1,6 +1,7 @@
 import { parseTags } from "../clean";
 import { localDay } from "../day";
 import { ensureBoards } from "./boards";
+import { dueLimit, isOverdue } from "./due";
 import { boardWaits } from "./rules";
 import { all, flag, one } from "./sql";
 import type { BoardNames, CheckItem, DueTask, RepeatUnit, ServiceTask, Task, TasksData, TasksSummary } from "./types";
@@ -56,27 +57,22 @@ export function loadBoard(userId: number, boardId: number | undefined, names: Bo
   };
 }
 
-const DAY = 86_400_000;
-
-/** The last day that still counts as "due soon", `days` after today. */
-export const dueLimit = (now: Date, days: number) => localDay(new Date(now.getTime() + days * DAY));
-
 /** Open tasks due by `limit` (overdue ones included) on the boards matching `where`, soonest first. */
-function openDue(where: string, args: number[], limit: string, today: string): DueTask[] {
+function openDue(where: string, args: (number | string)[], limit: string, today: string): DueTask[] {
   return all<Omit<DueTask, "overdue">>(
     `SELECT t.id, t.title, t.due, b.id AS board_id, b.name AS board FROM tasks t
      JOIN task_columns c ON c.id = t.column_id JOIN task_boards b ON b.id = c.board_id
      WHERE ${where} AND t.completed_at IS NULL AND t.due IS NOT NULL AND t.due <= ? ORDER BY t.due, t.id`,
     ...args,
     limit,
-  ).map((t) => ({ ...t, overdue: t.due < today }));
+  ).map((t) => ({ ...t, overdue: isOverdue(t.due, null, today) }));
 }
 
 /** A person's open tasks due by `limit`. */
 export const dueFor = (userId: number, limit: string, today: string) => openDue("b.owner_id = ?", [userId], limit, today);
 
-/** The open tasks due by `limit` on every board that sends reminders. */
-export const dueToRemind = (limit: string, today: string) => openDue("b.notify = 1", [], limit, today);
+/** The open tasks due by `limit` on every board that sends reminders, not yet reminded about `today`. */
+export const dueToRemind = (limit: string, today: string) => openDue("b.notify = 1 AND t.reminded_on IS NOT ?", [today], limit, today);
 
 /** Open and overdue counts, and the tasks that are overdue or due within `days`. */
 export function tasksSummary(userId: number, days: number, now = new Date(), max = 8): TasksSummary {

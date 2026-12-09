@@ -90,6 +90,7 @@ export const tasks: Record<string, string> = {
   "Rename column": "Renommer la colonne",
   "Task": "Tâche",
   "Tasks here are finished": "Les tâches d'ici sont terminées",
+  "Reopen its {n} tasks? Click again": "Rouvrir ses {n} tâches ? Cliquez encore",
   "To do": "À faire",
   "home, urgent": "maison, urgent",
   "{n} open task": "{n} tâche ouverte",

@@ -5,6 +5,8 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { CONFIG_DIR } from "@/lib/config/load";
+import { absoluteLink } from "@/lib/alerts";
+import { isOverdue } from "@/lib/tasks/due";
 import { createsCycle, steps } from "@/lib/tasks/graph";
 import { addLane, addTask, deleteLane, loadBoard, taskReminderJob, tasksSummary, updateBoard, updateColumn, updateLane, updateTask, type BoardNames } from "@/lib/tasks/store";
 
@@ -14,7 +16,7 @@ let me = 0;
 let other = 0;
 
 beforeEach(() => {
-  db().exec("DELETE FROM task_boards; DELETE FROM users; DELETE FROM app_meta WHERE key LIKE 'task-%';");
+  db().exec("DELETE FROM task_boards; DELETE FROM users;");
   me = user("me");
   other = user("other");
 });
@@ -142,7 +144,8 @@ describe("lanes", () => {
 
 describe("reminders", () => {
   let server: http.Server;
-  const hooks: { kind: string; message: string; level: string }[] = [];
+  const hooks: { kind: string; message: string; level: string; url?: string }[] = [];
+  let failing = false;
   const settings = path.join(CONFIG_DIR, "settings.yaml");
   let before: string | undefined;
   beforeAll(async () => {
@@ -150,6 +153,10 @@ describe("reminders", () => {
       let b = "";
       req.on("data", (c) => (b += c));
       req.on("end", () => {
+        if (failing) {
+          res.statusCode = 400;
+          return res.end("no");
+        }
         hooks.push(JSON.parse(b));
         res.end("ok");
       });
@@ -164,7 +171,10 @@ describe("reminders", () => {
     if (before === undefined) fs.rmSync(settings, { force: true });
     else fs.writeFileSync(settings, before);
   });
-  beforeEach(() => void (hooks.length = 0));
+  beforeEach(() => {
+    hooks.length = 0;
+    failing = false;
+  });
 
   const now = new Date("2026-11-11T12:00:00Z");
 
@@ -182,7 +192,9 @@ describe("reminders", () => {
     expect(tasksSummary(other, 2, now).due).toEqual([]);
   });
 
-  it("tells the alert channels once, only for boards that ask", async () => {
+  const nextDay = new Date("2026-11-12T12:00:00Z");
+
+  it("sends one message a day for the boards that ask, until the tasks are finished", async () => {
     add("Late", { due: "2026-11-01" });
     add("Soon", { due: "2026-11-12" });
     await taskReminderJob(now);
@@ -192,8 +204,53 @@ describe("reminders", () => {
     await taskReminderJob(now);
     await taskReminderJob(now);
     expect(hooks.map((h) => [h.kind, h.level, h.message])).toEqual([
-      ["task", "warn", "The task “Late” (My board) is overdue: it was due 2026-11-01."],
-      ["task", "info", "The task “Soon” (My board) is due tomorrow (2026-11-12)."],
+      [
+        "task",
+        "warn",
+        "2 tasks need attention:\n• “Late” (My board) is overdue: it was due 2026-11-01.\n• “Soon” (My board) is due tomorrow (2026-11-12).",
+      ],
     ]);
+
+    // The next day, again, for what is still open; a finished task is left out.
+    updateTask(me, { id: task("Soon").id, column: board().columns[2].id });
+    await taskReminderJob(nextDay);
+    await taskReminderJob(nextDay);
+    expect(hooks.slice(1).map((h) => [h.level, h.message])).toEqual([["warn", "The task “Late” (My board) is overdue: it was due 2026-11-01."]]);
+  });
+
+  it("tries again on the next run when no channel took it", async () => {
+    add("Late", { due: "2026-11-01" });
+    updateBoard(me, { id: board().id, notify: true });
+    failing = true;
+    await taskReminderJob(now);
+    expect(hooks).toEqual([]);
+    failing = false;
+    await taskReminderJob(now);
+    expect(hooks).toHaveLength(1);
+  });
+
+  it("leaves out tasks in a done column, and links only with a public URL", async () => {
+    add("Late", { due: "2026-11-01" });
+    add("Finished", { due: "2026-11-01" });
+    updateTask(me, { id: task("Finished").id, column: board().columns[2].id });
+    updateBoard(me, { id: board().id, notify: true });
+    await taskReminderJob(now);
+    expect(hooks.map((h) => [h.message, h.url])).toEqual([["The task “Late” (My board) is overdue: it was due 2026-11-01.", undefined]]);
+  });
+});
+
+describe("due dates", () => {
+  it("is overdue only past the date and while open", () => {
+    expect(isOverdue("2026-11-10", null, "2026-11-11")).toBe(true);
+    expect(isOverdue("2026-11-11", null, "2026-11-11")).toBe(false);
+    expect(isOverdue("2026-11-10", 1, "2026-11-11")).toBe(false);
+    expect(isOverdue(null, null, "2026-11-11")).toBe(false);
+  });
+
+  it("makes links absolute for the alert channels", () => {
+    expect(absoluteLink("/tasks?task=3", "https://home.example.com/dash/")).toBe("https://home.example.com/dash/tasks?task=3");
+    expect(absoluteLink("/tasks", undefined)).toBeUndefined();
+    expect(absoluteLink("https://nas", undefined)).toBe("https://nas");
+    expect(absoluteLink(undefined, "https://x")).toBeUndefined();
   });
 });

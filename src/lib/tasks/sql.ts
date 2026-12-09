@@ -37,6 +37,48 @@ export const ownTask = (userId: number, id: number) =>
     userId,
   ) ?? fail("No such task");
 
+// ---------- new tasks ----------
+
+/** A task as stored, for a new row: labels and checklist are JSON. */
+export interface NewTaskRow {
+  column_id: number;
+  lane_id: number | null;
+  title: string;
+  body: string;
+  priority: number;
+  due: string | null;
+  labels: string;
+  checklist: string;
+  service_id: string | null;
+  repeat_every: number | null;
+  repeat_unit: string | null;
+}
+
+/** Insert a task last in its cell; returns its id. */
+export function insertTask(t: NewTaskRow): number {
+  const now = Date.now();
+  return Number(
+    run(
+      `INSERT INTO tasks (column_id, lane_id, title, body, priority, due, labels, checklist, service_id, repeat_every, repeat_unit, ord, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      t.column_id,
+      t.lane_id,
+      t.title,
+      t.body,
+      t.priority,
+      t.due,
+      t.labels,
+      t.checklist,
+      t.service_id,
+      t.repeat_every,
+      t.repeat_unit,
+      lastOrd("tasks", { column_id: t.column_id, lane_id: t.lane_id }),
+      now,
+      now,
+    ).lastInsertRowid,
+  );
+}
+
 // ---------- ordering ----------
 
 type Ordered = "tasks" | "task_columns" | "task_lanes";

@@ -187,7 +187,7 @@ export function tasksServer(userId: number, ctx: TaskToolsContext): McpServer {
       const b = findBoard(r);
       return {
         today: localDay(),
-        board: { id: b.id, name: b.name, ...(b.project ? { project: true } : {}) },
+        board: { id: b.id, name: b.name, ...(b.project ? { project: true } : {}), ...(b.notify ? { reminders: true } : {}) },
         ...(b.lanes.length ? { lanes: b.lanes.map((l) => ({ id: l.id, name: l.name })) } : {}),
         columns: b.columns.map((c) => compactColumn(c, b)),
       };

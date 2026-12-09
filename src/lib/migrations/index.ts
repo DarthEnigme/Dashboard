@@ -7,6 +7,7 @@ import { brokerSyncState } from "./005-broker-sync-state";
 import { recurringChecklistsTargets } from "./006-recurring-checklists-targets";
 import { tokenScopes } from "./007-token-scopes";
 import { oauth } from "./008-oauth";
+import { taskReminded } from "./009-task-reminded";
 
 /**
  * Schema steps, in order: step i brings the database from user_version i to i + 1, in one transaction.
@@ -30,4 +31,6 @@ export const MIGRATIONS: ((d: DatabaseSync) => void)[] = [
   tokenScopes,
   // 8: OAuth for MCP clients: registered clients and one-time codes.
   oauth,
+  // 9: Tasks: the day each task was last reminded about (daily reminders).
+  taskReminded,
 ];
