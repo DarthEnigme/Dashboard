@@ -197,12 +197,12 @@ const routes = {
   // GitHub API for the update checker (DASHBOARD_UPDATE_FEED=http://localhost:4010/gh).
   "GET /gh/repos/test/page/releases": (_q, res) =>
     json(res, 200, [
-      { tag_name: "v0.9.0-rc.1", body: "pre", html_url: "https://example.com/rc", published_at: "2026-10-04T10:00:00Z", draft: false, prerelease: true },
+      { tag_name: "v99.0.0-rc.1", body: "pre", html_url: "https://example.com/rc", published_at: "2026-10-04T10:00:00Z", draft: false, prerelease: true },
       {
-        tag_name: "v0.9.0",
-        name: "Dashboard 0.9.0",
+        tag_name: "v99.0.0",
+        name: "Dashboard 99.0.0",
         body: "## What's new\n- **Faster** dashboards\n- Fixed `ping` timeouts, see [the issue](https://example.com/issues/1)\n\nThanks to everyone who tested.",
-        html_url: "https://example.com/releases/v0.9.0",
+        html_url: "https://example.com/releases/v99.0.0",
         published_at: "2026-10-03T10:00:00Z",
         draft: false,
         prerelease: false,

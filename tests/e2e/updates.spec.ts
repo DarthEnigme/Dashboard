@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { shot } from "./helpers";
 
-// The e2e app checks the mock GitHub API (DASHBOARD_UPDATE_FEED, DASHBOARD_REPO=test/page), where v0.9.0 is
+// The e2e app checks the mock GitHub API (DASHBOARD_UPDATE_FEED, DASHBOARD_REPO=test/page), where v99.0.0 is
 // the newest stable release. The app doesn't run in Docker, so it can't install it itself.
 
 test.describe.serial("updates", () => {
@@ -9,10 +9,10 @@ test.describe.serial("updates", () => {
     await page.goto("/settings#updates");
     const panel = page.getByTestId("updates-panel");
     await panel.getByRole("button", { name: "Check now" }).click();
-    await expect(panel.getByRole("status")).toContainText("0.9.0 is available");
+    await expect(panel.getByRole("status")).toContainText("99.0.0 is available");
     await expect(panel.getByText("New", { exact: true })).toBeVisible();
     // Release notes rendered from Markdown (bold, code, links), pre-releases ignored.
-    await expect(panel.getByRole("heading", { name: "What's new in 0.9.0" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "What's new in 99.0.0" })).toBeVisible();
     await expect(panel.locator("strong", { hasText: "Faster" })).toBeVisible();
     await expect(panel.getByRole("link", { name: "the issue" })).toHaveAttribute("href", "https://example.com/issues/1");
     // Not in Docker: no install button, manual steps instead.
@@ -23,7 +23,7 @@ test.describe.serial("updates", () => {
 
   test("admins see a badge on the settings button", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Settings (update 0.9.0 available)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Settings (update 99.0.0 available)" })).toBeVisible();
   });
 
   test("installing is refused outside Docker and for non-admins", async ({ page, browser }) => {
@@ -40,7 +40,7 @@ test.describe.serial("updates", () => {
   test("the alert channels heard about the new version once", async ({ request }) => {
     await expect(async () => {
       const hooks = (await (await request.get("http://localhost:4010/webhook")).json()) as { kind?: string; version?: string }[];
-      expect(hooks.filter((h) => h.kind === "update" && h.version === "0.9.0")).toHaveLength(1);
+      expect(hooks.filter((h) => h.kind === "update" && h.version === "99.0.0")).toHaveLength(1);
     }).toPass({ timeout: 15_000 });
   });
 });
