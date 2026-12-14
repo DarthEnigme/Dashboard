@@ -68,14 +68,25 @@ test.describe.serial("command palette", () => {
     await page.goto("/finance");
     await openPalette(page);
     const box = page.getByRole("combobox", { name: "Command" });
-    await box.fill("theme light");
-    await box.press("Enter");
-    await expect(page.locator('html[data-theme="light"]')).toBeAttached();
-    // Your own look: the global theme stays as it was.
-    const mine = (await (await page.request.get("/api/profile/prefs")).json()) as { prefs: { theme?: string } };
-    expect(mine.prefs.theme).toBe("light");
-    expect(readConfig("settings")).not.toMatch(/^theme: light$/m);
-    await page.request.patch("/api/profile/prefs", { data: { reset: true }, headers: { origin: new URL(page.url()).origin } });
+    const origin = { origin: new URL(page.url()).origin };
+    const prefs = async () => ((await (await page.request.get("/api/profile/prefs")).json()) as { prefs: Record<string, string> }).prefs;
+    try {
+      await box.fill("mode: light");
+      await box.press("Enter");
+      await expect(page.locator('html[data-theme="light"]')).toBeAttached();
+      // Your own look: the global one stays as it was.
+      expect(await prefs()).toMatchObject({ mode: "light" });
+      expect(readConfig("settings")).not.toMatch(/^mode: light$/m);
+
+      await openPalette(page);
+      await box.fill("theme: cruising");
+      await box.press("Enter");
+      await expect(page.locator('html[data-style="aero"]')).toBeAttached();
+      // A theme brings its accent.
+      expect(await prefs()).toMatchObject({ theme: "cruising", mode: "light", accent: "theme" });
+    } finally {
+      await page.request.patch("/api/profile/prefs", { data: { reset: true }, headers: origin });
+    }
 
     await openPalette(page);
     await box.fill("edit dashboard");

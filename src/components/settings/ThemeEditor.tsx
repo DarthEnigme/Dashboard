@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, Copy, Download, FileUp, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
-import { baseThemeColors, contrastRatio, CUSTOM_PREFIX, gradientColors, paletteThemes, stylePresets, type CardStyle, type CustomTheme, type ThemeColors } from "@/lib/theme";
+import { builtInPalette, builtInThemes, contrastRatio, CUSTOM_PREFIX, DEFAULT_THEME, gradientColors, stylePresets, type CardStyle, type CustomTheme, type ThemeColors } from "@/lib/theme";
 import { StylePicker } from "./LookPickers";
 import { inputBase, inputClass } from "../edit/FieldInput";
 import { useT } from "@/i18n/client";
@@ -72,7 +72,8 @@ export function ThemeEditor({
 }) {
   const t = useT();
   const [editing, setEditing] = useState<string>();
-  const [from, setFrom] = useState("dark");
+  // A built-in theme in one mode: "<id>:dark" or "<id>:light".
+  const [from, setFrom] = useState(`${DEFAULT_THEME}:dark`);
   const [importError, setImportError] = useState<string>();
   const file = useRef<HTMLInputElement>(null);
   const ids = themes.map((t) => t.id);
@@ -80,18 +81,19 @@ export function ThemeEditor({
   const update = (id: string, patch: Partial<CustomTheme>) => onChange(themes.map((t) => (t.id === id ? { ...t, ...patch } : t)));
 
   const create = () => {
-    const seed = baseThemeColors[from] ?? baseThemeColors.dark;
+    const [themeId, mode] = from.split(":");
+    const seed = builtInPalette(themeId, mode === "light" ? "light" : "dark") ?? builtInPalette(DEFAULT_THEME)!;
+    const built = builtInThemes[themeId] ?? builtInThemes[DEFAULT_THEME];
     const id = uniqueId(`my-${slug(seed.label)}`, ids);
-    // A built-in theme's card style and gradient come along, so the copy starts out looking the same.
-    const palette = paletteThemes[from];
-    const gradient = palette?.gradient ? gradientColors[palette.gradient] : undefined;
+    // The built-in theme's card style and gradient (exact stops included) come along, so the copy starts out the same.
+    const g = gradientColors[built.gradient];
     const t: CustomTheme = {
       id,
       label: `My ${seed.label}`,
       base: seed.base,
       colors: { ...seed.colors },
-      style: palette?.style ?? "glass",
-      ...(gradient ? { gradient: { base: gradient.base, blobs: [...gradient.blobs] } } : {}),
+      style: built.style,
+      gradient: { base: g.base, blobs: [...g.blobs], ...(g.stops ? { stops: g.stops.map(([c, p]): [string, number] => [c, p]) } : {}) },
     };
     onChange([...themes, t]);
     setEditing(id);
@@ -175,11 +177,13 @@ export function ThemeEditor({
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">{t("Start from")}</span>
           <select aria-label={t("Start from")} value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputBase} w-44`}>
-            {Object.entries(baseThemeColors).map(([id, th]) => (
-              <option key={id} value={id}>
-                {th.label}
-              </option>
-            ))}
+            {Object.entries(builtInThemes).flatMap(([id, th]) =>
+              (["dark", "light"] as const).map((m) => (
+                <option key={`${id}:${m}`} value={`${id}:${m}`}>
+                  {th.label} · {t(m === "dark" ? "Dark" : "Light")}
+                </option>
+              )),
+            )}
           </select>
         </label>
         <button type="button" onClick={create} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
@@ -292,7 +296,24 @@ function ThemeForm({ theme, onChange }: { theme: CustomTheme; onChange: (patch: 
           {t("Own background gradient")}
           <Wand2 className="h-3.5 w-3.5 text-muted" aria-hidden />
         </label>
-        {g && (
+        {g?.stops ? (
+          // A true top-to-bottom gradient: its stops, top first (positions are kept).
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {g.stops.map(([color, at], i) => (
+              <ColorInput
+                key={i}
+                label={t("Stop {n} ({at}%)", { n: i + 1, at })}
+                value={color}
+                onChange={(v) => {
+                  const stops = g.stops!.map((s): [string, number] => [s[0], s[1]]);
+                  stops[i] = [v ?? color, at];
+                  const c = stops.map((s) => s[0]);
+                  onChange({ gradient: { base: c[0], blobs: [c[1], c[Math.floor(c.length / 2)], c[c.length - 2]], stops } });
+                }}
+              />
+            ))}
+          </div>
+        ) : g && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <ColorInput label={t("Gradient base")} value={g.base} onChange={(v) => onChange({ gradient: { ...g, base: v ?? g.base } })} />
             {g.blobs.map((b, i) => (

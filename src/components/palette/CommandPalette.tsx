@@ -23,8 +23,8 @@ import {
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { scoreItem } from "@/lib/fuzzy";
 import { listTabs } from "@/lib/tabs";
-import { themes } from "@/lib/config/schema";
-import { paletteThemes } from "@/lib/theme";
+import { modes } from "@/lib/config/schema";
+import { builtInThemes } from "@/lib/theme";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
 import type { ClientAuth } from "@/lib/auth";
 import type { ServiceAction } from "@/integrations/types";
@@ -208,7 +208,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     // Your own look (Settings → Appearance sets everyone's).
     if (auth?.user) {
-      const command = (id: string, title: string, key: string, value: unknown, icon: LucideIcon): PaletteItem => ({
+      const command = (id: string, title: string, key: string, value: unknown, icon: LucideIcon, extra?: Record<string, unknown>): PaletteItem => ({
         id,
         title,
         group: msg("Commands"),
@@ -218,7 +218,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         run: async () => {
           setStatus({ text: `${title}…`, busy: true });
           try {
-            await sendJson("/api/profile/prefs", "PATCH", { [key]: value });
+            await sendJson("/api/profile/prefs", "PATCH", { [key]: value, ...extra });
             setStatus({ text: t("{name}: saved", { name: title }) });
             router.refresh();
             setTimeout(onClose, 700);
@@ -228,12 +228,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         },
       });
       const themeNames: [string, string][] = [
-        ...themes.map((t): [string, string] => [t, t]),
-        ...Object.entries(paletteThemes).map(([id, t]): [string, string] => [id, t.label]),
+        ...Object.entries(builtInThemes).map(([id, t]): [string, string] => [id, t.label]),
         ...(config.settings.customThemes ?? []).map((t): [string, string] => [`custom:${t.id}`, t.label]),
       ];
       // Every option: the viewer's own look may differ from the global one in config.settings.
-      for (const [name, label] of themeNames) items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette));
+      // A theme brings its accent too.
+      for (const [name, label] of themeNames)
+        items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette, { accent: "theme" }));
+      for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(m === "dark" ? "Dark" : m === "light" ? "Light" : "System") }), "mode", m, Palette));
       for (const [label, g] of [["off", 0], ["subtle", 50], ["strong", 100]] as const)
         items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), "glow", g, Palette));
     }

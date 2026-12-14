@@ -561,6 +561,40 @@ body {
 }
 
 /* Background */
+/* A true gradient softened by the page colour in its other mode (Background.tsx). */
+.bg-wash {
+  background: var(--page);
+  opacity: var(--wash-dark);
+}
+[data-theme="light"] .bg-wash {
+  opacity: var(--wash-light);
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] .bg-wash {
+    opacity: var(--wash-light);
+  }
+}
+
+/*
+ * Text straight on the background (page titles, group headings) gets a soft halo in the page colour,
+ * so it stays readable over every part of a gradient or wallpaper. Inside cards and controls the halo
+ * is dropped (it would only blur text on a surface that is already the page's colour).
+ */
+body {
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--page) 55%, transparent),
+    0 0 10px color-mix(in srgb, var(--page) 75%, transparent),
+    0 0 22px color-mix(in srgb, var(--page) 55%, transparent);
+}
+:is(.glass, [role="dialog"], [role="menu"], [role="listbox"], button, input, select, textarea, .bg-accent) {
+  text-shadow: none;
+}
+/* Gradient text is transparent: a text-shadow would show through the letters, so it gets a drop-shadow. */
+.bg-clip-text {
+  text-shadow: none;
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--page) 60%, transparent)) drop-shadow(0 0 10px color-mix(in srgb, var(--page) 75%, transparent));
+}
+
 .bg-preset {
   background: var(--preset-base);
 }

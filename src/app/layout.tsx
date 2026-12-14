@@ -35,22 +35,24 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The viewer's own look over the global one (signed out: the global one).
   const settings = await personal(loadConfig().settings);
   const locale = await getLocale();
-  const look = resolveTheme(settings.theme, settings.customThemes);
+  const look = resolveTheme(settings.theme, settings.mode, settings.customThemes);
   const { style } = themeLook(settings.theme, settings.customThemes);
+  // accent: theme comes from the palette stylesheet (so it can change with the device in system mode).
+  const themeAccent = settings.accent === "theme";
   return (
     <html
       lang={locale}
       data-theme={look.theme}
-      data-palette={look.palette ? "" : undefined}
+      data-palette=""
       data-style={style}
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}
-      style={{ "--accent": serverAccent(settings.accent, settings.theme, settings.customThemes), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
+      style={{ "--accent": themeAccent ? undefined : serverAccent(settings.accent, settings.theme, settings.customThemes), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
     >
       <body>
-        {/* Colour theme (Matcha Latte, a custom one…); the settings preview rewrites it in place. */}
-        <style id="page-palette">{paletteCss(look.palette)}</style>
+        {/* The theme's colours in its mode (and its accent); the settings preview rewrites it in place. */}
+        <style id="page-palette">{paletteCss(look, themeAccent)}</style>
         <I18nProvider locale={locale}>
           <PointerLight />
           <BrandingProvider value={{ logo: settings.errorPages.logo ? settings.logo : undefined, errorHeading: settings.errorPages.errorHeading, errorMessage: settings.errorPages.errorMessage }}>

@@ -453,7 +453,16 @@ export const core: Record<string, string> = {
     "Désactivée. Une fois activée, la connexion par mot de passe demande aussi un code depuis votre téléphone. Les connexions SSO utilisent le second facteur de votre fournisseur.",
   "Offline: showing the last loaded dashboard": "Hors connexion : affichage du dernier tableau de bord chargé",
   "Older entries": "Entrées plus anciennes",
-  "Each theme comes with its card style and background gradient.": "Chaque thème apporte son style de cartes et son dégradé d’arrière-plan.",
+  "Each theme comes with its card style, background gradient and accent.": "Chaque thème apporte son style de cartes, son dégradé d’arrière-plan et sa couleur d’accent.",
+  "Every theme has dark and light panes; system follows your device.": "Chaque thème a des panneaux sombres et clairs ; système suit votre appareil.",
+  Mode: "Mode",
+  "Mode: {name}": "Mode : {name}",
+  "Own accent colour": "Couleur d’accent personnelle",
+  "Own colour": "Couleur personnelle",
+  "Stop {n} ({at}%)": "Arrêt {n} ({at} %)",
+  "The theme's": "Celle du thème",
+  "“theme” uses the theme's own accent; “auto” takes it from the wallpaper. Picking a theme puts it back to “theme”.":
+    "« theme » utilise l’accent du thème ; « auto » la prend dans le fond d’écran. Choisir un thème la remet sur « theme ».",
   "On. Signing in with a password also asks for a code.": "Activée. La connexion par mot de passe demande aussi un code.",
   Ongoing: "En cours",
   "Only for protected topics.": "Seulement pour les sujets protégés.",
@@ -643,8 +652,8 @@ export const core: Record<string, string> = {
   "The new passwords don't match": "Les nouveaux mots de passe ne correspondent pas",
   "The passwords don't match": "Les mots de passe ne correspondent pas",
   Theme: "Thème",
-  "Theme (with its card style and gradient), accent colour and wallpaper. Changes preview immediately; save to keep them.":
-    "Thème (avec son style de cartes et son dégradé), couleur d’accent et fond d’écran. L’aperçu est immédiat ; enregistrez pour conserver.",
+  "Theme (with its card style, gradient and accent), dark or light mode, and wallpaper. Changes preview immediately; save to keep them.":
+    "Thème (avec son style de cartes, son dégradé et son accent), mode sombre ou clair, et fond d’écran. L’aperçu est immédiat ; enregistrez pour conserver.",
   "Theme: {name}": "Thème : {name}",
   "This cuts power without a clean shutdown and can lose unsaved data.": "Cela coupe l’alimentation sans arrêt propre et peut faire perdre des données non enregistrées.",
   "This happens right away.": "Cela se fait immédiatement.",

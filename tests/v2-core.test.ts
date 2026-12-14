@@ -154,8 +154,8 @@ describe("secrets in v2 config", () => {
 
 describe("theme", () => {
   it("auto accent falls back to the theme's gradient colour on the server", () => {
-    expect(serverAccent("#123456", "dark")).toBe("#123456");
-    expect(serverAccent("auto", "dark")).toBe("#7c3aed");
+    expect(serverAccent("#123456", "violet-daybreak")).toBe("#123456");
+    expect(serverAccent("auto", "violet-daybreak")).toBe("#4E27B2");
   });
 
   it("finds a vivid hue and ignores greys", () => {

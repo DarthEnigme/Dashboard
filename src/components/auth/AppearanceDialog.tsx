@@ -9,13 +9,13 @@ import type { Settings, UserPrefs } from "@/lib/config/schema";
 import type { CustomTheme } from "@/lib/theme";
 import { Dialog } from "../edit/Dialog";
 import { inputClass, uploadFile } from "../edit/FieldInput";
-import { applyTheme, setFont, setGlow, ThemePicker } from "../settings/LookPickers";
+import { applyTheme, ModePicker, setFont, setGlow, ThemePicker } from "../settings/LookPickers";
 import { glowAmount } from "@/lib/theme";
 import { useT } from "@/i18n/client";
 
 const KEY = "/api/profile/prefs";
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
-type Defaults = Pick<Settings, "language" | "theme" | "accent" | "glow" | "font" | "background"> & { customThemes: CustomTheme[] };
+type Defaults = Pick<Settings, "language" | "theme" | "mode" | "accent" | "glow" | "font" | "background"> & { customThemes: CustomTheme[] };
 type Answer = { prefs: UserPrefs; defaults: Defaults };
 type Bg = NonNullable<UserPrefs["background"]>;
 
@@ -39,6 +39,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   const p = draft ?? {};
   const look = d && {
     theme: p.theme ?? d.theme,
+    mode: p.mode ?? d.mode,
     accent: p.accent ?? d.accent,
     glow: p.glow ?? d.glow,
     font: p.font ?? d.font,
@@ -72,11 +73,10 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!look || !d || !draft) return;
     const root = document.documentElement;
-    applyTheme(root, look.theme, d.customThemes);
+    applyTheme(root, look.theme, look.mode, d.customThemes, look.accent);
     setGlow(root, look.glow);
-    if (HEX.test(look.accent)) root.style.setProperty("--accent", look.accent);
     setFont(root, fontFamily(look.font));
-  }, [look?.theme, look?.glow, look?.accent, look?.font, d, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [look?.theme, look?.mode, look?.glow, look?.accent, look?.font, d, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: UserPrefs) => setDraft({ ...p, ...patch });
   const setBg = (patch: Bg) => setDraft({ ...p, background: { ...p.background, ...patch } });
@@ -118,6 +118,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
       // null: back to the global setting.
       await sendJson(KEY, "PATCH", {
         theme: p.theme ?? null,
+        mode: p.mode ?? null,
         accent: p.accent ?? null,
         glow: p.glow ?? null,
         font: p.font ?? null,
@@ -149,25 +150,35 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <p className="-mt-1 text-sm text-muted">{t("Only for you. Anything you leave alone follows the dashboard's settings.")}</p>
-          <ThemePicker value={look.theme} custom={d.customThemes} onChange={(v) => set({ theme: v })} />
+          <ModePicker value={look.mode} onChange={(v) => set({ mode: v })} />
+          {/* A theme brings its accent. */}
+          <ThemePicker value={look.theme} mode={look.mode} custom={d.customThemes} onChange={(v) => set({ theme: v, accent: "theme" })} />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5">
-              <span className={label}>{t("Accent colour")}</span>
-              <span className="flex items-center gap-2">
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className={`${label} mb-1.5`}>{t("Accent colour")}</legend>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+                <label className="flex items-center gap-1.5">
+                  <input type="radio" name="accent-kind" checked={look.accent === "theme"} onChange={() => set({ accent: "theme" })} />
+                  {t("The theme's")}
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input type="radio" name="accent-kind" checked={look.accent === "auto"} onChange={() => set({ accent: "auto" })} />
+                  {t("From the wallpaper")}
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input type="radio" name="accent-kind" checked={HEX.test(look.accent)} onChange={() => set({ accent: "#8b5cf6" })} />
+                  {t("Own colour")}
+                </label>
                 <input
                   type="color"
+                  aria-label={t("Own accent colour")}
                   value={HEX.test(look.accent) ? look.accent : "#8b5cf6"}
-                  disabled={look.accent === "auto"}
                   onChange={(e) => set({ accent: e.target.value })}
-                  className="h-9 w-12 cursor-pointer rounded-lg bg-transparent disabled:opacity-40"
+                  className="h-8 w-10 cursor-pointer rounded-lg bg-transparent"
                 />
-                <span className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={look.accent === "auto"} onChange={(e) => set({ accent: e.target.checked ? "auto" : "#8b5cf6" })} />
-                  {t("From the wallpaper")}
-                </span>
               </span>
-            </label>
+            </fieldset>
             <label className="flex flex-col gap-1.5">
               <span className={label}>
                 {t("Hover glow")} · {glowAmount(look.glow)}

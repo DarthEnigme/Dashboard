@@ -13,6 +13,7 @@ function useStyle(style: string, base: "dark" | "light" = "dark") {
 test.describe.serial("visual", () => {
   test.afterAll(() => {
     setSetting("theme", "dark");
+    setSetting("mode", "dark");
     setSetting("customThemes", "[]");
     setSetting("glow", "subtle");
   });
@@ -84,30 +85,36 @@ test.describe.serial("visual", () => {
     await page.goto("/");
     await expect(page.locator('html[data-theme="dark"][data-palette][data-style="glass"]')).toBeAttached();
     await shot(page, "07-theme-matcha", { fullPage: false });
-    setSetting("theme", "matcha-light");
+    setSetting("mode", "light");
     await page.goto("/");
     await expect(page.locator('html[data-theme="light"][data-palette]')).toBeAttached();
     await shot(page, "07-theme-matcha-light", { fullPage: false });
     setSetting("theme", "dark");
+    setSetting("mode", "dark");
   });
 
   // Sky and nature themes: a true top-to-bottom gradient with the exact stops, and no scrim over it.
   for (const theme of ["violet-daybreak", "peach-sunrise", "star-river", "stratosphere", "cloud-line", "cruising", "bamboo-light", "lagoon-morning"]) {
-    test(`theme ${theme}`, async ({ page }) => {
+    test(`theme ${theme}, dark and light`, async ({ page }) => {
       setSetting("theme", theme);
-      await page.goto("/");
-      await expect(page.locator("html[data-palette]")).toBeAttached();
-      await expect(page.locator(".bg-linear")).toHaveCSS("background-image", /^linear-gradient\(/);
-      await expect(page.locator(".blob")).toHaveCount(0);
-      await shot(page, `08-theme-${theme}`, { fullPage: false });
+      for (const mode of ["dark", "light"]) {
+        setSetting("mode", mode);
+        await page.goto("/");
+        await expect(page.locator(`html[data-palette][data-theme="${mode}"]`)).toBeAttached();
+        await expect(page.locator(".bg-linear")).toHaveCSS("background-image", /^linear-gradient\(/);
+        await expect(page.locator(".blob")).toHaveCount(0);
+        await shot(page, `08-theme-${theme}-${mode}`, { fullPage: false });
+      }
       setSetting("theme", "dark");
+      setSetting("mode", "dark");
     });
   }
 
   test("a removed theme in settings.yaml still loads, as dark", async ({ page }) => {
     setSetting("theme", "oled");
     await page.goto("/");
-    await expect(page.locator('html[data-theme="dark"]:not([data-palette])')).toBeAttached();
+    await expect(page.locator('html[data-theme="dark"][data-palette]')).toBeAttached();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
     await expect(page.getByRole("heading", { name: "Homelab" })).toBeVisible();
     setSetting("theme", "dark");
   });

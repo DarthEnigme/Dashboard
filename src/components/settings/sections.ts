@@ -1,5 +1,5 @@
 import { Activity, Archive, ArrowUpCircle, Container, FileText, LayoutGrid, Palette, Plane, PiggyBank, RefreshCw, Settings2, Users, type LucideIcon } from "lucide-react";
-import { themes } from "@/lib/config/schema";
+import { modes, themeIds } from "@/lib/config/schema";
 import { GLOW_ALIASES } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 import type { FieldSpec } from "@/integrations/fields";
@@ -170,9 +170,10 @@ export const sections: Section[] = [
     id: "appearance",
     label: msg("Appearance"),
     icon: Palette,
-    description: msg("Theme (with its card style and gradient), accent colour and wallpaper. Changes preview immediately; save to keep them."),
+    description: msg("Theme (with its card style, gradient and accent), dark or light mode, and wallpaper. Changes preview immediately; save to keep them."),
     fields: [
-      { key: "theme", label: msg("Theme"), kind: "select", options: [...themes], required: true, help: msg("Each theme comes with its card style and background gradient.") },
+      { key: "mode", label: msg("Mode"), kind: "select", options: [...modes], placeholder: "dark", help: msg("Every theme has dark and light panes; system follows your device.") },
+      { key: "theme", label: msg("Theme"), kind: "select", options: [...themeIds], required: true, help: msg("Each theme comes with its card style, background gradient and accent.") },
       {
         key: "font",
         label: msg("Font"),
@@ -181,7 +182,7 @@ export const sections: Section[] = [
         placeholder: "system",
         help: msg("Bundled with Dashboard, so it works offline. system keeps your device's font; atkinson is designed to be easy to read."),
       },
-      { key: "accent", label: msg("Accent colour"), kind: "color", help: msg("Type “auto” to take it from the wallpaper.") },
+      { key: "accent", label: msg("Accent colour"), kind: "color", placeholder: "theme", help: msg("“theme” uses the theme's own accent; “auto” takes it from the wallpaper. Picking a theme puts it back to “theme”.") },
       {
         key: "glow",
         label: msg("Hover glow"),

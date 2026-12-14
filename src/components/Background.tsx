@@ -12,7 +12,7 @@ const blobLayout: CSSProperties[] = [
 export function Background({ settings }: { settings: ClientSettings }) {
   const { image, blur, brightness } = settings.background;
   // The theme brings the gradient (a custom theme may have its own).
-  const preset = themeLook(settings.theme, settings.customThemes).gradient;
+  const { gradient: preset, wash } = themeLook(settings.theme, settings.customThemes);
 
   return (
     <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden">
@@ -26,8 +26,12 @@ export function Background({ settings }: { settings: ClientSettings }) {
           style={{ filter: `blur(${blur}px) brightness(${brightness})`, transform: blur ? "scale(1.06)" : undefined }}
         />
       ) : preset.stops ? (
-        // A true gradient with the theme's exact stops (no glows, no scrim over it).
-        <div className="bg-linear absolute inset-0" style={{ background: linearGradientCss(preset) }} />
+        // A true gradient with the theme's exact stops (no glows, no scrim), softened by the page colour
+        // in the mode it wasn't designed for (the CSS picks the amount by data-theme and the device).
+        <>
+          <div className="bg-linear absolute inset-0" style={{ background: linearGradientCss(preset) }} />
+          {(wash.dark > 0 || wash.light > 0) && <div className="bg-wash absolute inset-0" style={{ "--wash-dark": wash.dark, "--wash-light": wash.light } as CSSProperties} />}
+        </>
       ) : (
         <div className="bg-preset absolute inset-0" style={{ "--preset-base": preset.base } as CSSProperties}>
           {preset.blobs.map((color, i) => (

@@ -9,20 +9,17 @@ z.config({
     return undefined;
   },
 });
-import { normalizeTheme, paletteThemes, stylePresets } from "@/lib/theme";
+import { builtInThemes, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, modes, stylePresets } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 
-export { stylePresets };
-export const themes = ["dark", "light", "system"] as const;
+export { modes, stylePresets };
 export const glowLevels = ["none", "subtle", "strong"] as const;
-/** Colour palettes on top of dark or light (lib/theme.ts); custom themes are "custom:<id>". */
-export const paletteThemeIds = Object.keys(paletteThemes);
+/** The built-in themes (lib/theme.ts); custom themes are "custom:<id>". */
+export const themeIds = Object.keys(builtInThemes);
 const customRef = /^custom:[a-z0-9-]+$/;
-/** A theme setting; names of themes removed in 0.10 (nord, oled…) are read as dark or light. */
-const themeSetting = z
-  .string()
-  .transform(normalizeTheme)
-  .refine((t) => (themes as readonly string[]).includes(t) || paletteThemeIds.includes(t) || customRef.test(t), "not a known theme");
+const themeSetting = z.string().refine((t) => themeIds.includes(t) || customRef.test(t), "not a known theme");
+/** An accent: a colour, "theme" for the theme's own, or "auto" to take it from the wallpaper. */
+const accentSetting = z.string().regex(/^(theme|auto|#[0-9a-f]{3}([0-9a-f]{3})?)$/i, "a colour like #1e1e2e, theme or auto");
 
 const hex = z.string().regex(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i, "a colour like #1e1e2e");
 const customThemeSchema = z.object({
@@ -41,7 +38,14 @@ const customThemeSchema = z.object({
   }),
   /** Card style of the theme; older custom themes, without one, use glass. */
   style: z.enum(stylePresets).optional(),
-  gradient: z.object({ base: hex, blobs: z.tuple([hex, hex, hex]) }).optional(),
+  gradient: z
+    .object({
+      base: hex,
+      blobs: z.tuple([hex, hex, hex]),
+      /** Top-to-bottom stops ([colour, %]): drawn as a true gradient instead of glows. */
+      stops: z.array(z.tuple([hex, z.number().min(0).max(100)])).min(2).max(8).optional(),
+    })
+    .optional(),
 });
 export const tileSizes = ["small", "wide", "tall", "large"] as const;
 /** In Date#getDay() order. */
@@ -121,8 +125,21 @@ export const authSchema = z
   .prefault({});
 export type AuthConfig = z.infer<typeof authSchema>;
 
+/**
+ * settings.yaml from before 0.10: a removed theme (dark, nord, matcha-light…) becomes a theme and a
+ * mode, and the accent that used to be written by default now follows the theme.
+ */
+function migrateSettings(v: unknown): unknown {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+  const out = migrateLook(v as Record<string, unknown>);
+  if (typeof out.accent === "string" && out.accent.toLowerCase() === DEFAULT_ACCENT) return { ...out, accent: "theme" };
+  return out;
+}
+
 export const settingsSchema = z
-  .object({
+  .preprocess(
+  migrateSettings,
+  z.object({
     title: z.string().default("Dashboard"),
     /** UI language; auto follows the browser (English when it asks for neither). */
     language: z.enum(["auto", "en", "fr"]).default("auto"),
@@ -130,8 +147,10 @@ export const settingsSchema = z
     /** Image shown next to the title, on the sign-in page and as the app icon (URL or an upload). */
     logo: z.string().optional(),
     /** The theme brings the colours, card style and background gradient (lib/theme.ts themeLook). */
-    theme: themeSetting.default("dark"),
-    accent: z.string().default("#8b5cf6"), // a colour, or "auto" to take it from the wallpaper
+    theme: themeSetting.default(DEFAULT_THEME),
+    /** Every theme has dark and light panes; system follows the device. */
+    mode: z.enum(modes).default("dark"),
+    accent: accentSetting.default("theme"),
     /** Edge light and accent glow on hovered cards: 0–100, or none (0) / subtle (50) / strong (100). */
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).default("subtle"),
     background: z
@@ -374,13 +393,15 @@ export const settingsSchema = z
       .array(customThemeSchema)
       .default([])
       .refine((list) => new Set(list.map((t) => t.id)).size === list.length, "two themes have the same id"),
-  })
+  }),
+  )
   .prefault({});
 
 /** Profile fields that 0.10 removed (the theme now brings them): dropped, so older profiles still load. */
 function dropRemovedPrefs(v: unknown): unknown {
   if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-  const { style: _style, ...rest } = v as Record<string, unknown>; // eslint-disable-line @typescript-eslint/no-unused-vars
+  // A removed theme: Dark/Light/System only set the mode now (the theme follows the global one).
+  const { style: _style, ...rest } = migrateLook(v as Record<string, unknown>, true); // eslint-disable-line @typescript-eslint/no-unused-vars
   const bg = rest.background;
   if (bg && typeof bg === "object" && !Array.isArray(bg) && "gradient" in bg) {
     const { gradient: _g, ...b } = bg as Record<string, unknown>; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -399,7 +420,8 @@ export const userPrefsSchema = z.preprocess(
   .object({
     language: z.enum(["auto", "en", "fr"]).optional(),
     theme: themeSetting.optional(),
-    accent: z.string().regex(/^(auto|#[0-9a-f]{3}([0-9a-f]{3})?)$/i, "a colour like #1e1e2e, or auto").optional(),
+    mode: z.enum(modes).optional(),
+    accent: accentSetting.optional(),
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).optional(),
     font: z.enum(fontIds).optional(),
     background: z

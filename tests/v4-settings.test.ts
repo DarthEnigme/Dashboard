@@ -30,7 +30,8 @@ describe("zip", () => {
 
 describe("settings page", () => {
   it("covers every setting in the schema", () => {
-    const top = Object.keys(settingsSchema.unwrap().shape);
+    // settingsSchema reads older files first (a preprocess), then the object.
+    const top = Object.keys(settingsSchema.unwrap().out.shape);
     const covered = new Set(fieldKeys.map((k) => k.split(".")[0]));
     expect(top.filter((k) => !covered.has(k))).toEqual([]);
     expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
