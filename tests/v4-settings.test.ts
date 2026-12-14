@@ -48,7 +48,7 @@ describe("settings page", () => {
   });
 
   it("fills defaults for the preview and lists changed fields", () => {
-    expect(validateSettings({ style: "liquid" }).parsed?.background.gradient).toBe("aurora");
+    expect(validateSettings({ theme: "matcha" }).parsed?.background.brightness).toBe(0.7);
     expect(changedFields({ title: "A", background: { blur: 2 } }, { title: "A" })).toEqual(["background.blur"]);
     expect(changedFields({ tabs: undefined }, {})).toEqual([]);
   });

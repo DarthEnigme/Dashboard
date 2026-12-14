@@ -3,12 +3,18 @@ import { setSetting, shot } from "./helpers";
 
 // Screenshots for review rather than pixel assertions: live data (clock, resources) changes every run.
 
+/** Card styles come with a theme: a one-theme customThemes list with that style, and the theme set to it. */
+function useStyle(style: string, base: "dark" | "light" = "dark") {
+  const colors = base === "dark" ? '{ page: "#0b0b14", surface: "#1b1b2a", fg: "#f4f4f5" }' : '{ page: "#eef1f8", surface: "#ffffff", fg: "#0f172a" }';
+  setSetting("customThemes", `[{ id: style-test, label: ${style}, base: ${base}, style: ${style}, colors: ${colors} }]`);
+  setSetting("theme", "custom:style-test");
+}
+
 test.describe.serial("visual", () => {
   test.afterAll(() => {
-    setSetting("style", "glass");
     setSetting("theme", "dark");
+    setSetting("customThemes", "[]");
     setSetting("glow", "subtle");
-    setSetting("background", "{ gradient: aurora }");
   });
 
   test("home tab, glass, dark", async ({ page }) => {
@@ -24,9 +30,9 @@ test.describe.serial("visual", () => {
     await shot(page, "02-network-tab");
   });
 
-  for (const style of ["liquid", "minimal", "solid"]) {
+  for (const style of ["liquid", "neon"]) {
     test(`style ${style}`, async ({ page }) => {
-      setSetting("style", style);
+      useStyle(style);
       await page.goto("/");
       await expect(page.locator(`html[data-style="${style}"]`)).toBeAttached();
       await shot(page, `03-style-${style}`);
@@ -34,25 +40,21 @@ test.describe.serial("visual", () => {
   }
 
   test("frutiger aero, dark and light", async ({ page }) => {
-    setSetting("style", "aero");
-    setSetting("background", "{ gradient: aero }");
+    useStyle("aero");
     await page.goto("/");
     await expect(page.locator('html[data-style="aero"]')).toBeAttached();
-    await expect(page.locator(".bg-aero")).toBeAttached();
-    await expect(page.locator(".aero-bubble")).toHaveCount(12);
     await shot(page, "03-style-aero");
-    setSetting("theme", "light");
+    useStyle("aero", "light");
     await page.goto("/");
+    await expect(page.locator('html[data-style="aero"][data-theme="light"]')).toBeAttached();
     await shot(page, "04-light-aero");
     setSetting("theme", "dark");
-    setSetting("style", "glass");
-    setSetting("background", "{ gradient: aurora }");
   });
 
   // The pointer light is off under reduced motion (the default for these tests).
-  for (const style of ["glass", "liquid", "aero", "neon", "brutal"]) {
+  for (const style of ["glass", "liquid", "aero", "neon"]) {
     test(`hover glow, ${style}`, async ({ page }) => {
-      setSetting("style", style);
+      useStyle(style);
       setSetting("glow", "strong");
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.goto("/");
@@ -65,65 +67,46 @@ test.describe.serial("visual", () => {
       await page.mouse.move(2, 2);
       await expect(card).not.toHaveAttribute("data-lit");
       setSetting("glow", "subtle");
-      setSetting("style", "glass");
-    });
-  }
-
-  // New card styles, dark and light, each over a background that suits it.
-  for (const [style, gradient] of [
-    ["neon", "synthwave"],
-    ["brutal", "graphite"],
-    ["soft", "dawn"],
-    ["retro", "lagoon"],
-  ] as const) {
-    test(`style ${style}`, async ({ page }) => {
-      setSetting("style", style);
-      setSetting("background", `{ gradient: ${gradient} }`);
-      await page.goto("/");
-      await expect(page.locator(`html[data-style="${style}"]`)).toBeAttached();
-      await shot(page, `05-style-${style}-dark`, { fullPage: false });
-      setSetting("theme", "light");
-      await page.goto("/");
-      await shot(page, `05-style-${style}-light`, { fullPage: false });
       setSetting("theme", "dark");
-      setSetting("style", "glass");
-      setSetting("background", "{ gradient: aurora }");
     });
   }
 
-  for (const gradient of ["nebula", "dawn", "lagoon", "graphite"]) {
-    test(`background ${gradient}`, async ({ page }) => {
-      setSetting("background", `{ gradient: ${gradient} }`);
-      await page.goto("/");
-      if (gradient === "nebula") await expect(page.locator(".nebula-stars")).toHaveCount(2);
-      await shot(page, `06-bg-${gradient}`, { fullPage: false });
-      setSetting("background", "{ gradient: aurora }");
-    });
-  }
+  test("neon, light", async ({ page }) => {
+    useStyle("neon", "light");
+    await page.goto("/");
+    await expect(page.locator('html[data-style="neon"][data-theme="light"]')).toBeAttached();
+    await shot(page, "05-style-neon-light", { fullPage: false });
+    setSetting("theme", "dark");
+  });
 
-  test("oled and sepia themes", async ({ page }) => {
+  test("matcha latte, dark and light", async ({ page }) => {
+    setSetting("theme", "matcha");
+    await page.goto("/");
+    await expect(page.locator('html[data-theme="dark"][data-palette][data-style="glass"]')).toBeAttached();
+    await shot(page, "07-theme-matcha", { fullPage: false });
+    setSetting("theme", "matcha-light");
+    await page.goto("/");
+    await expect(page.locator('html[data-theme="light"][data-palette]')).toBeAttached();
+    await shot(page, "07-theme-matcha-light", { fullPage: false });
+    setSetting("theme", "dark");
+  });
+
+  test("a removed theme in settings.yaml still loads, as dark", async ({ page }) => {
     setSetting("theme", "oled");
     await page.goto("/");
-    await expect(page.locator('html[data-theme="dark"][data-tone="oled"]')).toBeAttached();
-    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
-    await shot(page, "07-theme-oled", { fullPage: false });
-    setSetting("theme", "sepia");
-    await page.goto("/");
-    await expect(page.locator('html[data-theme="light"][data-tone="sepia"]')).toBeAttached();
-    await shot(page, "07-theme-sepia", { fullPage: false });
+    await expect(page.locator('html[data-theme="dark"]:not([data-palette])')).toBeAttached();
+    await expect(page.getByRole("heading", { name: "Homelab" })).toBeVisible();
     setSetting("theme", "dark");
   });
 
   test("light theme", async ({ page }) => {
-    setSetting("style", "glass");
     setSetting("theme", "light");
     await page.goto("/");
     await shot(page, "04-light");
-    setSetting("style", "liquid");
+    useStyle("liquid", "light");
     await page.goto("/");
     await expect(page.locator('html[data-style="liquid"][data-refract]')).toBeAttached();
     await shot(page, "04-light-liquid");
-    setSetting("style", "glass");
     setSetting("theme", "dark");
   });
 

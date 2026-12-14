@@ -9,22 +9,20 @@ z.config({
     return undefined;
   },
 });
-import { paletteThemes } from "@/lib/theme";
+import { normalizeTheme, paletteThemes, stylePresets } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 
-export const gradientPresets = [
-  "aurora", "sunset", "ocean", "midnight", "forest", "aero", "dawn", "lagoon", "graphite", "nebula", "synthwave",
-  "ember", "arctic", "rose", "mint", "dusk", "cyberpunk", "sand", "deep-sea",
-  "mint-apple", "citrus-sherbert", "retro-raincloud", "hanami", "sunrise", "cotton-candy", "lofi-vibes", "desert-khaki",
-  "chroma-glow", "crimson-moon", "midnight-blurple", "under-the-sea", "neon-nights", "strawberry-lemonade", "matcha",
-] as const;
-export const stylePresets = ["glass", "liquid", "aero", "neon", "brutal", "soft", "retro", "minimal", "solid"] as const;
-/** oled and sepia are tones of dark and light (see themeAttrs in lib/theme.ts). */
-export const themes = ["dark", "light", "system", "oled", "sepia"] as const;
+export { stylePresets };
+export const themes = ["dark", "light", "system"] as const;
 export const glowLevels = ["none", "subtle", "strong"] as const;
 /** Colour palettes on top of dark or light (lib/theme.ts); custom themes are "custom:<id>". */
 export const paletteThemeIds = Object.keys(paletteThemes);
 const customRef = /^custom:[a-z0-9-]+$/;
+/** A theme setting; names of themes removed in 0.10 (nord, oled…) are read as dark or light. */
+const themeSetting = z
+  .string()
+  .transform(normalizeTheme)
+  .refine((t) => (themes as readonly string[]).includes(t) || paletteThemeIds.includes(t) || customRef.test(t), "not a known theme");
 
 const hex = z.string().regex(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i, "a colour like #1e1e2e");
 const customThemeSchema = z.object({
@@ -41,6 +39,8 @@ const customThemeSchema = z.object({
     err: hex.optional(),
     surfaceOpacity: z.number().min(0).max(1).optional(),
   }),
+  /** Card style of the theme; older custom themes, without one, use glass. */
+  style: z.enum(stylePresets).optional(),
   gradient: z.object({ base: hex, blobs: z.tuple([hex, hex, hex]) }).optional(),
 });
 export const tileSizes = ["small", "wide", "tall", "large"] as const;
@@ -129,18 +129,15 @@ export const settingsSchema = z
     description: z.string().optional(),
     /** Image shown next to the title, on the sign-in page and as the app icon (URL or an upload). */
     logo: z.string().optional(),
-    theme: z
-      .string()
-      .refine((t) => (themes as readonly string[]).includes(t) || paletteThemeIds.includes(t) || customRef.test(t), "not a known theme")
-      .default("dark"),
-    style: z.enum(stylePresets).default("glass"),
+    /** The theme brings the colours, card style and background gradient (lib/theme.ts themeLook). */
+    theme: themeSetting.default("dark"),
     accent: z.string().default("#8b5cf6"), // a colour, or "auto" to take it from the wallpaper
     /** Edge light and accent glow on hovered cards: 0–100, or none (0) / subtle (50) / strong (100). */
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).default("subtle"),
     background: z
       .object({
+        /** Wallpaper over the theme's gradient. */
         image: z.string().optional(),
-        gradient: z.union([z.enum(gradientPresets), z.string().regex(customRef, "not a known gradient")]).default("aurora"),
         blur: z.number().min(0).max(40).default(0),
         brightness: z.number().min(0).max(1).default(0.7),
       })
@@ -380,31 +377,41 @@ export const settingsSchema = z
   })
   .prefault({});
 
+/** Profile fields that 0.10 removed (the theme now brings them): dropped, so older profiles still load. */
+function dropRemovedPrefs(v: unknown): unknown {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+  const { style: _style, ...rest } = v as Record<string, unknown>; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const bg = rest.background;
+  if (bg && typeof bg === "object" && !Array.isArray(bg) && "gradient" in bg) {
+    const { gradient: _g, ...b } = bg as Record<string, unknown>; // eslint-disable-line @typescript-eslint/no-unused-vars
+    rest.background = b;
+  }
+  return rest;
+}
+
 /**
  * A user's own look, over the global one in settings.yaml: every field is optional, and a missing
  * one follows the global setting. The wallpaper is only ever one of their own uploads.
  */
-export const userPrefsSchema = z
+export const userPrefsSchema = z.preprocess(
+  dropRemovedPrefs,
+  z
   .object({
     language: z.enum(["auto", "en", "fr"]).optional(),
-    theme: z
-      .string()
-      .refine((t) => (themes as readonly string[]).includes(t) || paletteThemeIds.includes(t) || customRef.test(t), "not a known theme")
-      .optional(),
-    style: z.enum(stylePresets).optional(),
+    theme: themeSetting.optional(),
     accent: z.string().regex(/^(auto|#[0-9a-f]{3}([0-9a-f]{3})?)$/i, "a colour like #1e1e2e, or auto").optional(),
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).optional(),
     font: z.enum(fontIds).optional(),
     background: z
       .object({
         image: z.string().regex(/^\/api\/uploads\/backgrounds\/[\w.-]+$/, "an uploaded image").optional(),
-        gradient: z.union([z.enum(gradientPresets), z.string().regex(customRef, "not a known gradient")]).optional(),
         blur: z.number().min(0).max(40).optional(),
         brightness: z.number().min(0).max(1).optional(),
       })
       .optional(),
   })
-  .strict();
+  .strict(),
+);
 export type UserPrefs = z.infer<typeof userPrefsSchema>;
 
 export const widgetSchema = z.object({ type: z.string().min(1) }).passthrough();

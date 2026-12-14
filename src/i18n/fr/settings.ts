@@ -139,7 +139,7 @@ export const settings: Record<string, string> = {
   "Same as the browser": "Comme le navigateur",
   "Upload a wallpaper": "Envoyer un fond d’écran",
   "Change wallpaper": "Changer de fond d’écran",
-  "PNG, JPEG, WebP, GIF or AVIF up to 15 MB. Without one, the gradient below is used.": "PNG, JPEG, WebP, GIF ou AVIF jusqu’à 15 Mo. Sans image, le dégradé ci-dessous est utilisé.",
+  "PNG, JPEG, WebP, GIF or AVIF up to 15 MB. Without one, your theme's gradient is used.": "PNG, JPEG, WebP, GIF ou AVIF jusqu’à 15 Mo. Sans image, le dégradé de votre thème est utilisé.",
   "Back to the dashboard's look": "Revenir à l’apparence du tableau de bord",
   "All alerts are muted. Turn them back on": "Toutes les alertes sont coupées. Les réactiver",
   "Only notifications stop. Outages still show and count; for planned work, use maintenance.": "Seules les notifications s’arrêtent. Les pannes restent visibles et comptées ; pour des travaux prévus, utilisez la maintenance.",

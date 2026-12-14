@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gradientPresets, settingsSchema } from "@/lib/config/schema";
-import { contrastRatio, gradientColors, lookPresets, paletteThemes } from "@/lib/theme";
+import { settingsSchema } from "@/lib/config/schema";
+import { contrastRatio, gradientColors, lookPresets, paletteThemes, stylePresets } from "@/lib/theme";
 import { fontFamily, fontIds, fonts } from "@/lib/fonts";
 import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
@@ -54,28 +54,24 @@ describe("Matcha Latte themes", () => {
       expect(contrastRatio(p.colors.fg, p.colors.surface)).toBeGreaterThan(7);
       expect(settingsSchema.safeParse({ theme: id }).success).toBe(true);
     }
-    expect(lookPresets.find((l) => l.id === "matcha-latte")).toMatchObject({ theme: "matcha", gradient: "matcha" });
+    expect(lookPresets.find((l) => l.id === "matcha-latte")).toMatchObject({ theme: "matcha", accent: "#7cc48a" });
   });
 });
 
-describe("Discord themes", () => {
-  it("has readable palettes", () => {
-    for (const id of ["discord-dark", "discord-ash", "discord-onyx", "discord-light"]) {
-      const p = paletteThemes[id];
-      expect(p).toBeDefined();
-      expect(contrastRatio(p.colors.fg, p.colors.page)).toBeGreaterThan(7);
-      expect(contrastRatio(p.colors.fg, p.colors.surface)).toBeGreaterThan(7);
-      expect(settingsSchema.safeParse({ theme: id }).success).toBe(true);
+describe("built-in themes", () => {
+  it("are readable, and each names a known card style and gradient", () => {
+    for (const [id, p] of Object.entries(paletteThemes)) {
+      expect(contrastRatio(p.colors.fg, p.colors.page), id).toBeGreaterThan(7);
+      expect(contrastRatio(p.colors.fg, p.colors.surface), id).toBeGreaterThan(7);
+      expect(stylePresets, id).toContain(p.style ?? "glass");
+      expect(gradientColors[p.gradient ?? "aurora"], id).toBeDefined();
+      expect(settingsSchema.safeParse({ theme: id }).success, id).toBe(true);
     }
   });
 
-  it("lists every gradient and points every look at a known theme and gradient", () => {
-    expect([...gradientPresets].sort()).toEqual(Object.keys(gradientColors).sort());
-    for (const l of lookPresets) {
-      expect(gradientColors[l.gradient], l.id).toBeDefined();
-      if (l.theme) expect(settingsSchema.safeParse({ theme: l.theme }).success, l.id).toBe(true);
-    }
-    expect(new Set(lookPresets.map((l) => l.id)).size).toBe(lookPresets.length);
+  it("keeps only the Matcha Latte look, pointing at a known theme", () => {
+    expect(lookPresets.map((l) => l.id)).toEqual(["matcha-latte"]);
+    for (const l of lookPresets) expect(settingsSchema.safeParse({ theme: l.theme }).success, l.id).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@ import { viewer } from "./auth";
 import { getPrefs } from "./auth/users";
 import type { Settings, UserPrefs } from "./config/schema";
 
-type Look = Pick<Settings, "language" | "theme" | "style" | "accent" | "glow" | "font" | "background" | "customThemes">;
+type Look = Pick<Settings, "language" | "theme" | "accent" | "glow" | "font" | "background" | "customThemes">;
 
 /** Lay a user's own look over the global settings; anything they left unset follows the global one. */
 export function withPrefs<S extends Look>(settings: S, prefs: UserPrefs | undefined): S {
@@ -12,11 +12,7 @@ export function withPrefs<S extends Look>(settings: S, prefs: UserPrefs | undefi
   // A theme naming a custom theme that is gone falls back to the global one.
   const theme = rest.theme?.startsWith("custom:") && !settings.customThemes.some((t) => `custom:${t.id}` === rest.theme) ? undefined : rest.theme;
   const out = { ...settings, ...rest, theme: theme ?? settings.theme };
-  if (background) {
-    // Picking a gradient means "no wallpaper": theirs, and also the global one.
-    const image = background.image ?? (background.gradient ? undefined : settings.background.image);
-    out.background = { ...settings.background, ...background, image };
-  }
+  if (background) out.background = { ...settings.background, ...background, image: background.image ?? settings.background.image };
   return out;
 }
 

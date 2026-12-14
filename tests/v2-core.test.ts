@@ -144,7 +144,8 @@ describe("secrets in v2 config", () => {
 
   it("still accepts v1 config files and the shipped defaults", () => {
     expect(servicesFileSchema.safeParse([{ name: "G", services: [{ name: "S", ping: true }] }]).success).toBe(true);
-    expect(settingsSchema.parse({ title: "x" }).style).toBe("glass");
+    // Keys removed later (style, background.gradient) are ignored, not errors.
+    expect(settingsSchema.safeParse({ title: "x", style: "brutal", background: { gradient: "sunset" } }).success).toBe(true);
     for (const [name, text] of Object.entries(defaultFiles)) {
       expect(() => YAML.parse(text), name).not.toThrow();
     }
@@ -152,9 +153,9 @@ describe("secrets in v2 config", () => {
 });
 
 describe("theme", () => {
-  it("auto accent falls back to the gradient colour on the server", () => {
-    expect(serverAccent("#123456", "aurora")).toBe("#123456");
-    expect(serverAccent("auto", "sunset")).toBe("#f97316");
+  it("auto accent falls back to the theme's gradient colour on the server", () => {
+    expect(serverAccent("#123456", "dark")).toBe("#123456");
+    expect(serverAccent("auto", "dark")).toBe("#7c3aed");
   });
 
   it("finds a vivid hue and ignores greys", () => {

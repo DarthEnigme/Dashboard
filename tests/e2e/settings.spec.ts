@@ -3,55 +3,56 @@ import { expect, test } from "@playwright/test";
 import { readConfig, setSetting, shot } from "./helpers";
 
 test.describe.serial("settings page", () => {
-  test.afterAll(() => setSetting("style", "glass"));
+  test.afterAll(() => setSetting("theme", "dark"));
 
-  test("opens from the dashboard and previews the style before saving", async ({ page }) => {
+  test("opens from the dashboard and previews the theme before saving", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance" }).click();
     await expect(page).toHaveURL(/#appearance$/);
-    await page.getByText("Liquid glass", { exact: true }).click();
-    // Previewed immediately, not yet written.
-    await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
-    expect(readConfig("settings")).toMatch(/^style: glass$/m);
+    await page.locator('[data-theme-option="matcha"]').click();
+    // Previewed immediately (colours, card style and gradient), not yet written.
+    await expect(page.locator('html[data-palette][data-style="glass"]')).toBeAttached();
+    await expect(page.locator(".blob").first()).toHaveCSS("background-color", "rgb(61, 122, 75)");
+    expect(readConfig("settings")).toMatch(/^theme: dark$/m);
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("1 unsaved change");
     await shot(page, "60-settings-appearance", { fullPage: false });
 
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Settings saved");
-    expect(readConfig("settings")).toMatch(/^style: liquid$/m);
+    expect(readConfig("settings")).toMatch(/^theme: matcha$/m);
+    expect(readConfig("settings")).not.toMatch(/^style:/m);
     // Comments in the file survive the save.
     expect(readConfig("settings")).toContain("# e2e fixture");
 
     await page.getByRole("link", { name: "Dashboard" }).click();
-    await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
+    await expect(page.locator("html[data-palette]")).toBeAttached();
   });
 
-  test("a look sets style, background, accent and glow together", async ({ page }) => {
+  test("the Matcha Latte look sets the theme, accent and glow together", async ({ page }) => {
+    setSetting("theme", "dark");
     await page.goto("/settings#appearance");
-    await page.getByRole("button", { name: "Frutiger Aero" }).click();
-    await expect(page.locator('html[data-style="aero"][data-glow="subtle"]')).toBeAttached();
-    await expect(page.locator(".bg-aero")).toBeAttached();
-    await expect(page.getByRole("button", { name: "Frutiger Aero" })).toHaveAttribute("aria-pressed", "true");
-    await shot(page, "62-settings-look-aero", { fullPage: false });
+    await page.getByRole("button", { name: "Matcha Latte" }).click();
+    await expect(page.locator('html[data-palette][data-style="glass"][data-glow="subtle"]')).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--accent"))).toBe("#7cc48a");
+    await expect(page.getByRole("button", { name: "Matcha Latte" })).toHaveAttribute("aria-pressed", "true");
+    await shot(page, "62-settings-look-matcha", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.locator('html[data-style="aero"]')).toHaveCount(0);
+    await expect(page.locator("html[data-palette]")).toHaveCount(0);
   });
 
-  test("a look can set the theme too, and discard undoes it", async ({ page }) => {
+  test("a custom theme picks its card style, previewed at once; discard undoes it", async ({ page }) => {
+    setSetting("theme", "dark");
     await page.goto("/settings#appearance");
-    await page.getByRole("button", { name: "Paper" }).click();
-    await expect(page.locator('html[data-style="soft"][data-theme="light"][data-tone="sepia"]')).toBeAttached();
-    await expect(page.locator(".bg-preset")).toBeAttached();
-    await shot(page, "64-settings-look-paper", { fullPage: false });
-    await page.getByRole("button", { name: "Synthwave" }).click();
-    await expect(page.locator('html[data-style="neon"][data-theme="dark"]:not([data-tone])')).toBeAttached();
-    await expect(page.locator(".synth-sun")).toBeAttached();
+    await page.getByRole("button", { name: "New theme" }).click();
+    await expect(page.locator('html[data-palette][data-style="glass"]')).toBeAttached();
+    await page.getByRole("radio", { name: /neon/i }).check({ force: true });
+    await expect(page.locator('html[data-style="neon"]')).toBeAttached();
+    await shot(page, "64-settings-custom-neon", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.locator("html[data-tone]")).toHaveCount(0);
-    await expect(page.locator('html[data-style="neon"]')).toHaveCount(0);
+    await expect(page.locator('html[data-style="glass"]:not([data-palette])')).toBeAttached();
   });
 
   test("validates before saving and can discard", async ({ page }) => {

@@ -9,18 +9,18 @@ import type { Settings, UserPrefs } from "@/lib/config/schema";
 import type { CustomTheme } from "@/lib/theme";
 import { Dialog } from "../edit/Dialog";
 import { inputClass, uploadFile } from "../edit/FieldInput";
-import { applyTheme, GradientPicker, setFont, setGlow, StylePicker, ThemePicker } from "../settings/LookPickers";
+import { applyTheme, setFont, setGlow, ThemePicker } from "../settings/LookPickers";
 import { glowAmount } from "@/lib/theme";
 import { useT } from "@/i18n/client";
 
 const KEY = "/api/profile/prefs";
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
-type Defaults = Pick<Settings, "language" | "theme" | "style" | "accent" | "glow" | "font" | "background"> & { customThemes: CustomTheme[] };
+type Defaults = Pick<Settings, "language" | "theme" | "accent" | "glow" | "font" | "background"> & { customThemes: CustomTheme[] };
 type Answer = { prefs: UserPrefs; defaults: Defaults };
 type Bg = NonNullable<UserPrefs["background"]>;
 
 /**
- * Your own look: theme, card style, accent, glow, font, language and wallpaper. Anything left
+ * Your own look: theme (with its card style and gradient), accent, glow, font, language and wallpaper. Anything left
  * alone follows the global settings, which only admins change. Changes preview at once.
  */
 export function AppearanceDialog({ onClose }: { onClose: () => void }) {
@@ -39,12 +39,10 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   const p = draft ?? {};
   const look = d && {
     theme: p.theme ?? d.theme,
-    style: p.style ?? d.style,
     accent: p.accent ?? d.accent,
     glow: p.glow ?? d.glow,
     font: p.font ?? d.font,
     language: p.language ?? d.language,
-    gradient: p.background?.gradient ?? d.background.gradient,
     brightness: p.background?.brightness ?? d.background.brightness,
     blur: p.background?.blur ?? d.background.blur,
   };
@@ -54,7 +52,6 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
     const root = document.documentElement;
     const before = {
       theme: root.dataset.theme,
-      tone: root.dataset.tone,
       palette: root.dataset.palette,
       style: root.dataset.style,
       glow: root.dataset.glow,
@@ -64,8 +61,6 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
     return () => {
       if (saved.current) return;
       Object.assign(root.dataset, { theme: before.theme, style: before.style, glow: before.glow });
-      if (before.tone) root.dataset.tone = before.tone;
-      else delete root.dataset.tone;
       if (before.palette !== undefined) root.dataset.palette = before.palette;
       else delete root.dataset.palette;
       for (const [v, value] of before.vars) if (value) root.style.setProperty(v, value);
@@ -78,11 +73,10 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
     if (!look || !d || !draft) return;
     const root = document.documentElement;
     applyTheme(root, look.theme, d.customThemes);
-    root.dataset.style = look.style;
     setGlow(root, look.glow);
     if (HEX.test(look.accent)) root.style.setProperty("--accent", look.accent);
     setFont(root, fontFamily(look.font));
-  }, [look?.theme, look?.style, look?.glow, look?.accent, look?.font, d, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [look?.theme, look?.glow, look?.accent, look?.font, d, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: UserPrefs) => setDraft({ ...p, ...patch });
   const setBg = (patch: Bg) => setDraft({ ...p, background: { ...p.background, ...patch } });
@@ -124,12 +118,11 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
       // null: back to the global setting.
       await sendJson(KEY, "PATCH", {
         theme: p.theme ?? null,
-        style: p.style ?? null,
         accent: p.accent ?? null,
         glow: p.glow ?? null,
         font: p.font ?? null,
         language: p.language ?? null,
-        background: { gradient: p.background?.gradient ?? null, brightness: p.background?.brightness ?? null, blur: p.background?.blur ?? null },
+        background: { brightness: p.background?.brightness ?? null, blur: p.background?.blur ?? null },
       });
       finish();
     } catch (e) {
@@ -157,7 +150,6 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
         <>
           <p className="-mt-1 text-sm text-muted">{t("Only for you. Anything you leave alone follows the dashboard's settings.")}</p>
           <ThemePicker value={look.theme} custom={d.customThemes} onChange={(v) => set({ theme: v })} />
-          <StylePicker value={look.style} onChange={(v) => set({ style: v as UserPrefs["style"] })} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
@@ -228,8 +220,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
                 </>
               )}
             </div>
-            <p className="-mt-1 text-xs text-muted">{t("PNG, JPEG, WebP, GIF or AVIF up to 15 MB. Without one, the gradient below is used.")}</p>
-            <GradientPicker value={look.gradient} custom={d.customThemes} onChange={(v) => setBg({ gradient: v })} />
+            <p className="-mt-1 text-xs text-muted">{t("PNG, JPEG, WebP, GIF or AVIF up to 15 MB. Without one, your theme's gradient is used.")}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className={label}>

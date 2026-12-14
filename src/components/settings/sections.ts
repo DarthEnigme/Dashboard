@@ -1,5 +1,5 @@
 import { Activity, Archive, ArrowUpCircle, Container, FileText, LayoutGrid, Palette, Plane, PiggyBank, RefreshCw, Settings2, Users, type LucideIcon } from "lucide-react";
-import { gradientPresets, stylePresets, themes } from "@/lib/config/schema";
+import { themes } from "@/lib/config/schema";
 import { GLOW_ALIASES } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 import type { FieldSpec } from "@/integrations/fields";
@@ -170,10 +170,9 @@ export const sections: Section[] = [
     id: "appearance",
     label: msg("Appearance"),
     icon: Palette,
-    description: msg("Theme, card style, accent colour and background. Changes preview immediately; save to keep them."),
+    description: msg("Theme (with its card style and gradient), accent colour and wallpaper. Changes preview immediately; save to keep them."),
     fields: [
-      { key: "theme", label: msg("Theme"), kind: "select", options: [...themes], required: true, help: msg("oled: pure black. sepia: warm paper.") },
-      { key: "style", label: msg("Card style"), kind: "select", options: [...stylePresets] },
+      { key: "theme", label: msg("Theme"), kind: "select", options: [...themes], required: true, help: msg("Each theme comes with its card style and background gradient.") },
       {
         key: "font",
         label: msg("Font"),
@@ -194,19 +193,18 @@ export const sections: Section[] = [
         aliases: GLOW_ALIASES,
         help: msg("Edge light that follows the pointer, and an accent glow on hovered cards. 0 turns it off."),
       },
-      { key: "background.gradient", label: msg("Gradient"), kind: "select", options: [...gradientPresets] },
       {
         key: "background.image",
         label: msg("Image"),
         kind: "image",
         upload: "/api/uploads/backgrounds",
         placeholder: "https://… or upload a file",
-        help: msg("Overrides the gradient. PNG, JPEG, WebP, GIF or AVIF up to 15 MB."),
+        help: msg("Shown instead of the theme's gradient. PNG, JPEG, WebP, GIF or AVIF up to 15 MB."),
       },
       { key: "background.brightness", label: msg("Image brightness"), kind: "range", min: 0, max: 1, step: 0.05, placeholder: "0.7" },
       { key: "background.blur", label: msg("Image blur (px)"), kind: "range", min: 0, max: 40, step: 1, placeholder: "0" },
     ],
-    headings: { "background.gradient": { id: "background", label: msg("Background") } },
+    headings: { "background.image": { id: "background", label: msg("Background") } },
     extraKeys: ["customThemes"],
     extra: "looks",
   },

@@ -15,7 +15,6 @@ function defaults() {
   return {
     language: s.language,
     theme: s.theme,
-    style: s.style,
     accent: s.accent,
     glow: s.glow,
     font: s.font,
@@ -32,7 +31,7 @@ export async function GET() {
 }
 
 /**
- * Change your own look: { theme?, style?, accent?, glow?, font?, language?, background?: { gradient?, blur?, brightness? } }.
+ * Change your own look: { theme?, accent?, glow?, font?, language?, background?: { blur?, brightness? } }.
  * null puts a field back to the global setting; { reset: true } puts all of them back. The wallpaper
  * itself goes through /api/profile/background.
  */

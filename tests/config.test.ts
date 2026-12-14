@@ -25,7 +25,7 @@ describe("schema", () => {
   it("fills settings defaults", () => {
     const s = settingsSchema.parse(undefined);
     expect(s.theme).toBe("dark");
-    expect(s.background.gradient).toBe("aurora");
+    expect(s.background.brightness).toBe(0.7);
   });
 
   it("rejects services without a name", () => {

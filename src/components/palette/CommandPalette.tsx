@@ -23,7 +23,7 @@ import {
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { scoreItem } from "@/lib/fuzzy";
 import { listTabs } from "@/lib/tabs";
-import { stylePresets, themes } from "@/lib/config/schema";
+import { themes } from "@/lib/config/schema";
 import { paletteThemes } from "@/lib/theme";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
 import type { ClientAuth } from "@/lib/auth";
@@ -234,7 +234,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       ];
       // Every option: the viewer's own look may differ from the global one in config.settings.
       for (const [name, label] of themeNames) items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette));
-      for (const s of stylePresets) items.push(command(`cmd:style:${s}`, t("Card style: {name}", { name: s }), "style", s, Palette));
       for (const [label, g] of [["off", 0], ["subtle", 50], ["strong", 100]] as const)
         items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), "glow", g, Palette));
     }

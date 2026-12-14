@@ -290,7 +290,7 @@ body {
   }
 }
 
-/* Style presets. "glass" is the default token set above. */
+/* Card styles (a theme picks one): "glass" is the default token set above; liquid, aero and neon below and in looks.css. */
 :root {
   --glass-filter: blur(22px) saturate(170%);
   /* Hover glow, scaled by the "glow" setting: --glow is 0–1 (0.5 = the old "subtle", 1 = "strong"). */
@@ -306,49 +306,9 @@ body {
   --glow-edge: 0;
   --glow-shadow: 0 0 #0000;
 }
-[data-style="minimal"] {
-  --glass: rgb(255 255 255 / 0.03);
-  --glass-hover: rgb(255 255 255 / 0.07);
-  --glass-shadow: none;
-  --glass-highlight: transparent;
-  --glass-filter: blur(6px);
-  --glow-shadow: 0 0 #0000;
-}
-[data-style="minimal"] .glass {
-  border-radius: 0.75rem;
-}
-[data-style="solid"] {
-  --glass: #15151f;
-  --glass-hover: #1d1d2a;
-  --glass-border: rgb(255 255 255 / 0.08);
-  --glass-highlight: rgb(255 255 255 / 0.04);
-  --glass-filter: none;
-}
-[data-theme="light"][data-style="solid"] {
-  --glass: #ffffff;
-  --glass-hover: #f6f7fb;
-  --glass-border: rgb(15 23 42 / 0.08);
-}
-[data-theme="light"][data-style="minimal"] {
-  --glass: rgb(255 255 255 / 0.35);
-  --glass-hover: rgb(255 255 255 / 0.55);
-  --glass-border: rgb(15 23 42 / 0.1);
-}
-@media (prefers-color-scheme: light) {
-  [data-theme="system"][data-style="solid"] {
-    --glass: #ffffff;
-    --glass-hover: #f6f7fb;
-    --glass-border: rgb(15 23 42 / 0.08);
-  }
-  [data-theme="system"][data-style="minimal"] {
-    --glass: rgb(255 255 255 / 0.35);
-    --glass-hover: rgb(255 255 255 / 0.55);
-    --glass-border: rgb(15 23 42 / 0.1);
-  }
-}
 
 /*
- * Edge light: a 1px ring just inside the border, lit around the pointer (glass, minimal, solid, aero).
+ * Edge light: a 1px ring just inside the border, lit around the pointer (glass, aero).
  * The liquid style swaps it for a colour-shifting rim below.
  */
 .glass::after {
@@ -632,74 +592,6 @@ body {
   }
 }
 
-/* Frutiger Aero background: sky, a grassy horizon glow, light ribbons and rising bubbles. Dark = "Aero night". */
-.bg-aero {
-  --aero-sky: linear-gradient(180deg, #021a33 0%, #05365f 45%, #0a6488 75%, #0d7b7a 100%);
-  --aero-horizon: rgb(90 200 90 / 0.4);
-  --aero-sun: rgb(140 220 255 / 0.25);
-  --aero-ribbon: rgb(170 230 255 / 0.35);
-  background:
-    radial-gradient(90% 45% at 50% 112%, var(--aero-horizon), transparent 70%),
-    radial-gradient(40% 30% at 82% 8%, var(--aero-sun), transparent 70%),
-    var(--aero-sky);
-}
-[data-theme="light"] .bg-aero {
-  --aero-sky: linear-gradient(180deg, #1d8ad8 0%, #5bbdf2 40%, #a9e2ff 68%, #dff7ff 82%, #c5f0d4 100%);
-  --aero-horizon: rgb(120 205 70 / 0.65);
-  --aero-sun: rgb(255 255 255 / 0.8);
-  --aero-ribbon: rgb(255 255 255 / 0.6);
-}
-@media (prefers-color-scheme: light) {
-  [data-theme="system"] .bg-aero {
-    --aero-sky: linear-gradient(180deg, #1d8ad8 0%, #5bbdf2 40%, #a9e2ff 68%, #dff7ff 82%, #c5f0d4 100%);
-    --aero-horizon: rgb(120 205 70 / 0.65);
-    --aero-sun: rgb(255 255 255 / 0.8);
-    --aero-ribbon: rgb(255 255 255 / 0.6);
-  }
-}
-.aero-ribbon {
-  position: absolute;
-  inset: auto -10% 8% -10%;
-  height: 55%;
-  color: var(--aero-ribbon);
-  filter: blur(1.5px);
-  animation: aero-sway 24s ease-in-out infinite alternate;
-}
-@keyframes aero-sway {
-  to {
-    transform: translateX(3vw) skewY(-1.5deg);
-  }
-}
-.aero-bubble {
-  position: absolute;
-  bottom: -12vh;
-  border-radius: 9999px;
-  background:
-    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.95) 0 7%, rgb(255 255 255 / 0.2) 18%, transparent 30%),
-    radial-gradient(circle at 50% 50%, transparent 55%, rgb(190 240 255 / 0.25) 68%, rgb(255 255 255 / 0.55) 71%, transparent 73%);
-  box-shadow: inset 0 0 12px rgb(255 255 255 / 0.15);
-  animation: aero-rise linear infinite;
-}
-@keyframes aero-rise {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(2.5vw, -60vh);
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-1.5vw, -125vh);
-    opacity: 0;
-  }
-}
-
 /* Service grid: fluid by default, fixed column count from config on wide screens */
 .svc-grid {
   display: grid;
@@ -746,10 +638,6 @@ body {
   [data-style="liquid"] .glass-interactive:active {
     transition: none;
     transform: none;
-  }
-  .aero-bubble,
-  .aero-ribbon {
-    animation: none;
   }
 }
 

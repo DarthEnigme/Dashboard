@@ -2,15 +2,13 @@
 export const defaultFiles: Record<string, string> = {
   "settings.yaml": `# Dashboard settings
 title: Homelab
-theme: dark          # dark | light | system
+theme: dark          # dark | light | system | matcha | matcha-light (a theme brings its card style and gradient)
 accent: "#8b5cf6"
 background:
-  gradient: aurora   # aurora | sunset | ocean | midnight | forest
   # image: https://images.unsplash.com/photo-1506744038136-46273834b3fb
   blur: 0
   brightness: 0.7
 target: _blank
-style: glass         # glass | liquid | minimal | solid
 editing: true        # allow editing from the browser
 refreshInterval: 20  # seconds between widget refreshes
 pingInterval: 30     # seconds between status pings

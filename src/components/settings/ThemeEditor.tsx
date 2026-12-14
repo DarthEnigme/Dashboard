@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, Copy, Download, FileUp, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
-import { baseThemeColors, contrastRatio, CUSTOM_PREFIX, type CustomTheme, type ThemeColors } from "@/lib/theme";
+import { baseThemeColors, contrastRatio, CUSTOM_PREFIX, gradientColors, paletteThemes, stylePresets, type CardStyle, type CustomTheme, type ThemeColors } from "@/lib/theme";
+import { StylePicker } from "./LookPickers";
 import { inputBase, inputClass } from "../edit/FieldInput";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n";
@@ -46,7 +47,8 @@ export function parseThemeImport(text: string, taken: string[]): CustomTheme[] {
   for (const t of list) {
     if (!t || typeof t !== "object" || !t.colors?.page || !t.colors.surface || !t.colors.fg) throw new Error("Not a Dashboard theme: needs colors.page, surface and fg");
     const id = uniqueId(t.id ?? t.label ?? "theme", [...taken, ...out.map((o) => o.id)]);
-    out.push({ id, label: String(t.label ?? id).slice(0, 40), base: t.base === "light" ? "light" : "dark", colors: t.colors, ...(t.gradient ? { gradient: t.gradient } : {}) });
+    const style = (stylePresets as readonly string[]).includes(t.style ?? "") ? (t.style as CardStyle) : undefined;
+    out.push({ id, label: String(t.label ?? id).slice(0, 40), base: t.base === "light" ? "light" : "dark", colors: t.colors, ...(style ? { style } : {}), ...(t.gradient ? { gradient: t.gradient } : {}) });
   }
   return out;
 }
@@ -80,7 +82,17 @@ export function ThemeEditor({
   const create = () => {
     const seed = baseThemeColors[from] ?? baseThemeColors.dark;
     const id = uniqueId(`my-${slug(seed.label)}`, ids);
-    const t: CustomTheme = { id, label: `My ${seed.label}`, base: seed.base, colors: { ...seed.colors } };
+    // A built-in theme's card style and gradient come along, so the copy starts out looking the same.
+    const palette = paletteThemes[from];
+    const gradient = palette?.gradient ? gradientColors[palette.gradient] : undefined;
+    const t: CustomTheme = {
+      id,
+      label: `My ${seed.label}`,
+      base: seed.base,
+      colors: { ...seed.colors },
+      style: palette?.style ?? "glass",
+      ...(gradient ? { gradient: { base: gradient.base, blobs: [...gradient.blobs] } } : {}),
+    };
     onChange([...themes, t]);
     setEditing(id);
     onUse(t);
@@ -99,7 +111,7 @@ export function ThemeEditor({
   return (
     <div id="themes" className="flex scroll-mt-6 flex-col gap-3 border-t border-line pt-5">
       <h3 className="text-sm font-semibold tracking-wider text-muted uppercase">{t("Custom themes")}</h3>
-      <p className="-mt-1 text-xs text-muted">{t("Pick a few colours; everything else (borders, hovers, charts grid) is derived from them. The theme you edit is previewed while it's selected.")}</p>
+      <p className="-mt-1 text-xs text-muted">{t("Pick a card style and a few colours; everything else (borders, hovers, charts grid) is derived from them. The theme you edit is previewed while it's selected.")}</p>
 
       {themes.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -238,6 +250,8 @@ function ThemeForm({ theme, onChange }: { theme: CustomTheme; onChange: (patch: 
           </select>
         </label>
       </div>
+
+      <StylePicker value={theme.style ?? "glass"} onChange={(v) => onChange({ style: v as CardStyle })} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {colorFields.map((f) => (

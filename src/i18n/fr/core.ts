@@ -91,11 +91,9 @@ export const core: Record<string, string> = {
   "Based on": "Basé sur",
   before: "avant",
   "Body must contain": "Le corps doit contenir",
-  "Bold & flat": "Gras et plat",
   "Bookmark group": "Groupe de favoris",
   "bookmark groups,": "groupes de favoris,",
   Bookmarks: "Favoris",
-  "Bright panes": "Panneaux clairs",
   Browser: "Navigateur",
   "Budget alerts": "Alertes de budget",
   "Budgets, updates, certificates and thresholds. {{message}} is Dashboard's own text, {{kind}} is budget, update, cert or threshold.":
@@ -109,7 +107,6 @@ export const core: Record<string, string> = {
   Cancel: "Annuler",
   "Card opacity": "Opacité des cartes",
   "Card style": "Style des cartes",
-  "Card style: {name}": "Style des cartes : {name}",
   Cards: "Cartes",
   card: "carte",
   cash: "espèces",
@@ -172,7 +169,6 @@ export const core: Record<string, string> = {
   "DNS lookup": "Résolution DNS",
   "DNS server": "Serveur DNS",
   Dark: "Sombre",
-  "Dark palette": "Palette sombre",
   "dark (light text, dark panes)": "sombre (texte clair, panneaux sombres)",
   Dashboard: "Tableau de bord",
   Date: "Date",
@@ -280,7 +276,7 @@ export const core: Record<string, string> = {
   "From @BotFather. Send your bot a message first so it may write to you.": "Fourni par @BotFather. Envoyez d’abord un message à votre bot pour qu’il puisse vous écrire.",
   "From Docker labels": "Depuis les labels Docker",
   "From the groups the sign-in reported": "D’après les groupes transmis à la connexion",
-  Frosted: "Givré",
+  "Frosted glass": "Verre givré",
   "Frutiger Aero": "Frutiger Aero",
 
   // ---------- G ----------
@@ -297,7 +293,6 @@ export const core: Record<string, string> = {
   "Good night": "Bonne nuit",
   "Gotify app token": "Jeton d’application Gotify",
   "Gotify server URL": "URL du serveur Gotify",
-  Gradient: "Dégradé",
   "Gradient base": "Fond du dégradé",
   "Grid and editing.": "Grille et modification.",
   "Group name": "Nom du groupe",
@@ -363,8 +358,6 @@ export const core: Record<string, string> = {
   "Leave empty for the first tab.": "Laisser vide pour le premier onglet.",
   "left.": "restants.",
   Light: "Clair",
-  "Light palette": "Palette claire",
-  "Light touch": "Tout en légèreté",
   "light (dark text, bright panes)": "clair (texte sombre, panneaux clairs)",
   Link: "Lien",
   "Link to set a password": "Lien pour définir un mot de passe",
@@ -406,7 +399,6 @@ export const core: Record<string, string> = {
   "Names come from dashboardicons.com.": "Les noms viennent de dashboardicons.com.",
   "Needs ping permission in the container; a TCP check works everywhere.": "Nécessite la permission ping dans le conteneur ; une vérification TCP fonctionne partout.",
   Net: "Net",
-  Neumorphic: "Néomorphique",
   never: "jamais",
   New: "Nouveau",
   "New bookmark group": "Nouveau groupe de favoris",
@@ -461,11 +453,10 @@ export const core: Record<string, string> = {
     "Désactivée. Une fois activée, la connexion par mot de passe demande aussi un code depuis votre téléphone. Les connexions SSO utilisent le second facteur de votre fournisseur.",
   "Offline: showing the last loaded dashboard": "Hors connexion : affichage du dernier tableau de bord chargé",
   "Older entries": "Entrées plus anciennes",
-  "oled: pure black. sepia: warm paper.": "oled : noir pur. sepia : papier chaud.",
+  "Each theme comes with its card style and background gradient.": "Chaque thème apporte son style de cartes et son dégradé d’arrière-plan.",
   "On. Signing in with a password also asks for a code.": "Activée. La connexion par mot de passe demande aussi un code.",
   Ongoing: "En cours",
   "Only for protected topics.": "Seulement pour les sujets protégés.",
-  Opaque: "Opaque",
   Open: "Ouvrir",
   "Open command palette": "Ouvrir la palette de commandes",
   "Open in an app on this device": "Ouvrir dans une application sur cet appareil",
@@ -479,7 +470,7 @@ export const core: Record<string, string> = {
   Outage: "Panne",
   Overcast: "Couvert",
   "Overrides the global setting for this group.": "Remplace le réglage global pour ce groupe.",
-  "Overrides the gradient. PNG, JPEG, WebP, GIF or AVIF up to 15 MB.": "Remplace le dégradé. PNG, JPEG, WebP, GIF ou AVIF jusqu’à 15 Mo.",
+  "Shown instead of the theme's gradient. PNG, JPEG, WebP, GIF or AVIF up to 15 MB.": "Affichée à la place du dégradé du thème. PNG, JPEG, WebP, GIF ou AVIF jusqu’à 15 Mo.",
   "Own background gradient": "Dégradé d’arrière-plan personnalisé",
 
   // ---------- P ----------
@@ -496,8 +487,8 @@ export const core: Record<string, string> = {
   "Per field label. The field turns red past its limit; the alert channels hear about it (and when it's back).":
     "Par libellé de champ. Le champ devient rouge au-delà de la limite ; les canaux d’alerte sont prévenus (et quand il revient).",
   Period: "Période",
-  "Pick a few colours; everything else (borders, hovers, charts grid) is derived from them. The theme you edit is previewed while it's selected.":
-    "Choisissez quelques couleurs ; tout le reste (bordures, survols, grille des graphiques) en découle. Le thème modifié s’affiche en aperçu tant qu’il est sélectionné.",
+  "Pick a card style and a few colours; everything else (borders, hovers, charts grid) is derived from them. The theme you edit is previewed while it's selected.":
+    "Choisissez un style de cartes et quelques couleurs ; tout le reste (bordures, survols, grille des graphiques) en découle. Le thème modifié s’affiche en aperçu tant qu’il est sélectionné.",
   "Pick another theme before deleting this one": "Choisissez un autre thème avant de supprimer celui-ci",
   "Ping link": "Pinger le lien",
   "Pinging the link requires a link": "Pinger le lien nécessite un lien",
@@ -509,7 +500,6 @@ export const core: Record<string, string> = {
   Profile: "Profil",
   "public (default)": "public (par défaut)",
   "Public URL (for SSO redirects)": "URL publique (pour les redirections SSO)",
-  "Pure black": "Noir pur",
 
   // ---------- R ----------
   Rain: "Pluie",
@@ -571,7 +561,6 @@ export const core: Record<string, string> = {
   "Sender name": "Nom de l’expéditeur",
   "Sent to the alert channels once a month per category: when a budget is used up (over), or also at 80% (warn).":
     "Envoyée aux canaux d’alerte une fois par mois et par catégorie : quand un budget est épuisé (over), ou aussi à 80 % (warn).",
-  Sepia: "Sépia",
   "Server time, HH:MM. Checked hourly.": "Heure du serveur, HH:MM. Vérifié toutes les heures.",
   Service: "Service",
   "Service group": "Groupe de services",
@@ -654,8 +643,8 @@ export const core: Record<string, string> = {
   "The new passwords don't match": "Les nouveaux mots de passe ne correspondent pas",
   "The passwords don't match": "Les mots de passe ne correspondent pas",
   Theme: "Thème",
-  "Theme, card style, accent colour and background. Changes preview immediately; save to keep them.":
-    "Thème, style des cartes, couleur d’accent et arrière-plan. L’aperçu est immédiat ; enregistrez pour conserver.",
+  "Theme (with its card style and gradient), accent colour and wallpaper. Changes preview immediately; save to keep them.":
+    "Thème (avec son style de cartes et son dégradé), couleur d’accent et fond d’écran. L’aperçu est immédiat ; enregistrez pour conserver.",
   "Theme: {name}": "Thème : {name}",
   "This cuts power without a clean shutdown and can lose unsaved data.": "Cela coupe l’alimentation sans arrêt propre et peut faire perdre des données non enregistrées.",
   "This happens right away.": "Cela se fait immédiatement.",
@@ -727,7 +716,6 @@ export const core: Record<string, string> = {
   Verify: "Vérifier",
   Version: "Version",
   "Visible to {who}": "Visible par {who}",
-  "Warm paper": "Papier chaud",
   "Warn about expiring TLS certificates (days before)": "Prévenir de l’expiration des certificats TLS (jours avant)",
   Warning: "Avertissement",
   "Welcome to": "Bienvenue sur",
@@ -740,7 +728,6 @@ export const core: Record<string, string> = {
   "wide = 2×1, tall = 1×2 with latency chart, large = 2×2 with detail list.": "wide = 2×1, tall = 1×2 avec graphique de latence, large = 2×2 avec liste détaillée.",
   Widget: "Widget",
   "Widget refresh (seconds)": "Actualisation des widgets (secondes)",
-  "Windows 98": "Windows 98",
   "You're on the latest version": "Vous avez la dernière version",
   "Your profile": "Votre profil",
   "Your user or group id (ask @userinfobot), or a channel the bot is admin of.": "Votre id d’utilisateur ou de groupe (demandez à @userinfobot), ou un canal dont le bot est admin.",

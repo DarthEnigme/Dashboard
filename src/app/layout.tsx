@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { loadConfig } from "@/lib/config/load";
-import { glowAmount, glowAttr, paletteCss, resolveTheme, serverAccent } from "@/lib/theme";
+import { glowAmount, glowAttr, paletteCss, resolveTheme, serverAccent, themeLook } from "@/lib/theme";
 import { buildInfo } from "@/lib/version";
 import { fontFamily } from "@/lib/fonts";
 import { getLocale } from "@/i18n/server";
@@ -36,20 +36,20 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings = await personal(loadConfig().settings);
   const locale = await getLocale();
   const look = resolveTheme(settings.theme, settings.customThemes);
+  const { style } = themeLook(settings.theme, settings.customThemes);
   return (
     <html
       lang={locale}
       data-theme={look.theme}
-      data-tone={look.tone}
       data-palette={look.palette ? "" : undefined}
-      data-style={settings.style}
+      data-style={style}
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}
-      style={{ "--accent": serverAccent(settings.accent, settings.background.gradient, settings.customThemes), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
+      style={{ "--accent": serverAccent(settings.accent, settings.theme, settings.customThemes), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
     >
       <body>
-        {/* Colour theme (Nord, a custom one…); the settings preview rewrites it in place. */}
+        {/* Colour theme (Matcha Latte, a custom one…); the settings preview rewrites it in place. */}
         <style id="page-palette">{paletteCss(look.palette)}</style>
         <I18nProvider locale={locale}>
           <PointerLight />

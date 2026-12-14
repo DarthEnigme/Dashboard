@@ -13,8 +13,8 @@ test.describe.serial("appearance", () => {
     await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     const picker = page.getByLabel("Start from");
     await picker.click();
-    await expect(page.getByRole("option", { name: "Nord" })).toBeVisible();
-    await page.getByRole("option", { name: "Nord" }).hover();
+    await expect(page.getByRole("option", { name: "Matcha Latte", exact: true })).toBeVisible();
+    await page.getByRole("option", { name: "Matcha Latte", exact: true }).hover();
     await shot(page, "70-dropdown-open", { fullPage: false });
     const checked = await page.getByRole("option", { name: "Dark", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
     // Not the OS grey: the checked option is tinted with the accent.
@@ -80,17 +80,26 @@ test.describe.serial("appearance", () => {
     await expect(page.getByRole("button", { name: "Background", exact: true })).toHaveCount(0);
   });
 
-  test("built-in colour themes: Nord", async ({ page }) => {
+  test("built-in colour themes: Matcha Latte", async ({ page }) => {
     await page.goto("/settings#appearance");
-    await page.getByRole("button", { name: "Nord" }).click();
-    await expect(page.locator('html[data-palette][data-theme="dark"]')).toBeAttached();
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#2e3440");
-    await shot(page, "71-look-nord", { fullPage: false });
+    await page.getByRole("button", { name: "Matcha Latte" }).click();
+    await expect(page.locator('html[data-palette][data-theme="dark"][data-style="glass"]')).toBeAttached();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
+    await shot(page, "71-look-matcha", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
     await expect(page.locator("html[data-palette]")).toHaveCount(0);
   });
 
-  for (const theme of ["dracula", "catppuccin-latte", "gruvbox", "tokyo-night"]) {
+  test("the theme picker shows every theme, and no card style or gradient pickers", async ({ page }) => {
+    await page.goto("/settings#appearance");
+    for (const id of ["dark", "light", "system", "matcha", "matcha-light"]) await expect(page.locator(`[data-theme-option="${id}"]`)).toHaveCount(1);
+    for (const id of ["nord", "oled", "sepia", "discord-dark"]) await expect(page.locator(`[data-theme-option="${id}"]`)).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Card style" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Gradient" })).toHaveCount(0);
+    await shot(page, "70-theme-picker", { fullPage: false });
+  });
+
+  for (const theme of ["matcha", "matcha-light"]) {
     test(`dashboard in ${theme}`, async ({ page }) => {
       setSetting("theme", theme);
       await page.goto("/");
@@ -99,12 +108,14 @@ test.describe.serial("appearance", () => {
     });
   }
 
-  test("new gradients", async ({ page }) => {
-    setSetting("theme", "dark");
+  test("a theme brings its gradient; an old gradient setting is ignored", async ({ page }) => {
+    setSetting("theme", "matcha");
     setSetting("background", "{ gradient: cyberpunk }");
     await page.goto("/");
-    await shot(page, "73-gradient-cyberpunk", { fullPage: false });
-    setSetting("background", "{ gradient: aurora }");
+    await expect(page.locator(".blob").first()).toHaveCSS("background-color", "rgb(61, 122, 75)");
+    await shot(page, "73-gradient-matcha", { fullPage: false });
+    setSetting("theme", "dark");
+    setSetting("background", "{}");
   });
 
 });
@@ -115,7 +126,7 @@ test("each user picks their own look, without touching the global one", async ({
   await page.getByRole("menuitem", { name: "Appearance" }).click();
   await expect(page.getByRole("heading", { name: "Your appearance" })).toBeVisible();
   // Previews at once.
-  await page.locator('[data-theme-option="nord"]').click();
+  await page.locator('[data-theme-option="matcha"]').click();
   await expect(page.locator("html[data-palette]")).toBeAttached();
   await page.getByRole("button", { name: "Save" }).click();
   // Saving reloads the page, drawn with the new look.
@@ -123,8 +134,8 @@ test("each user picks their own look, without touching the global one", async ({
   await page.goto("/");
   await expect(page.locator("html[data-palette]")).toBeAttached();
   const mine = (await (await page.request.get("/api/profile/prefs")).json()) as { prefs: { theme?: string }; defaults: { theme: string } };
-  expect(mine.prefs.theme).toBe("nord");
-  expect(mine.defaults.theme).not.toBe("nord");
+  expect(mine.prefs.theme).toBe("matcha");
+  expect(mine.defaults.theme).not.toBe("matcha");
   // Back to the dashboard's look.
   const reset = await page.request.patch("/api/profile/prefs", { data: { reset: true }, headers: { origin: new URL(page.url()).origin } });
   expect(reset.ok()).toBe(true);

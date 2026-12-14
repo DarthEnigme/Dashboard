@@ -2,7 +2,6 @@
 title: Homelab
 description: End-to-end fixture
 theme: dark
-style: glass
 accent: "#8b5cf6"
 pingInterval: 5
 metricsInterval: 10

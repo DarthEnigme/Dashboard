@@ -9,7 +9,7 @@ import { fetcher, sendJson } from "@/lib/fetcher";
 import type { Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
 import { fontFamily } from "@/lib/fonts";
-import { CUSTOM_PREFIX, gradientFor, lookPresets, type CustomTheme, type LookPreset } from "@/lib/theme";
+import { CUSTOM_PREFIX, lookPresets, themeLook, type CustomTheme, type LookPreset } from "@/lib/theme";
 import type { FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
@@ -28,7 +28,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { BackupsPanel } from "./BackupsPanel";
 import { ModulePicker, MODULES_URL } from "./ModulePicker";
 import { TokensPanel } from "./TokensPanel";
-import { applyTheme, GradientPicker, setFont, setGlow, StylePicker, ThemePicker } from "./LookPickers";
+import { applyTheme, gradientSwatch, setFont, setGlow, ThemePicker } from "./LookPickers";
 import { changedFields, validateSettings } from "./validate";
 import { useT } from "@/i18n/client";
 
@@ -83,15 +83,14 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
 
-  // Live preview of theme, style and accent on the page itself; the saved look is restored when leaving.
-  // `theme` holds the setting (dark, oled, nord, custom:…); data-theme/data-tone/data-palette are derived from it.
-  const restore = useRef<{ theme: string; custom: CustomTheme[]; style?: string; glow?: string | number; accent: string; font: string }>(undefined);
+  // Live preview of the theme (colours, card style, gradient) and accent on the page itself; the saved look is
+  // restored when leaving. `theme` holds the setting (dark, matcha, custom:…); data-theme/data-style/data-palette come from it.
+  const restore = useRef<{ theme: string; custom: CustomTheme[]; glow?: string | number; accent: string; font: string }>(undefined);
   useEffect(() => {
     const root = document.documentElement;
     restore.current = {
       theme: fallback.theme,
       custom: fallback.customThemes,
-      style: root.dataset.style,
       glow: Math.round(Number(root.style.getPropertyValue("--glow") || 0.5) * 100),
       accent: root.style.getPropertyValue("--accent"),
       font: root.style.getPropertyValue("--font-choice"),
@@ -99,7 +98,6 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     return () => {
       const r = restore.current!;
       applyTheme(root, r.theme, r.custom);
-      root.dataset.style = r.style;
       setGlow(root, r.glow);
       root.style.setProperty("--accent", r.accent);
       setFont(root, r.font);
@@ -110,12 +108,11 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   useEffect(() => {
     const root = document.documentElement;
     applyTheme(root, preview.theme, preview.customThemes);
-    root.dataset.style = preview.style;
     setGlow(root, preview.glow);
     if (HEX.test(preview.accent)) root.style.setProperty("--accent", preview.accent);
     setFont(root, fontFamily(preview.font));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview.theme, customKey, preview.style, preview.glow, preview.accent, preview.font]);
+  }, [preview.theme, customKey, preview.glow, preview.accent, preview.font]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -145,15 +142,17 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     if (errorCount) return;
     setBusy(true);
     try {
-      await sendJson("/api/config", "PUT", { file: "settings", data: draft });
-      setSaved(draft);
+      // Card style and gradient come with the theme since 0.10: drop the old keys from the file.
+      const data = setPath(setPath(draft, "style", undefined), "background.gradient", undefined);
+      await sendJson("/api/config", "PUT", { file: "settings", data });
+      setSaved(data);
+      setDraft(data);
       // Turning an app off or on changes what is waiting to be deleted.
       void mutate(MODULES_URL);
       if (restore.current) {
         restore.current = {
           theme: preview.theme,
           custom: preview.customThemes,
-          style: preview.style,
           glow: preview.glow,
           accent: HEX.test(preview.accent) ? preview.accent : restore.current.accent,
           font: fontFamily(preview.font) ?? "",
@@ -194,12 +193,8 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
       <div key={`${generation}-${f.key}`} className="flex flex-col gap-1.5" data-field={f.key}>
         {f.key === "theme" ? (
           <ThemePicker value={(value as string) ?? "dark"} custom={preview.customThemes} onChange={onChange} />
-        ) : f.key === "style" ? (
-          <StylePicker value={(value as string) ?? "glass"} onChange={onChange} />
         ) : f.key === "apps" ? (
           <ModulePicker value={value} saved={getPath(saved, "apps")} onChange={onChange} />
-        ) : f.key === "background.gradient" ? (
-          <GradientPicker value={(value as string) ?? "aurora"} custom={preview.customThemes} onChange={onChange} />
         ) : (
           <FieldInput spec={f} value={value} onChange={onChange} />
         )}
@@ -298,9 +293,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                     custom={preview.customThemes}
                     onApply={(look) =>
                       setDraft((cur) => {
-                        let next = look.theme ? setPath(cur, "theme", look.theme) : cur;
-                        next = setPath(next, "style", look.style);
-                        next = setPath(next, "background.gradient", look.gradient);
+                        let next = setPath(cur, "theme", look.theme);
                         next = setPath(next, "accent", look.accent);
                         return setPath(next, "glow", look.glow);
                       })
@@ -334,7 +327,6 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                       setDraft((cur) => {
                         let next = setPath(cur, "theme", `${CUSTOM_PREFIX}${t.id}`);
                         if (t.colors.accent) next = setPath(next, "accent", t.colors.accent);
-                        if (t.gradient) next = setPath(next, "background.gradient", `${CUSTOM_PREFIX}${t.id}`);
                         return next;
                       })
                     }
@@ -435,53 +427,39 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   );
 }
 
-/** One-click looks: style, background, accent and glow together (still only a draft until saved). */
+/** One-click looks: a theme with its accent and glow (still only a draft until saved). */
 function LookPicker({ draft, custom, onApply }: { draft: Obj; custom: CustomTheme[]; onApply: (look: LookPreset) => void }) {
   const t = useT();
-  const style = (getPath(draft, "style") as string | undefined) ?? "glass";
   const glow = (getPath(draft, "glow") as string | number | undefined) ?? "subtle";
   const looks: LookPreset[] = [
     ...lookPresets,
-    // Custom themes keep the current card style and glow.
+    // Custom themes keep the current glow.
     ...custom.map((t) => ({
       id: `${CUSTOM_PREFIX}${t.id}`,
       label: t.label,
-      style,
       glow,
       theme: `${CUSTOM_PREFIX}${t.id}`,
       accent: t.colors.accent ?? ((getPath(draft, "accent") as string | undefined) ?? "#8b5cf6"),
-      gradient: t.gradient ? `${CUSTOM_PREFIX}${t.id}` : ((getPath(draft, "background.gradient") as string | undefined) ?? "aurora"),
     })),
   ];
-  const current = (l: LookPreset) =>
-    getPath(draft, "style") === l.style &&
-    (getPath(draft, "background.gradient") ?? "aurora") === l.gradient &&
-    getPath(draft, "accent") === l.accent &&
-    (!l.theme || getPath(draft, "theme") === l.theme);
+  const current = (l: LookPreset) => getPath(draft, "accent") === l.accent && getPath(draft, "theme") === l.theme;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-muted">{t("Looks")}</span>
       <div className="flex flex-wrap gap-2">
-        {looks.map((l) => {
-          const c = gradientFor(l.gradient, custom);
-          return (
-            <button
-              key={l.id}
-              type="button"
-              data-look={l.id}
-              aria-pressed={current(l)}
-              onClick={() => onApply(l)}
-              className="flex items-center gap-2 rounded-full bg-track py-1 pr-4 pl-1 text-sm transition hover:bg-hover aria-pressed:ring-2 aria-pressed:ring-accent"
-            >
-              <span
-                aria-hidden
-                className="h-7 w-7 rounded-full ring-1 ring-line"
-                style={{ background: c.swatch ?? `radial-gradient(circle at 30% 30%, ${c.blobs[1]}, ${c.blobs[0]} 60%, ${c.base})` }}
-              />
-              {l.label}
-            </button>
-          );
-        })}
+        {looks.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            data-look={l.id}
+            aria-pressed={current(l)}
+            onClick={() => onApply(l)}
+            className="flex items-center gap-2 rounded-full bg-track py-1 pr-4 pl-1 text-sm transition hover:bg-hover aria-pressed:ring-2 aria-pressed:ring-accent"
+          >
+            <span aria-hidden className="h-7 w-7 rounded-full ring-1 ring-line" style={gradientSwatch(themeLook(l.theme, custom).gradient)} />
+            {l.label}
+          </button>
+        ))}
       </div>
     </div>
   );

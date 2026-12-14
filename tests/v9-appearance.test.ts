@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingsSchema, gradientPresets } from "@/lib/config/schema";
+import { settingsSchema } from "@/lib/config/schema";
 import { changedFields, validateSettings } from "@/components/settings/validate";
 import { parseThemeImport } from "@/components/settings/ThemeEditor";
 import {
@@ -7,12 +7,12 @@ import {
   glowAmount,
   glowAttr,
   gradientColors,
-  gradientFor,
   lookPresets,
   paletteCss,
   paletteThemes,
   resolveTheme,
   serverAccent,
+  themeLook,
   themeVars,
   type CustomTheme,
 } from "@/lib/theme";
@@ -22,6 +22,7 @@ const mint: CustomTheme = {
   label: "Mint paper",
   base: "light",
   colors: { page: "#e8f5ee", surface: "#ffffff", fg: "#1f3b2d", accent: "#10b981" },
+  style: "liquid",
   gradient: { base: "#e8f5ee", blobs: ["#10b981", "#a7f3d0", "#0ea5e9"] },
 };
 
@@ -51,20 +52,29 @@ describe("hover glow", () => {
 });
 
 describe("themes", () => {
-  it("every gradient preset has colours, and every look points at real ones", () => {
-    for (const g of gradientPresets) expect(gradientColors[g], g).toBeDefined();
-    for (const l of lookPresets) {
-      expect(gradientColors[l.gradient], l.id).toBeDefined();
-      if (l.theme) expect(settingsSchema.safeParse({ theme: l.theme }).success, l.id).toBe(true);
-    }
+  it("every look points at a real theme", () => {
+    for (const l of lookPresets) expect(settingsSchema.safeParse({ theme: l.theme }).success, l.id).toBe(true);
   });
 
-  it("validates theme names", () => {
-    expect(settingsSchema.parse({ theme: "nord" }).theme).toBe("nord");
+  it("validates theme names, and reads removed ones as dark or light", () => {
+    expect(settingsSchema.parse({ theme: "matcha" }).theme).toBe("matcha");
     expect(settingsSchema.parse({ theme: "custom:mine" }).theme).toBe("custom:mine");
     expect(settingsSchema.safeParse({ theme: "neon-pink" }).success).toBe(false);
-    expect(settingsSchema.parse({ background: { gradient: "custom:mine" } }).background.gradient).toBe("custom:mine");
-    expect(settingsSchema.safeParse({ background: { gradient: "plaid" } }).success).toBe(false);
+    for (const [old, now] of [["nord", "dark"], ["oled", "dark"], ["discord-onyx", "dark"], ["sepia", "light"], ["catppuccin-latte", "light"], ["discord-light", "light"]])
+      expect(settingsSchema.parse({ theme: old }).theme, old).toBe(now);
+  });
+
+  it("a theme brings its card style and gradient", () => {
+    expect(themeLook("dark")).toEqual({ style: "glass", gradient: gradientColors.aurora });
+    expect(themeLook("system")).toEqual({ style: "glass", gradient: gradientColors.aurora });
+    expect(themeLook("matcha")).toEqual({ style: "glass", gradient: gradientColors.matcha });
+    expect(themeLook("matcha-light").gradient).toBe(gradientColors.matcha);
+    expect(themeLook("custom:mint-paper", [mint])).toEqual({ style: "liquid", gradient: mint.gradient });
+    // Older custom themes, without a style or gradient, and ones that are gone.
+    const plain: CustomTheme = { id: "plain", label: "Plain", base: "dark", colors: mint.colors };
+    expect(themeLook("custom:plain", [plain])).toEqual({ style: "glass", gradient: gradientColors.aurora });
+    expect(themeLook("custom:gone", [mint])).toEqual({ style: "glass", gradient: gradientColors.aurora });
+    expect(themeLook("nord").style).toBe("glass");
   });
 
   it("validates custom themes", () => {
@@ -72,14 +82,17 @@ describe("themes", () => {
     expect(settingsSchema.safeParse({ customThemes: [mint, mint] }).success).toBe(false);
     expect(settingsSchema.safeParse({ customThemes: [{ ...mint, colors: { ...mint.colors, fg: "green" } }] }).success).toBe(false);
     expect(settingsSchema.safeParse({ customThemes: [{ ...mint, id: "Mint Paper" }] }).success).toBe(false);
+    expect(settingsSchema.safeParse({ customThemes: [{ ...mint, style: "brutal" }] }).success).toBe(false);
   });
 
   it("resolves palettes on top of dark or light, and falls back for unknown ones", () => {
-    expect(resolveTheme("nord")).toMatchObject({ theme: "dark", palette: paletteThemes.nord });
-    expect(resolveTheme("catppuccin-latte").theme).toBe("light");
+    expect(resolveTheme("matcha")).toMatchObject({ theme: "dark", palette: paletteThemes.matcha });
+    expect(resolveTheme("matcha-light").theme).toBe("light");
     expect(resolveTheme("custom:mint-paper", [mint])).toMatchObject({ theme: "light", palette: mint });
     expect(resolveTheme("custom:gone", [mint])).toEqual({ theme: "dark" });
-    expect(resolveTheme("oled")).toEqual({ theme: "dark", tone: "oled" });
+    expect(resolveTheme("oled")).toEqual({ theme: "dark" });
+    expect(resolveTheme("sepia")).toEqual({ theme: "light" });
+    expect(resolveTheme("system")).toEqual({ theme: "system" });
   });
 
   it("derives the full token set from a few colours", () => {
@@ -90,14 +103,13 @@ describe("themes", () => {
     expect(v["--ok"]).toBeUndefined();
     const css = paletteCss(mint);
     expect(css).toContain(":root[data-palette]{--page:#e8f5ee;");
-    expect(css).toContain('[data-style="solid"]');
     expect(paletteCss(undefined)).toBe("");
   });
 
-  it("custom gradients feed the background and the auto accent", () => {
-    expect(gradientFor("custom:mint-paper", [mint]).blobs[0]).toBe("#10b981");
-    expect(gradientFor("custom:gone", [mint])).toBe(gradientColors.aurora);
+  it("the theme's gradient feeds the auto accent", () => {
     expect(serverAccent("auto", "custom:mint-paper", [mint])).toBe("#10b981");
+    expect(serverAccent("auto", "matcha")).toBe(gradientColors.matcha.blobs[0]);
+    expect(serverAccent("#123456", "matcha")).toBe("#123456");
   });
 
   it("computes WCAG contrast", () => {
@@ -114,6 +126,9 @@ describe("themes", () => {
     const two = parseThemeImport(JSON.stringify([mint, { ...mint, id: undefined, label: "Dé jà" }]), []);
     expect(two.map((t) => t.id)).toEqual(["mint-paper", "de-ja"]);
     expect(() => parseThemeImport('{"label":"x"}', [])).toThrow(/Not a Dashboard theme/);
+    // The card style travels with the theme; an unknown one is left out (glass).
+    expect(parseThemeImport(JSON.stringify(mint), [])[0].style).toBe("liquid");
+    expect(parseThemeImport(JSON.stringify({ ...mint, style: "retro" }), [])[0].style).toBeUndefined();
   });
 
   it("counts custom theme edits as unsaved changes", () => {

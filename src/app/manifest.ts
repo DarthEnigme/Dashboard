@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
 import { loadConfig } from "@/lib/config/load";
-import { gradientFor } from "@/lib/theme";
+import { themeLook } from "@/lib/theme";
 import { iconVersion } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
 export default function manifest(): MetadataRoute.Manifest {
   const { settings } = loadConfig();
-  const bg = gradientFor(settings.background.gradient, settings.customThemes).base;
+  const bg = themeLook(settings.theme, settings.customThemes).gradient.base;
   const v = iconVersion(settings);
   return {
     name: settings.title,
