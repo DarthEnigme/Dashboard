@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ClientSettings } from "@/lib/config/sanitize";
-import { themeLook } from "@/lib/theme";
+import { linearGradientCss, themeLook } from "@/lib/theme";
 import { AutoAccent } from "./AutoAccent";
 
 const blobLayout: CSSProperties[] = [
@@ -25,6 +25,9 @@ export function Background({ settings }: { settings: ClientSettings }) {
           className="absolute inset-0 h-full w-full object-cover"
           style={{ filter: `blur(${blur}px) brightness(${brightness})`, transform: blur ? "scale(1.06)" : undefined }}
         />
+      ) : preset.stops ? (
+        // A true gradient with the theme's exact stops (no glows, no scrim over it).
+        <div className="bg-linear absolute inset-0" style={{ background: linearGradientCss(preset) }} />
       ) : (
         <div className="bg-preset absolute inset-0" style={{ "--preset-base": preset.base } as CSSProperties}>
           {preset.blobs.map((color, i) => (
@@ -32,7 +35,7 @@ export function Background({ settings }: { settings: ClientSettings }) {
           ))}
         </div>
       )}
-      <div className="absolute inset-0" style={{ background: "var(--scrim)" }} />
+      {(image || !preset.stops) && <div className="absolute inset-0" style={{ background: "var(--scrim)" }} />}
       {/* subtle grain keeps large gradients from banding */}
       <div
         className="absolute inset-0 opacity-[0.035] mix-blend-overlay"

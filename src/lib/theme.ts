@@ -5,13 +5,38 @@ export type CardStyle = (typeof stylePresets)[number];
 export interface Gradient {
   base: string;
   blobs: [string, string, string];
+  /**
+   * Top-to-bottom colour stops ([colour, position in %]): drawn as a true linear gradient with
+   * exactly these stops, instead of glows over the base. base and blobs are then taken from them.
+   */
+  stops?: [string, number][];
 }
+
+/** A top-to-bottom gradient; colours without a position are spread evenly. */
+function linear(...colors: (string | [string, number])[]): Gradient {
+  const stops = colors.map((c, i): [string, number] => (Array.isArray(c) ? c : [c, Math.round((i * 100) / (colors.length - 1))]));
+  const c = stops.map((s) => s[0]);
+  // blobs: the colourful middle of the gradient (the "auto" accent takes the first).
+  return { base: c[0], blobs: [c[1], c[Math.floor(c.length / 2)], c[c.length - 2]], stops };
+}
+
+/** The CSS for a gradient with stops. */
+export const linearGradientCss = (g: Gradient, angle = 180) =>
+  `linear-gradient(${angle}deg, ${(g.stops ?? []).map(([c, p]) => `${c} ${p}%`).join(", ")})`;
 
 /** Background gradients of the built-in themes (custom themes carry their own). */
 export const gradientColors: Record<string, Gradient> = {
   aurora: { base: "#090a18", blobs: ["#7c3aed", "#06b6d4", "#10b981"] },
   // Matcha Latte Panel's background: matcha greens and a latte cream on a near-black green.
   matcha: { base: "#07100b", blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
+  "violet-daybreak": linear("#1B0D5A", "#4E27B2", "#C469CC", "#F19D9C", "#B22F68"),
+  "peach-sunrise": linear("#C637A0", "#FB81A2", "#FFDAB0", "#F79D67", "#C6382A"),
+  "star-river": linear("#091131", "#2C2C84", "#ACA0E5", "#3B4895", "#091741"),
+  stratosphere: linear(["#6F96F0", 0], ["#628DEC", 33], ["#626ACE", 67], ["#4854B7", 100]),
+  "cloud-line": linear(["#B7E3FB", 0], ["#ABE0FD", 33], ["#B7CAFA", 67], ["#E4C3EA", 100]),
+  cruising: linear(["#64C5FC", 0], ["#59BEFD", 33], ["#4B9EF4", 67], ["#3A86EB", 100]),
+  "bamboo-light": linear("#015036", "#539859", "#DDE793", "#78BE50", "#04463F"),
+  "lagoon-morning": linear("#256BCE", "#6CCCED", "#CBFAF0", "#39CDC2", "#004C8D"),
 };
 
 export interface LookPreset {
@@ -59,8 +84,17 @@ export const paletteThemes: Record<string, BuiltInTheme> = {
   // The look of Matcha Latte Panel (its v1.2.0 "London Fog" tokens), in both modes.
   matcha: { label: "Matcha Latte", base: "dark", style: "glass", gradient: "matcha", colors: { page: "#07100b", surface: "#101a14", fg: "#eef3ee", accent: "#7cc48a", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.55 } },
   "matcha-light": { label: "Matcha Latte Light", base: "light", style: "glass", gradient: "matcha", colors: { page: "#eef2ea", surface: "#fafcf8", fg: "#12201a", accent: "#2f7a43", ok: "#059669", warn: "#b45309", err: "#e11d48", surfaceOpacity: 0.6 } },
-  // Violet Daybreak, Peach Sunrise, Star River, Stratosphere, Cloud Line, Cruising, Bamboo Light and
-  // Lagoon Morning go here once their colours are in (each with a gradientColors entry of the same id).
+  // Sky and nature themes drawn over a true top-to-bottom gradient (gradientColors of the same id).
+  // Their gradients run from near-black to near-white, so the cards are fairly opaque: text stays
+  // readable over every stop (checked in tests/v10-looks-widgets.test.ts).
+  "violet-daybreak": { label: "Violet Daybreak", base: "dark", style: "liquid", gradient: "violet-daybreak", colors: { page: "#1b0d5a", surface: "#1a1048", fg: "#f6f1ff", accent: "#c367cb", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.8 } },
+  "peach-sunrise": { label: "Peach Sunrise", base: "light", style: "glass", gradient: "peach-sunrise", colors: { page: "#fff3ea", surface: "#fff6ef", fg: "#3b1230", accent: "#b4302a", ok: "#047857", warn: "#a16207", err: "#be123c", surfaceOpacity: 0.88 } },
+  "star-river": { label: "Star River", base: "dark", style: "neon", gradient: "star-river", colors: { page: "#091131", surface: "#0e1540", fg: "#eef0ff", accent: "#8c7bdb", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.8 } },
+  stratosphere: { label: "Stratosphere", base: "dark", style: "liquid", gradient: "stratosphere", colors: { page: "#1e2766", surface: "#1a2160", fg: "#f3f6ff", accent: "#628dec", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.78 } },
+  "cloud-line": { label: "Cloud Line", base: "light", style: "aero", gradient: "cloud-line", colors: { page: "#eef6fd", surface: "#ffffff", fg: "#17213f", accent: "#4a5fc9", ok: "#047857", warn: "#a16207", err: "#be123c", surfaceOpacity: 0.7 } },
+  cruising: { label: "Cruising", base: "light", style: "aero", gradient: "cruising", colors: { page: "#eef6ff", surface: "#f5faff", fg: "#0b2342", accent: "#1c63c4", ok: "#047857", warn: "#a16207", err: "#be123c", surfaceOpacity: 0.88 } },
+  "bamboo-light": { label: "Bamboo Light", base: "dark", style: "glass", gradient: "bamboo-light", colors: { page: "#04332a", surface: "#072a1f", fg: "#f2f8ec", accent: "#5a9a3a", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.86 } },
+  "lagoon-morning": { label: "Lagoon Morning", base: "dark", style: "liquid", gradient: "lagoon-morning", colors: { page: "#03213d", surface: "#03213d", fg: "#effbff", accent: "#289a91", ok: "#34d399", warn: "#fbbf24", err: "#fb7185", surfaceOpacity: 0.86 } },
 };
 
 /**

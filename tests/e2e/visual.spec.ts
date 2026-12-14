@@ -91,6 +91,19 @@ test.describe.serial("visual", () => {
     setSetting("theme", "dark");
   });
 
+  // Sky and nature themes: a true top-to-bottom gradient with the exact stops, and no scrim over it.
+  for (const theme of ["violet-daybreak", "peach-sunrise", "star-river", "stratosphere", "cloud-line", "cruising", "bamboo-light", "lagoon-morning"]) {
+    test(`theme ${theme}`, async ({ page }) => {
+      setSetting("theme", theme);
+      await page.goto("/");
+      await expect(page.locator("html[data-palette]")).toBeAttached();
+      await expect(page.locator(".bg-linear")).toHaveCSS("background-image", /^linear-gradient\(/);
+      await expect(page.locator(".blob")).toHaveCount(0);
+      await shot(page, `08-theme-${theme}`, { fullPage: false });
+      setSetting("theme", "dark");
+    });
+  }
+
   test("a removed theme in settings.yaml still loads, as dark", async ({ page }) => {
     setSetting("theme", "oled");
     await page.goto("/");

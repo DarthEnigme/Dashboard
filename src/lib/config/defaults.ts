@@ -2,7 +2,8 @@
 export const defaultFiles: Record<string, string> = {
   "settings.yaml": `# Dashboard settings
 title: Homelab
-theme: dark          # dark | light | system | matcha | matcha-light (a theme brings its card style and gradient)
+theme: dark          # dark | light | system | matcha | matcha-light | violet-daybreak | peach-sunrise | star-river
+                     # | stratosphere | cloud-line | cruising | bamboo-light | lagoon-morning (a theme brings its card style and gradient)
 accent: "#8b5cf6"
 background:
   # image: https://images.unsplash.com/photo-1506744038136-46273834b3fb

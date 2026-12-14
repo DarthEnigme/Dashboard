@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { baseThemeColors, CUSTOM_PREFIX, glowAmount, glowAttr, paletteCss, paletteThemes, resolveTheme, stylePresets, themeLook, type CustomTheme, type Gradient } from "@/lib/theme";
+import { baseThemeColors, CUSTOM_PREFIX, glowAmount, glowAttr, paletteCss, paletteThemes, linearGradientCss, resolveTheme, stylePresets, themeLook, type CustomTheme, type Gradient } from "@/lib/theme";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -46,7 +46,9 @@ const styleNotes: Record<(typeof stylePresets)[number], string> = {
 
 /** A small picture of a gradient, as the background draws it. */
 export const gradientSwatch = (g: Gradient): CSSProperties => ({
-  background: `radial-gradient(circle at 20% 25%, ${g.blobs[0]} 0, transparent 55%), radial-gradient(circle at 85% 80%, ${g.blobs[1]} 0, transparent 55%), radial-gradient(circle at 50% 50%, ${g.blobs[2]} 0, transparent 60%), ${g.base}`,
+  background: g.stops
+    ? linearGradientCss(g)
+    : `radial-gradient(circle at 20% 25%, ${g.blobs[0]} 0, transparent 55%), radial-gradient(circle at 85% 80%, ${g.blobs[1]} 0, transparent 55%), radial-gradient(circle at 50% 50%, ${g.blobs[2]} 0, transparent 60%), ${g.base}`,
 });
 
 /**
@@ -73,8 +75,8 @@ export function ThemePicker({ value, custom, onChange }: { value: string; custom
               <input type="radio" name="theme" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} className="peer sr-only" />
               <div className="overflow-hidden rounded-2xl ring-1 ring-line transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(look.gradient)}>
-                  {/* Light themes draw their gradient over the bright page. */}
-                  {o.base === "light" && <span className="absolute inset-0" style={{ background: o.colors.page, opacity: 0.55 }} />}
+                  {/* Light themes draw their glows over the bright page; a true gradient is shown as is. */}
+                  {o.base === "light" && !look.gradient.stops && <span className="absolute inset-0" style={{ background: o.colors.page, opacity: 0.55 }} />}
                   <span data-style={look.style} data-theme={o.base} className="glass relative flex h-9 w-full items-center gap-1.5 rounded-lg px-2">
                     {[o.colors.accent, o.colors.ok, o.colors.err].map((c, i) => (
                       <span key={i} className="h-2 w-5 rounded-sm" style={{ background: c ?? "transparent" }} />

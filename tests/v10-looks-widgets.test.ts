@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema } from "@/lib/config/schema";
-import { contrastRatio, gradientColors, lookPresets, paletteThemes, stylePresets } from "@/lib/theme";
+import { contrastRatio, gradientColors, linearGradientCss, lookPresets, paletteThemes, serverAccent, stylePresets, themeLook } from "@/lib/theme";
 import { fontFamily, fontIds, fonts } from "@/lib/fonts";
 import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
@@ -66,6 +66,45 @@ describe("built-in themes", () => {
       expect(stylePresets, id).toContain(p.style ?? "glass");
       expect(gradientColors[p.gradient ?? "aurora"], id).toBeDefined();
       expect(settingsSchema.safeParse({ theme: id }).success, id).toBe(true);
+    }
+  });
+
+  it("draws the sky and nature themes with their exact stops, top to bottom", () => {
+    const expected: Record<string, string[]> = {
+      "violet-daybreak": ["#1B0D5A 0%", "#4E27B2 25%", "#C469CC 50%", "#F19D9C 75%", "#B22F68 100%"],
+      "peach-sunrise": ["#C637A0 0%", "#FB81A2 25%", "#FFDAB0 50%", "#F79D67 75%", "#C6382A 100%"],
+      "star-river": ["#091131 0%", "#2C2C84 25%", "#ACA0E5 50%", "#3B4895 75%", "#091741 100%"],
+      stratosphere: ["#6F96F0 0%", "#628DEC 33%", "#626ACE 67%", "#4854B7 100%"],
+      "cloud-line": ["#B7E3FB 0%", "#ABE0FD 33%", "#B7CAFA 67%", "#E4C3EA 100%"],
+      cruising: ["#64C5FC 0%", "#59BEFD 33%", "#4B9EF4 67%", "#3A86EB 100%"],
+      "bamboo-light": ["#015036 0%", "#539859 25%", "#DDE793 50%", "#78BE50 75%", "#04463F 100%"],
+      "lagoon-morning": ["#256BCE 0%", "#6CCCED 25%", "#CBFAF0 50%", "#39CDC2 75%", "#004C8D 100%"],
+    };
+    for (const [id, stops] of Object.entries(expected)) {
+      expect(paletteThemes[id]?.gradient, id).toBe(id);
+      const look = themeLook(id);
+      expect(linearGradientCss(look.gradient), id).toBe(`linear-gradient(180deg, ${stops.join(", ")})`);
+      // The auto accent and the app icon colour come from the gradient too.
+      expect(serverAccent("auto", id)).toBe(look.gradient.blobs[0]);
+    }
+  });
+
+  it("keeps text readable on cards over every stop of a true gradient", () => {
+    const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const hex = (c: number[]) => `#${c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("")}`;
+    const mix = (a: string, b: string, t: number) => hex(rgb(a).map((x, i) => x * t + rgb(b)[i] * (1 - t)));
+    for (const [id, p] of Object.entries(paletteThemes)) {
+      const stops = themeLook(id).gradient.stops;
+      if (!stops) continue;
+      const c = p.colors;
+      for (const [stop] of stops) {
+        // What a card looks like over this part of the gradient.
+        const card = mix(c.surface, stop.toLowerCase(), c.surfaceOpacity ?? 0.55);
+        expect(contrastRatio(c.fg, card), `${id} text over ${stop}`).toBeGreaterThan(7);
+        expect(contrastRatio(mix(c.fg, card, 0.64), card), `${id} muted text over ${stop}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(c.accent!, card), `${id} accent over ${stop}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrastRatio("#ffffff", c.accent!), `${id} white on accent`).toBeGreaterThanOrEqual(3);
     }
   });
 
