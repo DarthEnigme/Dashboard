@@ -114,7 +114,7 @@ test.describe.serial("appearance", () => {
     await expect(page.locator('[data-mode-option="dark"] input')).toBeChecked();
     // The card style override, set to the theme's own (Violet Daybreak brings Liquid).
     await expect(page.getByRole("group", { name: "Card style" })).toHaveCount(1);
-    await expect(page.locator('[data-card-style-option="theme"]')).toContainText("The theme's (Liquid)");
+    await expect(page.locator('[data-card-style-option="theme"] span')).toHaveText(["Theme's", "Liquid"]);
     await expect(page.locator('[data-card-style-option="theme"] input')).toBeChecked();
     await expect(page.getByRole("group", { name: "Gradient" })).toHaveCount(0);
     await shot(page, "70-theme-picker", { fullPage: false });
@@ -124,7 +124,7 @@ test.describe.serial("appearance", () => {
     await page.goto("/settings#appearance");
     await page.locator('[data-theme-option="cruising"]').click();
     await expect(page.locator('html[data-style="aero"]')).toBeAttached();
-    await expect(page.locator('[data-card-style-option="theme"]')).toContainText("The theme's (Aero)");
+    await expect(page.locator('[data-card-style-option="theme"] span')).toHaveText(["Theme's", "Aero"]);
     // Override it: previewed at once.
     await page.locator('[data-card-style-option="neon"]').click();
     await expect(page.locator('html[data-theme="dark"][data-style="neon"]')).toBeAttached();
@@ -223,6 +223,43 @@ test.describe.serial("appearance", () => {
     setSetting("background", "{}");
   });
 
+  // The dialog stays narrow on a wide screen: its columns must follow its own width, not the viewport's.
+  test("card style options fit their boxes in the narrow appearance dialog, English and French", async ({ page }) => {
+    for (const [language, account, menu, width] of [
+      ["en", "Account: ", "Appearance", 360],
+      ["fr", "Compte : ", "Apparence", 360],
+      ["en", "Account: ", "Appearance", 1280],
+      ["fr", "Compte : ", "Apparence", 1280],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      setSetting("language", language);
+      await page.goto("/");
+      await page.getByRole("button", { name: new RegExp(`^${account}`) }).click();
+      await page.getByRole("menuitem", { name: menu }).click();
+      const group = page.getByRole("dialog").locator("fieldset").filter({ has: page.locator("[data-card-style-option]") });
+      await group.scrollIntoViewIfNeeded();
+      const options = group.locator("[data-card-style-option]");
+      await expect(options).toHaveCount(5);
+      const legend = await group.locator("legend").boundingBox();
+      for (const option of await options.all()) {
+        const card = option.locator("div.glass");
+        // Nothing spills out of the card, up over the legend or out to the side.
+        const spill = await card.evaluate((el) => ({ y: el.scrollHeight - el.clientHeight, x: el.scrollWidth - el.clientWidth }));
+        expect(spill).toEqual({ y: 0, x: 0 });
+        const box = (await card.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(legend!.y + legend!.height);
+        for (const text of await card.locator("span").all()) {
+          const t = (await text.boundingBox())!;
+          expect(t.y).toBeGreaterThanOrEqual(box.y);
+          expect(t.y + t.height).toBeLessThanOrEqual(box.y + box.height);
+          expect(t.x).toBeGreaterThanOrEqual(box.x);
+          expect(t.x + t.width).toBeLessThanOrEqual(box.x + box.width);
+        }
+      }
+      await shot(page, `77-card-style-dialog-${width}-${language}`, { fullPage: false });
+    }
+    writeConfig("settings", original);
+  });
 });
 
 test("closing your appearance without saving puts the page's look back", async ({ page }) => {

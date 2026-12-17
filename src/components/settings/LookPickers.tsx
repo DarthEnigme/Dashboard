@@ -132,6 +132,14 @@ export function ModePicker({ value, onChange }: { value: string; onChange: (v: M
   );
 }
 
+/**
+ * Grid columns that follow the width the picker has (a dialog is narrower than the viewport), not the
+ * viewport: as many as fit at least `minRem` wide, at most `max`, sharing the row (gap-3 between them).
+ */
+const fitColumns = (minRem: number, max: number): CSSProperties => ({
+  gridTemplateColumns: `repeat(auto-fill, minmax(max(${minRem}rem, calc((100% - ${max - 1} * 0.75rem) / ${max})), 1fr))`,
+});
+
 /** A small picture of a gradient, as the background draws it. */
 export const gradientSwatch = (g: Gradient): CSSProperties => ({
   background: g.stops
@@ -149,7 +157,7 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-xs font-medium text-muted">{t("Theme")}</legend>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid gap-3" style={fitColumns(7.5, 4)}>
         {ids.map((id) => {
           const { palette, style, gradient } = resolveTheme(id, mode === "light" ? "light" : "dark", custom);
           const c = palette.colors;
@@ -159,7 +167,7 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
           const sets = own && customPalettes(own);
           if (sets) note.unshift(t("Custom"), ...(sets.dark && sets.light ? [] : [palette.base === "light" ? t("Light") : t("Dark")]));
           return (
-            <label key={id} className="cursor-pointer" data-theme-option={id}>
+            <label key={id} className="min-w-0 cursor-pointer" data-theme-option={id}>
               <input type="radio" name="theme" value={id} checked={value === id} onChange={() => onChange(id)} className="peer sr-only" />
               <div className="overflow-hidden rounded-2xl ring-1 ring-line transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(gradient)}>
@@ -172,7 +180,7 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
                   </span>
                 </div>
                 <div className="px-2.5 py-2" style={{ background: c.page, color: c.fg }}>
-                  <span className="block truncate text-sm font-semibold">{palette.label}</span>
+                  <span className="block truncate text-sm font-semibold" title={palette.label}>{palette.label}</span>
                   <span className="block truncate text-[11px] opacity-70">{note.join(" · ")}</span>
                 </div>
               </div>
@@ -188,7 +196,8 @@ const styleName = (s: CardStyle) => s[0].toUpperCase() + s.slice(1);
 
 /**
  * A card style. Each option is drawn with its own style (data-style scopes the CSS variables). With
- * `themeStyle` (the cardStyle setting) it starts with "The theme's", drawn in the style the theme brings.
+ * `themeStyle` (the cardStyle setting) it starts with "Theme's", drawn in the style the theme brings
+ * and naming it.
  */
 export function StylePicker({ value, onChange, themeStyle, name = "style" }: { value: string; onChange: (v: string) => void; themeStyle?: CardStyle; name?: string }) {
   const t = useT();
@@ -196,15 +205,16 @@ export function StylePicker({ value, onChange, themeStyle, name = "style" }: { v
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-xs font-medium text-muted">{t("Card style")}</legend>
-      <div className={`grid grid-cols-2 gap-3 ${themeStyle ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"}`}>
+      <div className="grid gap-3" style={fitColumns(7, options.length)}>
         {options.map((o) => {
           const s: CardStyle = o === "theme" ? (themeStyle ?? "glass") : o;
           return (
-            <label key={o} data-style={s} data-card-style-option={o} className="cursor-pointer">
+            <label key={o} data-style={s} data-card-style-option={o} className="min-w-0 cursor-pointer">
               <input type="radio" name={name} value={o} checked={value === o} onChange={() => onChange(o)} className="peer sr-only" />
-              <div className="glass flex h-20 flex-col justify-end rounded-2xl p-3 transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                <span className="text-sm font-semibold">{o === "theme" ? t("The theme's ({name})", { name: styleName(s) }) : styleName(s)}</span>
-                <span className="text-xs text-muted">{t(styleNotes[s])}</span>
+              {/* Grows with its text (a long word wraps anywhere) rather than spilling out of a fixed height. */}
+              <div className="glass flex h-full min-h-20 flex-col gap-0.5 rounded-2xl p-3 transition [overflow-wrap:anywhere] peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                <span className="text-sm leading-snug font-semibold">{o === "theme" ? t("Theme's") : styleName(s)}</span>
+                <span className="mt-auto text-xs text-muted">{o === "theme" ? styleName(s) : t(styleNotes[s])}</span>
               </div>
             </label>
           );

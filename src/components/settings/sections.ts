@@ -180,7 +180,7 @@ export const sections: Section[] = [
         kind: "select",
         options: [...cardStyleSettings],
         placeholder: "theme",
-        help: msg("“The theme's” follows the card style the theme brings. A style picked here stays when you pick another theme."),
+        help: msg("“Theme's” follows the card style the theme brings. A style picked here stays when you pick another theme."),
       },
       {
         key: "font",

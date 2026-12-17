@@ -460,11 +460,11 @@ export const core: Record<string, string> = {
   "Own colour": "Couleur personnelle",
   "Stop {n} ({at}%)": "Arrêt {n} ({at} %)",
   "The theme's": "Celle du thème",
-  "The theme's ({name})": "Celui du thème ({name})",
+  "Theme's": "Du thème",
   "Card style: {name}": "Style des cartes : {name}",
   "Card style: the theme's": "Style des cartes : celui du thème",
-  "“The theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.":
-    "« Celui du thème » suit le style de cartes qu’apporte le thème. Un style choisi ici reste quand vous changez de thème.",
+  "“Theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.":
+    "« Du thème » suit le style de cartes qu’apporte le thème. Un style choisi ici reste quand vous changez de thème.",
   "“theme” uses the theme's own accent; “auto” takes it from the wallpaper. Picking a theme puts it back to “theme”.":
     "« theme » utilise l’accent du thème ; « auto » la prend dans le fond d’écran. Choisir un thème la remet sur « theme ».",
   "On. Signing in with a password also asks for a code.": "Activée. La connexion par mot de passe demande aussi un code.",

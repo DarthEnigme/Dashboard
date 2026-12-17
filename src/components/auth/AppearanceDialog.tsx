@@ -135,7 +135,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
             themeStyle={resolveTheme(look.theme, look.mode, d.customThemes).style}
             onChange={(v) => set({ cardStyle: v as UserPrefs["cardStyle"] })}
           />
-          <p className="-mt-2 text-xs text-muted/80">{t("“The theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.")}</p>
+          <p className="-mt-2 text-xs text-muted/80">{t("“Theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.")}</p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <fieldset className="flex flex-col gap-1.5">
