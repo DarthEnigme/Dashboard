@@ -596,7 +596,7 @@ export const configFiles = {
 export type ConfigFile = keyof typeof configFiles;
 
 /** Widget keys whose values never leave the server. */
-export const SECRET_KEYS = ["key", "apikey", "password", "token", "secret", "clientsecret", "bindpassword", "community"];
+export const SECRET_KEYS = ["key", "apikey", "password", "token", "secret", "clientsecret", "bindpassword", "community", "admintoken"];
 export const isSecretKey = (k: string) => SECRET_KEYS.includes(k.toLowerCase());
 /** Settings values that never leave the server (webhook URLs embed tokens). */
 export const SETTINGS_SECRETS = ["alerts.discord", "alerts.webhook", "alerts.gotifyToken", "alerts.ntfy", "alerts.ntfyToken", "alerts.slack", "alerts.telegramToken", "alerts.pushoverToken", "alerts.pushoverUser", "alerts.matrixToken"];

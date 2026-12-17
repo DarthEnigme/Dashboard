@@ -142,7 +142,12 @@ export function maskRaw(file: ConfigFile, raw: unknown): unknown {
       return raw.map((g) => ({
         ...g,
         services: Array.isArray(g?.services)
-          ? g.services.map((s: Record<string, unknown>) => (s?.widget ? { ...s, widget: maskDeep(s.widget) } : s))
+          ? g.services.map((s: Record<string, unknown>) => ({
+              ...s,
+              ...(s?.widget ? { widget: maskDeep(s.widget) } : {}),
+              // A typed check can hold a secret too (an SNMP community).
+              ...(s?.ping && typeof s.ping === "object" ? { ping: maskDeep(s.ping) } : {}),
+            }))
           : [],
       }));
     case "widgets":
