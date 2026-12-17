@@ -14,7 +14,7 @@ export type FormValue = unknown;
 
 /** Input look without a width, for inline rows that size their own fields. */
 export const inputBase =
-  "h-10 rounded-xl border border-line bg-chip px-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/30";
+  "h-10 rounded-xl border border-line bg-chip px-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-[var(--err)]";
 export const inputClass = `${inputBase} w-full`;
 /** A form field's label, holding its title and its input. */
 export const labelClass = "flex flex-col gap-1.5 text-xs font-medium text-muted";
@@ -24,16 +24,20 @@ export function FieldInput({
   value,
   onChange,
   autoFocus,
+  error,
 }: {
   spec: FieldSpec;
   value: FormValue;
   onChange: (v: FormValue) => void;
   autoFocus?: boolean;
+  /** What is wrong with the value (shown under it; English key, translated here). */
+  error?: string;
 }) {
   const t = useT();
   // Labels, help and placeholders are English keys: shown in the page's language (untranslated ones stay English).
   spec = { ...spec, label: t(spec.label), help: spec.help && t(spec.help), placeholder: spec.placeholder && t(spec.placeholder) };
   const id = `f-${spec.key}`;
+  const invalid = error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 
   if (spec.kind === "boolean") {
     return (
@@ -64,6 +68,7 @@ export function FieldInput({
         value={text}
         placeholder={spec.placeholder}
         spellCheck={false}
+        {...invalid}
         onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
         className={`${inputClass} h-auto py-2 font-mono text-xs leading-relaxed`}
       />
@@ -74,7 +79,7 @@ export function FieldInput({
     control = <ImageInput id={id} value={value} placeholder={spec.placeholder} upload={spec.upload} onChange={onChange} />;
   } else if (spec.kind === "select") {
     control = (
-      <select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value || undefined)} className={inputClass}>
+      <select id={id} {...invalid} value={String(value ?? "")} onChange={(e) => onChange(e.target.value || undefined)} className={inputClass}>
         {!spec.required && <option value="">{spec.placeholder ? t("{value} (default)", { value: spec.placeholder }) : "—"}</option>}
         {spec.options?.map((o) => (
           <option key={o} value={o}>
@@ -124,6 +129,7 @@ export function FieldInput({
         value={isMasked ? "" : String(value ?? "")}
         placeholder={isMasked ? t("•••••••• (unchanged)") : spec.placeholder}
         autoComplete={spec.secret ? "new-password" : "off"}
+        {...invalid}
         onChange={(e) => {
           const v = e.target.value;
           if (spec.secret && v === "" && isMasked) return;
@@ -141,6 +147,12 @@ export function FieldInput({
         {spec.required && <span className="text-accent"> *</span>}
       </label>
       {control}
+
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-[var(--err)]">
+          {t(error)}
+        </p>
+      )}
       {spec.help && <p className="text-xs text-muted/80">{spec.help}</p>}
     </div>
   );

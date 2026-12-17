@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { AlertTriangle, ChevronRight, Play } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
@@ -31,6 +31,20 @@ function listRows(data: WidgetResult | undefined, size: Props["size"]): number {
   if (size === "detail" || size === "large" || size === "tall") return data?.compactList || size !== "tall" ? n : 0;
   if (!data?.compactList) return 0;
   return size === "wide" ? data.compactList * 2 : data.compactList;
+}
+
+/** One field as a tile shows it: the value over its label, coloured by status. */
+export function FieldChip({ field: f, children }: { field: WidgetField; children?: ReactNode }) {
+  return (
+    <div title={`${f.label}: ${f.value}`} className="relative min-w-0 rounded-lg bg-chip px-1.5 py-1.5 text-center ring-1 ring-chip-ring ring-inset">
+      {children}
+      {/* Long values (currencies) step down a size instead of truncating on small tiles. */}
+      <div data-status={f.status} className={`truncate font-semibold tabular-nums ${String(f.value).length > 8 ? "text-xs leading-5" : "text-sm"} ${statusColor[f.status ?? "ok"]}`}>
+        {f.value}
+      </div>
+      <div className="truncate text-[10px] font-medium tracking-wide text-muted uppercase">{f.label}</div>
+    </div>
+  );
 }
 
 export function WidgetFields({ id, interval, size, canAct }: Props) {
@@ -84,14 +98,9 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
         {isLoading && !data
           ? Array.from({ length: 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-track" />)
           : fields.map((f) => (
-              <div key={f.label} title={`${f.label}: ${f.value}`} className="relative min-w-0 rounded-lg bg-chip px-1.5 py-1.5 text-center ring-1 ring-chip-ring ring-inset">
+              <FieldChip key={f.label} field={f}>
                 {control(f)}
-                {/* Long values (currencies) step down a size instead of truncating on small tiles. */}
-                <div data-status={f.status} className={`truncate font-semibold tabular-nums ${String(f.value).length > 8 ? "text-xs leading-5" : "text-sm"} ${statusColor[f.status ?? "ok"]}`}>
-                  {f.value}
-                </div>
-                <div className="truncate text-[10px] font-medium tracking-wide text-muted uppercase">{f.label}</div>
-              </div>
+              </FieldChip>
             ))}
       </div>
       )}

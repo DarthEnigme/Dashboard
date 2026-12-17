@@ -12,6 +12,7 @@ import { Icon } from "../Icon";
 import { SortableList } from "./SortableList";
 import { FieldsDialog } from "./FieldsDialog";
 import { ServiceDialog, type RawService } from "./ServiceDialog";
+import type { SavedService } from "./integrationTest";
 import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -69,6 +70,12 @@ function syncOrig<T>(v: T): T {
     return { ...o, _orig: o.name } as T;
   }
   return v;
+}
+
+/** A service by its names in services.yaml (unsaved ones have none). */
+function savedService(group: EGroup, si: number | undefined): SavedService | undefined {
+  const service = si === undefined ? undefined : group.services[si];
+  return group._orig && service?._orig ? { group: group._orig, name: service._orig } : undefined;
 }
 
 const replaceAt = <T,>(arr: T[], i: number | undefined, item: T) =>
@@ -364,6 +371,8 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
         <ServiceDialog
           title={dialog.si === undefined ? t("New service in {group}", { group: services[dialog.gi].name }) : t("Edit service")}
           initial={dialog.si === undefined ? ({ _key: newKey(), name: "" } as EService) : services[dialog.gi].services[dialog.si]}
+          saved={savedService(services[dialog.gi], dialog.si)}
+          containers={discovered}
           onClose={() => setDialog(undefined)}
           onSave={(s) => {
             const g = services[dialog.gi];

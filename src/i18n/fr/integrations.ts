@@ -1,4 +1,4 @@
-/** French for the integration catalog: each integration's name and what its tile shows. */
+/** French for the integration catalog (each integration's name and what its tile shows) and for finding, picking and testing one in the editor. */
 export const integrations: Record<string, string> = {
   // Names (most are product names and stay as they are)
   "AdGuard Home": "AdGuard Home",
@@ -138,6 +138,40 @@ export const integrations: Record<string, string> = {
   "VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU, memory, network and disk charts per guest. Actions: start, shut down, reboot, force stop, take snapshot":
     "VM et LXC en marche, CPU, RAM, sauvegardes OK ; liste des invités sur les grandes tuiles. La page du service ajoute chaque nœud (CPU, RAM, disque, durée de fonctionnement), les pools de stockage, la dernière sauvegarde de chaque invité (trop anciennes, manquantes et échouées signalées) et des graphiques CPU, mémoire, réseau et disque par invité. Actions : démarrer, éteindre, redémarrer, forcer l'arrêt, prendre un instantané",
   "Your PromQL queries as values with thresholds and sparklines; scrape targets up/down": "Vos requêtes PromQL en valeurs avec seuils et courbes ; cibles de collecte actives/inactives",
+
+  // The editor's picker
+  "Answers on {path}": "Répond sur {path}",
+  "Docker image {image}": "Image Docker {image}",
+  Integrations: "Intégrations",
+  "Matches the service’s icon": "Correspond à l’icône du service",
+  "Matches the service’s name": "Correspond au nom du service",
+  "No integration matches “{query}”. Try a product name or a category.": "Aucune intégration ne correspond à « {query} ». Essayez un nom de produit ou une catégorie.",
+  "No integration: a link and a status check only": "Pas d’intégration : un lien et une vérification de statut seulement",
+  "Port {port} in the link": "Port {port} dans le lien",
+  "Recently used": "Utilisées récemment",
+  "Search integrations: Sonarr, Pi-hole, downloads…": "Chercher une intégration : Sonarr, Pi-hole, téléchargements…",
+  Suggested: "Suggérées",
+  current: "actuelle",
+  experimental: "expérimentale",
+  "{name} API docs": "Documentation de l’API {name}",
+  "{n} integration": "{n} intégration",
+  "{n} integrations": "{n} intégrations",
+  "“{word}” in the link": "« {word} » dans le lien",
+
+  // Testing the connection
+  "Can’t reach the service: check the URL and that it is running": "Service injoignable : vérifiez l’URL et qu’il est démarré",
+  "Certificate not trusted: turn on “Allow self-signed TLS” if the service uses its own":
+    "Certificat non reconnu : activez « Allow self-signed TLS » si le service utilise son propre certificat",
+  "Connected. The tile will show:": "Connecté. La tuile affichera :",
+  "Fix the highlighted settings first.": "Corrigez d’abord les réglages signalés.",
+  "No answer within 10 seconds": "Pas de réponse en 10 secondes",
+  "No fields yet (nothing to report right now).": "Aucun champ pour l’instant (rien à signaler).",
+  "Test connection": "Tester la connexion",
+  "That isn’t this service’s API: check the URL": "Ce n’est pas l’API de ce service : vérifiez l’URL",
+  "The service answered with an error": "Le service a répondu par une erreur",
+  "The test failed": "Le test a échoué",
+  "Wrong key or password": "Clé ou mot de passe incorrect",
+  "check the highlighted settings": "vérifiez les réglages signalés",
 
   // Checking settings before saving (field errors from the server)
   "Enter it again: there is no saved value to use": "Saisissez-le à nouveau : aucune valeur enregistrée à reprendre",

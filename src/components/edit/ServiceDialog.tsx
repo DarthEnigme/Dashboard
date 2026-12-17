@@ -1,8 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import type { FieldSpec } from "@/integrations/fields";
+import { imagesFor, suggest } from "@/integrations/catalog";
 import { useIntegrations } from "./useIntegrations";
+import { IntegrationPicker } from "./IntegrationPicker";
+import { TestConnection } from "./TestConnection";
+import { testIntegration, type SavedService } from "./integrationTest";
+import { withIntegration, type RawService } from "./serviceForm";
+import type { Discovered } from "./ServicesLayout";
 import { checkFields } from "@/lib/checkFields";
 import { tileSizes } from "@/lib/config/schema";
 import { visibleField } from "./fields";
@@ -12,15 +19,8 @@ import { FieldInput, inputClass, type FormValue } from "./FieldInput";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n";
 
-export type RawService = {
-  name: string;
-  href?: string;
-  icon?: string;
-  description?: string;
-  ping?: boolean | string | { type: string; [k: string]: unknown };
-  widget?: { type: string; [k: string]: unknown };
-  [k: string]: unknown;
-};
+export type { RawService };
+
 
 const base: FieldSpec[] = [
   { key: "name", label: msg("Name"), required: true },
@@ -61,14 +61,19 @@ const thresholdSpec: FieldSpec = {
 interface Props {
   title: string;
   initial: RawService;
+  /** The service as it is saved (its names in services.yaml), when editing one: where masked secrets come from. */
+  saved?: SavedService;
+  /** Containers found by Docker discovery: their images help suggest an integration. */
+  containers?: Discovered[];
   onClose: () => void;
   onSave: (s: RawService) => Promise<void>;
 }
 
-export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
+export function ServiceDialog({ title, initial, saved, containers = [], onClose, onSave }: Props) {
   const t = useT();
   const [s, setS] = useState<RawService>(initial);
   const [error, setError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const set = (k: string, v: unknown) => setS((cur) => ({ ...cur, [k]: v }));
@@ -80,11 +85,20 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
   const integrations = useIntegrations();
   const widgetSpec = integrations?.get(widgetType);
   const experimental = widgetSpec?.stability === "experimental";
+  const container = typeof s.widget?.container === "string" ? s.widget.container : undefined;
+  const { name, href, icon } = s;
+  const suggested = useMemo(
+    () => (integrations ? suggest({ name, href, icon }, integrations.list, { images: imagesFor({ name, container }, containers) }) : []),
+    [integrations, name, href, icon, container, containers],
+  );
 
   const setWidgetType = (type: string) => {
-    if (!type) return set("widget", undefined);
-    // Keep the existing config when re-selecting the original type.
-    set("widget", initial.widget?.type === type ? initial.widget : { type });
+    setFieldErrors({});
+    setS((cur) => withIntegration(cur, type, integrations?.get(type), initial.widget, t));
+  };
+  const setWidgetField = (k: string, v: unknown) => {
+    setFieldErrors((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => key !== k)));
+    set("widget", { ...s.widget!, [k]: v });
   };
 
   const submit = async () => {
@@ -97,6 +111,14 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
     if (missingCheck) return setError(t("Status check: {field} is required", { field: t(missingCheck.label) }));
     setBusy(true);
     try {
+      // The integration's own schema, on the server (it has the code and the saved secrets).
+      if (widgetSpec) {
+        const { errors } = await testIntegration({ widget: s.widget, saved, validateOnly: true });
+        if (errors) {
+          setFieldErrors(errors);
+          return setError(`${t(widgetSpec.label)}: ${errors[""] ? t(errors[""]) : t("check the highlighted settings")}`);
+        }
+      }
       await onSave(s);
       onClose();
     } catch (e) {
@@ -186,27 +208,19 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
       </div>
 
       <div className="flex flex-col gap-4 rounded-2xl border border-line p-4">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="f-widget" className="text-xs font-medium text-muted">{t("Integration")}</label>
-          <select id="f-widget" value={widgetType} onChange={(e) => setWidgetType(e.target.value)} className={inputClass}>
-            <option value="">{t("None")}</option>
-            {integrations?.list.map((i) => (
-              <option key={i.type} value={i.type}>{i.stability === "experimental" ? `${t(i.label)} ${t("(experimental)")}` : t(i.label)}</option>
-            ))}
-            {widgetType && !widgetSpec && <option value={widgetType}>{integrations ? `${widgetType} ${t("(unknown)")}` : widgetType}</option>}
-          </select>
-          {experimental && (
-            <p className="text-xs text-muted">{t("Experimental: built from the API docs and tested on recorded responses, not yet on a live server. If a field is wrong or empty, please open an issue.")}</p>
-          )}
-        </div>
+        <IntegrationPicker value={widgetType} onChange={setWidgetType} catalog={integrations} suggested={suggested} />
+        {experimental && (
+          <p className="text-xs text-muted">{t("Experimental: built from the API docs and tested on recorded responses, not yet on a live server. If a field is wrong or empty, please open an issue.")}</p>
+        )}
+        {widgetSpec?.docs && (
+          <a href={widgetSpec.docs} target="_blank" rel="noreferrer" className="-mt-2 flex w-fit items-center gap-1 text-xs text-accent hover:underline">
+            {t("{name} API docs", { name: t(widgetSpec.label) })} <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        )}
         {widgetSpec?.fields.map((f) => (
-          <FieldInput
-            key={f.key}
-            spec={f}
-            value={s.widget?.[f.key] as FormValue}
-            onChange={(v) => set("widget", { ...s.widget!, [f.key]: v })}
-          />
+          <FieldInput key={f.key} spec={f} value={s.widget?.[f.key] as FormValue} error={fieldErrors[f.key]} onChange={(v) => setWidgetField(f.key, v)} />
         ))}
+        {widgetSpec && <TestConnection widget={s.widget} saved={saved} name={s.name} onInvalid={setFieldErrors} />}
         {widgetType && (
           <>
             <FieldInput
