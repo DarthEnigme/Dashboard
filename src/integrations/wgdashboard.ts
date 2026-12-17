@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  /** WGDashboard's address, with its path prefix if it has one (APP_PREFIX). */
-  url: z.string().url(),
+/** `url`: WGDashboard's address, with its path prefix if it has one (APP_PREFIX). */
+const schema = httpSettings.extend({
   /** API key (Settings → API Keys); sent as the wg-dashboard-apikey header. */
   key: z.string().min(1),
   /** Only this WireGuard configuration (interface), e.g. wg0; default: all of them. */
   config: z.string().optional(),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -99,7 +99,7 @@ export function parseWgDashboard(configs: WgdConfiguration[], peers: Record<stri
 }
 
 async function api<T>(cfg: Cfg, path: string): Promise<T> {
-  const r = await httpJson<Envelope<T>>(`${trimSlash(cfg.url)}/api/${path}`, { headers: { "wg-dashboard-apikey": cfg.key }, insecure: cfg.insecure });
+  const r = await connect(cfg, { auth: { kind: "header", name: "wg-dashboard-apikey", value: cfg.key } }).json<Envelope<T>>(`/api/${path}`);
   // A wrong key or a disabled API can answer 200 with status false.
   if (!r || r.status === false) throw new Error(r?.message || "WGDashboard refused the request: check the API key");
   return r.data;
@@ -108,6 +108,20 @@ async function api<T>(cfg: Cfg, path: string): Promise<T> {
 /** WireGuard through WGDashboard: interfaces, connected peers, traffic, and when each peer was last seen. */
 export const wgdashboard: Integration<typeof schema> = {
   type: "wgdashboard",
+  label: msg("WireGuard (WGDashboard)"),
+  category: "network",
+  description: msg("Connected peers, peers, interfaces up, traffic; every peer with its interface and when it was last seen on large tiles. Peer keys never leave the server"),
+  icon: "wireguard",
+  aliases: ["WireGuard", "VPN"],
+  docs: "https://github.com/donaldzou/WGDashboard",
+  detect: { ports: [10086], images: ["wgdashboard"] },
+  stability: "stable",
+  fields: [
+    { key: "url", label: "WGDashboard URL", placeholder: "http://wgdashboard:10086", required: true, help: "Include the path prefix if WGDashboard runs under one." },
+    keyField("API key", "Settings → API Keys: turn the API on and create a key."),
+    { key: "config", label: "Configuration", placeholder: "all (e.g. wg0)", help: "Only this WireGuard interface. Empty shows them all." },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     let configs = await api<WgdConfiguration[]>(cfg, "getWireguardConfigurations");

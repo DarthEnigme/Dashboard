@@ -123,3 +123,29 @@ describe("patchYaml", () => {
     expect(out[0].services[0].widget).toEqual({ type: "portainer" });
   });
 });
+
+describe("secrets the key-name list used to miss", () => {
+  const raw = [
+    {
+      name: "G",
+      services: [
+        { name: "Vault", widget: { type: "vaultwarden", url: "https://v", adminToken: "ADMINSECRET" } },
+        { name: "Switch", ping: { type: "snmp", host: "10.0.0.9", community: "COMMSECRET" } },
+      ],
+    },
+  ];
+
+  it("masks the Vaultwarden admin token and a check's SNMP community", () => {
+    const json = JSON.stringify(maskRaw("services", raw));
+    expect(json).not.toContain("ADMINSECRET");
+    expect(json).not.toContain("COMMSECRET");
+    const [g] = maskRaw("services", raw) as typeof raw;
+    expect((g.services[0].widget as { adminToken: string }).adminToken).toBe(MASK);
+    expect((g.services[1].ping as { community: string }).community).toBe(MASK);
+  });
+
+  it("keeps the real values when the editor saves the masked ones back", () => {
+    const out = YAML.parse(patchYaml(YAML.stringify(raw), maskRaw("services", raw)));
+    expect(out).toEqual(raw);
+  });
+});

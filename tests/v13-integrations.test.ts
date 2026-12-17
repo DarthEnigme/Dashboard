@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAuthentik, parseVaultwarden } from "@/integrations/apps";
 import { counted, energyToday, parseEnergy } from "@/integrations/energy";
-import { integrations } from "@/integrations";
+import { getIntegration } from "@/integrations";
 
 const val = (r: { fields: { label: string; value: unknown; status?: string }[] }, label: string) => r.fields.find((f) => f.label === label);
 
@@ -77,8 +77,7 @@ describe("vaultwarden", () => {
     ]);
   });
 
-  it("are registered", () => {
-    for (const type of ["vaultwarden", "homeassistant-energy", "authentik"]) expect(integrations[type]).toBeDefined();
-    expect(integrations["homeassistant-energy"].schema.safeParse({ url: "http://ha:8123", token: "t", entities: { solar: "sensor.solar" } }).success).toBe(true);
+  it("accept energy sensors given by role", () => {
+    expect(getIntegration("homeassistant-energy")?.schema.safeParse({ url: "http://ha:8123", token: "t", entities: { solar: "sensor.solar" } }).success).toBe(true);
   });
 });

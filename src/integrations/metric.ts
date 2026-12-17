@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult, WidgetSpark } from "./types";
 import { getPath } from "./customapi";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
 const metricSchema = z.object({
   label: z.string(),
@@ -19,14 +21,12 @@ const metricSchema = z.object({
 });
 type Metric = z.infer<typeof metricSchema>;
 
-const schema = z.object({
+const schema = httpSettings.extend({
   source: z.enum(["json", "influxdb"]).default("json"),
-  url: z.string().url(),
   headers: z.record(z.string(), z.string()).optional(),
   /** influxdb: API token and organisation. */
   token: z.string().optional(),
   org: z.string().optional(),
-  insecure: z.boolean().optional(),
   metrics: z.array(metricSchema).min(1),
 });
 
@@ -84,19 +84,44 @@ export function parseInfluxMetrics(results: number[][], metrics: Metric[]): Widg
 /** Any number from anywhere: a JSON API (Beszel, Zabbix, scripts…) or InfluxDB Flux queries. */
 export const metric: Integration<typeof schema> = {
   type: "metric",
+  label: msg("Generic metric (JSON / InfluxDB)"),
+  category: "monitoring",
+  description: msg("Any number from a JSON API (Beszel, Zabbix, scripts) or InfluxDB Flux queries"),
+  icon: "mdi-gauge",
+  aliases: ["InfluxDB", "Beszel", "Zabbix", "Flux"],
+  docs: "https://docs.influxdata.com/influxdb/v2/api/",
+  detect: { ports: [8086], images: ["influxdb"] },
+  stability: "stable",
+  fields: [
+    { key: "source", label: "Source", kind: "select", options: ["json", "influxdb"] },
+    urlField("http://beszel:8090/api/stats or http://influxdb:8086"),
+    {
+      key: "metrics",
+      label: "Metrics",
+      kind: "yaml",
+      required: true,
+      placeholder:
+        '# json: a path into the response\n- label: Load\n  path: data.load[0]\n  warn: 2\n# influxdb: a Flux query (last _value)\n- label: Power\n  query: from(bucket: "home") |> range(start: -1h) |> filter(fn: (r) => r._field == "watts")\n  suffix: " W"\n  chart: true',
+    },
+    { key: "token", label: "InfluxDB token", secret: true },
+    { key: "org", label: "InfluxDB organisation" },
+    { key: "headers", label: "Headers", kind: "yaml", secret: true, placeholder: "Authorization: Bearer {{HOMEPAGE_VAR_TOKEN}}" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     if (cfg.source === "json") {
-      return parseJsonMetrics(await httpJson<unknown>(cfg.url, { headers: cfg.headers, insecure: cfg.insecure }), cfg.metrics);
+      // The URL is used as written (an API may need its trailing slash).
+      return parseJsonMetrics(await connect(cfg).json<unknown>(cfg.url, { headers: cfg.headers }), cfg.metrics);
     }
+    const influx = connect(cfg, { auth: { kind: "bearer", scheme: "Token", token: cfg.token } });
     const results = await Promise.all(
       cfg.metrics.map(async (m) => {
         if (!m.query) return [];
-        const res = await http(`${trimSlash(cfg.url)}/api/v2/query?${new URLSearchParams({ org: cfg.org ?? "" })}`, {
+        const res = await influx.fetch(`/api/v2/query?${new URLSearchParams({ org: cfg.org ?? "" })}`, {
           method: "POST",
-          headers: { Authorization: `Token ${cfg.token ?? ""}`, Accept: "application/csv", "Content-Type": "application/vnd.flux", ...cfg.headers },
+          headers: { Accept: "application/csv", "Content-Type": "application/vnd.flux", ...cfg.headers },
           body: m.query,
-          insecure: cfg.insecure,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status} from InfluxDB: ${(await res.text()).slice(0, 120)}`);
         return influxValues(await res.text());

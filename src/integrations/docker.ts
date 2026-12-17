@@ -3,6 +3,7 @@ import { dockerClient } from "@/lib/docker";
 import { imageUpdate, type ImageCheck } from "@/lib/imageUpdates";
 import type { Integration, ServiceAction, WidgetField } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
 
 const schema = z.object({
   container: z.string().min(1),
@@ -54,6 +55,18 @@ export function parseDocker(state: DockerState, stats?: DockerStats, now = Date.
 
 export const docker: Integration<typeof schema> = {
   type: "docker",
+  label: msg("Docker container"),
+  category: "infrastructure",
+  description: msg("Status and health, uptime, CPU, RAM; Image: update available when the registry has a newer image for the container's tag (checked every 6 hours through the Docker daemon, so private registries use its logins; images pinned by digest or built locally are skipped)"),
+  icon: "docker",
+  docs: "https://docs.docker.com/engine/api/",
+  detect: { ports: [2375, 2376] },
+  stability: "stable",
+  fields: [
+    { key: "container", label: "Container name", placeholder: "jellyfin", required: true },
+    { key: "host", label: "Docker host", placeholder: "unix:///var/run/docker.sock or tcp://10.0.0.2:2375", help: "Leave empty to use the local socket." },
+    { key: "updates", label: "Check for a newer image", kind: "boolean", default: true, help: "Asks the registry every 6 hours (through Docker's own logins); the tile says when an update is available." },
+  ],
   schema,
   async fetch(cfg) {
     const client = dockerClient(cfg.host);

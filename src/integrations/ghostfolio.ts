@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { connect, type Session } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** The security token shown in Ghostfolio's account settings. */
   token: z.string().min(1),
   currency: z.string().optional(),
-  insecure: z.boolean().optional(),
 });
 
 export interface GhostfolioPerformance {
@@ -39,32 +39,34 @@ export function parseGhostfolio(today: GhostfolioPerformance, max: GhostfolioPer
   ];
 }
 
-const jwts = new Map<string, { jwt: string; at: number }>();
-const JWT_TTL = 60 * 60_000;
-
-async function authToken(cfg: z.infer<typeof schema>): Promise<string> {
-  const hit = jwts.get(cfg.url + cfg.token);
-  if (hit && Date.now() - hit.at < JWT_TTL) return hit.jwt;
-  const { authToken } = await httpJson<{ authToken: string }>(`${trimSlash(cfg.url)}/api/v1/auth/anonymous`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessToken: cfg.token }),
-    insecure: cfg.insecure,
-  });
-  jwts.set(cfg.url + cfg.token, { jwt: authToken, at: Date.now() });
-  return authToken;
-}
+/** The security token buys a JWT, kept for an hour. */
+const session = (token: string): Session => ({
+  key: token,
+  async login(c) {
+    const { authToken } = await c.json<{ authToken: string }>("/api/v1/auth/anonymous", { method: "POST", json: { accessToken: token } });
+    return { headers: { Authorization: `Bearer ${authToken}` }, expiresAt: Date.now() + 60 * 60_000 };
+  },
+});
 
 export const ghostfolio: Integration<typeof schema> = {
   type: "ghostfolio",
+  label: msg("Ghostfolio"),
+  category: "finance",
+  description: msg("Net worth, today, total return"),
+  icon: "ghostfolio",
+  docs: "https://github.com/ghostfolio/ghostfolio",
+  detect: { ports: [3333], images: ["ghostfolio/ghostfolio"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://ghostfolio.local"),
+    { key: "token", label: "Security token", secret: true, required: true },
+    { key: "currency", label: "Base currency", placeholder: "USD" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const jwt = await authToken(cfg);
-    const perf = (range: string) =>
-      httpJson<GhostfolioPerformance>(`${trimSlash(cfg.url)}/api/v2/portfolio/performance?range=${range}`, {
-        insecure: cfg.insecure,
-        headers: { Authorization: `Bearer ${jwt}` },
-      });
+    const c = connect(cfg, { session: session(cfg.token) });
+    const perf = (range: string) => c.json<GhostfolioPerformance>(`/api/v2/portfolio/performance?range=${range}`);
     const [today, max] = await Promise.all([perf("1d"), perf("max")]);
     return parseGhostfolio(today, max, cfg.currency);
   },

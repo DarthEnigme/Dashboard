@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
 const entity = z.union([z.string(), z.object({ entity: z.string(), label: z.string().optional() })]);
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Long-lived access token (profile → Security). */
   token: z.string().min(1),
   entities: z.array(entity).default([]),
   /** Switches and buttons on the tile for the configured lights, switches, covers, scenes… */
   controls: z.boolean().default(true),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -103,6 +103,27 @@ export function parseHomeAssistant(states: HaState[], entities: z.infer<typeof e
 
 export const homeassistant: Integration<typeof schema> = {
   type: "homeassistant",
+  label: msg("Home Assistant"),
+  category: "home",
+  description: msg("Those entities' states; without entities: lights and switches on, unavailable ones. Listed lights, switches, fans, input booleans and covers get a switch on the tile, scenes and scripts a run button"),
+  icon: "home-assistant",
+  aliases: ["HA"],
+  docs: "https://developers.home-assistant.io/docs/api/rest/",
+  detect: { ports: [8123], images: ["home-assistant/home-assistant", "homeassistant/home-assistant"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://homeassistant.local:8123"),
+    { key: "token", label: "Long-lived access token", secret: true, required: true, help: "Profile → Security → Long-lived access tokens." },
+    {
+      key: "entities",
+      label: "Entities",
+      kind: "yaml",
+      placeholder: "- sensor.living_room_temperature\n- entity: binary_sensor.front_door\n  label: Front door",
+      help: "Leave empty for a summary (lights on, unavailable entities…). Lights, switches, fans, covers, scenes and scripts listed here get a switch or button on the tile.",
+    },
+    selfSigned(),
+    { key: "controls", label: "Controls on the tile", kind: "boolean", default: true, help: "For people allowed to run actions (admins, or groups with the actions permission)." },
+  ],
   schema,
   async fetch(cfg) {
     return parseHomeAssistant(await states(cfg), cfg.entities, cfg.controls);
@@ -114,12 +135,7 @@ export const homeassistant: Integration<typeof schema> = {
     async run(cfg, action, target) {
       const d = target ? domainOf(target) : "";
       if (!target || !SERVICES[d]?.includes(action)) throw new Error(`Can't ${action} ${target ?? "that"}`);
-      const res = await http(`${trimSlash(cfg.url)}/api/services/${d}/${action}`, {
-        method: "POST",
-        insecure: cfg.insecure,
-        headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ entity_id: target }),
-      });
+      const res = await ha(cfg).fetch(`/api/services/${d}/${action}`, { method: "POST", json: { entity_id: target } });
       await res.body?.cancel();
       if (!res.ok) throw new Error(`Home Assistant answered HTTP ${res.status}`);
       return `${target}: ${ACTION_LABEL[action]?.toLowerCase() ?? "done"}`;
@@ -127,6 +143,5 @@ export const homeassistant: Integration<typeof schema> = {
   },
 };
 
-function states(cfg: Cfg) {
-  return httpJson<HaState[]>(`${trimSlash(cfg.url)}/api/states`, { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.token}` } });
-}
+const ha = (cfg: Cfg) => connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+const states = (cfg: Cfg) => ha(cfg).json<HaState[]>("/api/states");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { findService } from "@/lib/config/lookup";
 import { seeFilter } from "@/lib/auth";
 import { cached, errorReason } from "@/lib/cache";
-import { integrations } from "@/integrations";
+import { getIntegration } from "@/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ const RANGES = ["1h", "24h", "7d"] as const;
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const service = await findService(id, await seeFilter());
-  const integration = service?.widget ? integrations[service.widget.type] : undefined;
+  const integration = service?.widget ? getIntegration(service.widget.type) : undefined;
   if (!service || !integration?.series) return NextResponse.json({ error: "No charts for this service" }, { status: 404 });
   const q = new URL(req.url).searchParams;
   const target = q.get("target") ?? "";

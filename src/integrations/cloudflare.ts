@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { keyField } from "./common";
 
 const schema = z
   .object({
@@ -87,14 +89,15 @@ const ZONE_QUERY = `query ($zone: String!, $since: Time!) {
   }
 }`;
 
+const cloudflareApi = (cfg: Cfg) => connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+
 async function zoneTraffic(cfg: Cfg, zone: string, now = Date.now()): Promise<WidgetField[]> {
-  const headers = { Authorization: `Bearer ${cfg.key}`, "Content-Type": "application/json" };
+  const c = cloudflareApi(cfg);
   const [info, gql] = await Promise.all([
-    httpJson<{ success: boolean; result?: { name: string; status: string } }>(`${trimSlash(cfg.url)}/zones/${encodeURIComponent(zone)}`, { headers }).catch(() => undefined),
-    httpJson<{ data?: { viewer?: { zones?: { httpRequests1hGroups?: CfHour[] }[] } }; errors?: { message: string }[] | null }>(`${trimSlash(cfg.url)}/graphql`, {
+    c.json<{ success: boolean; result?: { name: string; status: string } }>(`/zones/${encodeURIComponent(zone)}`).catch(() => undefined),
+    c.json<{ data?: { viewer?: { zones?: { httpRequests1hGroups?: CfHour[] }[] } }; errors?: { message: string }[] | null }>("/graphql", {
       method: "POST",
-      headers,
-      body: JSON.stringify({ query: ZONE_QUERY, variables: { zone, since: new Date(now - 24 * 3600_000).toISOString().slice(0, 19) + "Z" } }),
+      json: { query: ZONE_QUERY, variables: { zone, since: new Date(now - 24 * 3600_000).toISOString().slice(0, 19) + "Z" } },
     }),
   ]);
   if (gql.errors?.length) throw new Error(gql.errors[0].message);
@@ -105,15 +108,29 @@ async function zoneTraffic(cfg: Cfg, zone: string, now = Date.now()): Promise<Wi
 
 export const cloudflare: Integration<typeof schema> = {
   type: "cloudflare",
+  label: msg("Cloudflare (tunnels, website traffic)"),
+  category: "network",
+  description: msg("Tunnels: healthy tunnels, connections, edge locations. Website (zone ID): requests, cached share, threats, bandwidth and visitors over the last 24 hours, and the zone's status when it isn't active"),
+  icon: "cloudflare",
+  aliases: ["Cloudflare Tunnel", "cloudflared"],
+  docs: "https://developers.cloudflare.com/api/",
+  stability: "experimental",
+  fields: [
+    keyField("API token", "Tunnels need Account → Cloudflare Tunnel → Read; website traffic needs Zone → Analytics → Read."),
+    { key: "account", label: "Account ID", help: "For tunnels." },
+    { key: "tunnel", label: "Only this tunnel", placeholder: "all tunnels" },
+    { key: "zone", label: "Zone ID", help: "A website's requests, cache rate, threats, bandwidth and visitors over 24 hours (Overview page of the domain, right column)." },
+    { key: "tunnels", label: "Show tunnels", kind: "boolean", default: true },
+    { key: "url", label: "API URL", placeholder: "https://api.cloudflare.com/client/v4", help: "Only to go through a proxy." },
+  ],
   schema,
   async fetch(cfg) {
     let tunnels: WidgetResult | undefined;
     if (cfg.tunnels && cfg.account) {
       const q = new URLSearchParams({ is_deleted: "false", per_page: "100" });
       if (cfg.tunnel) q.set("name", cfg.tunnel);
-      const r = await httpJson<{ success: boolean; result: CfTunnel[]; errors?: { message: string }[] }>(
-        `${trimSlash(cfg.url)}/accounts/${encodeURIComponent(cfg.account)}/cfd_tunnel?${q}`,
-        { headers: { Authorization: `Bearer ${cfg.key}` } },
+      const r = await cloudflareApi(cfg).json<{ success: boolean; result: CfTunnel[]; errors?: { message: string }[] }>(
+        `/accounts/${encodeURIComponent(cfg.account)}/cfd_tunnel?${q}`,
       );
       if (!r.success) throw new Error(r.errors?.[0]?.message ?? "Cloudflare API error");
       tunnels = parseCloudflare(r.result);

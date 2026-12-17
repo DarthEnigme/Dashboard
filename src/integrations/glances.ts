@@ -1,15 +1,16 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned, optionalLogin } from "./common";
 
 export const glancesConnection = {
-  url: z.string().url(),
+  ...httpSettings.shape,
   /** REST API version: 4 for Glances 4.x, 3 for 3.x. */
   version: z.coerce.number().int().min(3).max(4).default(4),
   username: z.string().optional(),
   password: z.string().optional(),
-  insecure: z.boolean().optional(),
 };
 
 const schema = z.object({
@@ -82,9 +83,8 @@ export function shortUptime(s: string): string {
 }
 
 function glancesClient(cfg: { url: string; version: number; username?: string; password?: string; insecure?: boolean }) {
-  const headers: Record<string, string> = {};
-  if (cfg.username) headers.Authorization = `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}`;
-  return <T,>(path: string) => httpJson<T>(`${trimSlash(cfg.url)}/api/${cfg.version}/${path}`, { headers, insecure: cfg.insecure });
+  const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+  return <T,>(path: string) => c.json<T>(`/api/${cfg.version}/${path}`);
 }
 
 export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<typeof schema>, "chart" | "disks"> & { chart?: boolean })): Promise<GlancesData> {
@@ -105,6 +105,21 @@ export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<t
 /** Glances: CPU, RAM, disk, temperature and load of any machine running `glances -w`. */
 export const glances: Integration<typeof schema> = {
   type: "glances",
+  label: msg("Glances"),
+  category: "monitoring",
+  description: msg("CPU, RAM, fullest disk, temperature, load, uptime; CPU sparkline; disk list"),
+  icon: "glances",
+  docs: "https://glances.readthedocs.io/en/latest/api.html",
+  detect: { ports: [61208], images: ["nicolargo/glances"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://server:61208"),
+    { key: "version", label: "API version", kind: "select", options: ["4", "3"], help: "4 for Glances 4.x, 3 for 3.x." },
+    { key: "disks", label: "Disks", kind: "list", placeholder: "/, /mnt/data", help: "Mount points to list (default: all)." },
+    { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
+    ...optionalLogin,
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     return parseGlances(await fetchGlances(cfg), cfg.disks);

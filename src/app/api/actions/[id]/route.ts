@@ -3,7 +3,7 @@ import { findService } from "@/lib/config/lookup";
 import { requirePermission, sameOrigin, seeFilter } from "@/lib/auth";
 import { audit } from "@/lib/auth/users";
 import { errorReason, forget } from "@/lib/cache";
-import { integrations } from "@/integrations";
+import { getIntegration } from "@/integrations";
 import type { ServiceAction } from "@/integrations/types";
 import { wake } from "@/lib/wol";
 
@@ -21,7 +21,7 @@ async function resolve(id: string) {
   const admin = await requirePermission("actions");
   if (!admin) return { error: NextResponse.json({ error: "You can't run actions. Ask an admin." }, { status: 403 }) };
   const service = await findService(id, await seeFilter());
-  const integration = service?.widget ? integrations[service.widget.type] : undefined;
+  const integration = service?.widget ? getIntegration(service.widget.type) : undefined;
   const wol = service?.wol;
   if (!service || (!integration?.actions && !wol)) return { error: NextResponse.json({ error: "No actions for this service" }, { status: 404 }) };
   let cfg: unknown;

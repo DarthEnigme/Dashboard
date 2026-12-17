@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { connect, type Session } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Login email and password of a Nginx Proxy Manager user. */
   username: z.string().min(1),
   password: z.string().min(1),
   /** Certificates expiring within this many days are flagged. */
   certDays: z.number().min(1).default(14),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -51,36 +51,40 @@ export function parseNpm(proxy: NpmHost[], redirects: NpmHost[], certs: NpmCert[
   };
 }
 
-const tokens = new Map<string, { token: string; expires: number }>();
-
-async function token(cfg: Cfg, fresh = false): Promise<string> {
-  const key = `${cfg.url}|${cfg.username}`;
-  const hit = tokens.get(key);
-  if (!fresh && hit && hit.expires > Date.now()) return hit.token;
-  const r = await httpJson<{ token: string; expires?: string }>(`${trimSlash(cfg.url)}/api/tokens`, {
-    method: "POST",
-    insecure: cfg.insecure,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identity: cfg.username, secret: cfg.password }),
-  });
-  tokens.set(key, { token: r.token, expires: Math.min(Date.parse(r.expires ?? "") || Infinity, Date.now() + 12 * 3_600_000) });
-  return r.token;
-}
+/** A bearer token from a login, kept until it expires (at most 12 hours). */
+const session = (cfg: Cfg): Session => ({
+  key: `${cfg.username}|${cfg.password}`,
+  async login(c) {
+    const r = await c.json<{ token: string; expires?: string }>("/api/tokens", { method: "POST", json: { identity: cfg.username, secret: cfg.password } });
+    return { headers: { Authorization: `Bearer ${r.token}` }, expiresAt: Math.min(Date.parse(r.expires ?? "") || Infinity, Date.now() + 12 * 3_600_000) };
+  },
+});
 
 export const npm: Integration<typeof schema> = {
   type: "npm",
+  label: msg("Nginx Proxy Manager"),
+  category: "network",
+  description: msg("Proxy hosts enabled, redirects, certificates and how many expire soon; certificates by expiry on large tiles"),
+  icon: "nginx-proxy-manager",
+  aliases: ["NPM", "Reverse proxy"],
+  docs: "https://nginxproxymanager.com",
+  detect: { ports: [81], images: ["jc21/nginx-proxy-manager"] },
+  stability: "stable",
+  fields: [
+    urlField("http://npm:81"),
+    { key: "username", label: "Email", required: true },
+    { key: "password", label: "Password", secret: true, required: true },
+    { key: "certDays", label: "Flag certificates expiring within (days)", kind: "number", placeholder: "14" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const base = trimSlash(cfg.url);
-    const get = async <T>(path: string, fresh = false): Promise<T> =>
-      httpJson<T>(`${base}${path}`, { insecure: cfg.insecure, headers: { Authorization: `Bearer ${await token(cfg, fresh)}` } });
-    let proxy: NpmHost[];
-    try {
-      proxy = await get<NpmHost[]>("/api/nginx/proxy-hosts");
-    } catch {
-      proxy = await get<NpmHost[]>("/api/nginx/proxy-hosts", true); // token expired
-    }
-    const [redirects, certs] = await Promise.all([get<NpmHost[]>("/api/nginx/redirection-hosts").catch(() => []), get<NpmCert[]>("/api/nginx/certificates")]);
+    const c = connect(cfg, { session: session(cfg) });
+    const [proxy, redirects, certs] = await Promise.all([
+      c.json<NpmHost[]>("/api/nginx/proxy-hosts"),
+      c.json<NpmHost[]>("/api/nginx/redirection-hosts").catch(() => []),
+      c.json<NpmCert[]>("/api/nginx/certificates"),
+    ]);
     return parseNpm(proxy, redirects, certs, Date.now(), cfg.certDays);
   },
 };

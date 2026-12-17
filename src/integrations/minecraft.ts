@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mcStatus, type McStatus } from "@/lib/minecraft";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
 
 const schema = z.object({
   host: z.string().min(1),
@@ -27,6 +28,18 @@ export function minecraftResult(s: McStatus): WidgetResult {
 /** Minecraft server status (Java or Bedrock): players, version, ping and who is online. No plugin needed. */
 export const minecraft: Integration<typeof schema> = {
   type: "minecraft",
+  label: msg("Minecraft server"),
+  category: "games",
+  description: msg("Players online/max, version, ping, the MOTD and who is online (Java). Talks the game's own status protocol: no plugin or query port needed"),
+  icon: "minecraft",
+  aliases: ["Java", "Bedrock"],
+  detect: { ports: [25565, 19132], images: ["itzg/minecraft"] },
+  stability: "experimental",
+  fields: [
+    { key: "host", label: "Host", placeholder: "mc.example.com", required: true },
+    { key: "edition", label: "Edition", kind: "select", options: ["java", "bedrock"], placeholder: "java" },
+    { key: "port", label: "Port", kind: "number", placeholder: "25565 (Java) / 19132 (Bedrock)" },
+  ],
   schema,
   async fetch(cfg) {
     return minecraftResult(await mcStatus(cfg.edition, cfg.host, cfg.port));

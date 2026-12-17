@@ -1,12 +1,14 @@
 import { z } from "zod";
 import ical from "node-ical";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings } from "./common";
 
 const source = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ical"), url: z.string().url(), name: z.string().optional(), insecure: z.boolean().optional() }),
-  z.object({ type: z.literal("sonarr"), url: z.string().url(), key: z.string().min(1), insecure: z.boolean().optional() }),
-  z.object({ type: z.literal("radarr"), url: z.string().url(), key: z.string().min(1), insecure: z.boolean().optional() }),
+  httpSettings.extend({ type: z.literal("ical"), name: z.string().optional() }),
+  httpSettings.extend({ type: z.literal("sonarr"), key: z.string().min(1) }),
+  httpSettings.extend({ type: z.literal("radarr"), key: z.string().min(1) }),
 ]);
 
 const schema = z.object({
@@ -95,6 +97,24 @@ export function calendarResult(items: CalendarItem[], now: Date, timeZone?: stri
 
 export const calendar: Integration<typeof schema> = {
   type: "calendar",
+  label: msg("Calendar"),
+  category: "productivity",
+  description: msg("Upcoming events from iCal feeds, Sonarr and Radarr; more rows on bigger tiles"),
+  icon: "mdi-calendar",
+  aliases: ["iCal", "ICS", "Sonarr", "Radarr"],
+  stability: "stable",
+  fields: [
+    {
+      key: "sources",
+      label: "Sources",
+      kind: "yaml",
+      required: true,
+      placeholder:
+        '- type: ical\n  url: https://calendar.example.com/family.ics\n- type: sonarr\n  url: http://sonarr:8989\n  key: "{{HOMEPAGE_VAR_SONARR_KEY}}"\n- type: radarr\n  url: http://radarr:7878\n  key: "{{HOMEPAGE_VAR_RADARR_KEY}}"',
+    },
+    { key: "days", label: "Days ahead", kind: "number", placeholder: "14" },
+    { key: "timezone", label: "Time zone", placeholder: "Europe/Paris" },
+  ],
   schema,
   async fetch(cfg) {
     const now = new Date();
@@ -104,13 +124,12 @@ export const calendar: Integration<typeof schema> = {
     const lists = await Promise.all(
       cfg.sources.map(async (s): Promise<CalendarItem[]> => {
         if (s.type === "ical") {
-          const res = await http(s.url.replace(/^webcal:/, "https:"), { insecure: s.insecure });
-          if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(s.url).host}`);
-          return icsItems(await res.text(), from, to);
+          const url = s.url.replace(/^webcal:/, "https:");
+          return icsItems(await connect({ url, insecure: s.insecure }).text(url), from, to);
         }
-        const opts = { insecure: s.insecure, headers: { "X-Api-Key": s.key } };
-        if (s.type === "sonarr") return sonarrItems(await httpJson(`${trimSlash(s.url)}/api/v3/calendar?${range}&includeSeries=true`, opts));
-        return radarrItems(await httpJson(`${trimSlash(s.url)}/api/v3/calendar?${range}`, opts), from, to);
+        const c = connect(s, { auth: { kind: "header", name: "X-Api-Key", value: s.key } });
+        if (s.type === "sonarr") return sonarrItems(await c.json(`/api/v3/calendar?${range}&includeSeries=true`));
+        return radarrItems(await c.json(`/api/v3/calendar?${range}`), from, to);
       }),
     );
     return calendarResult(lists.flat(), now, cfg.timezone);

@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, SeriesSet, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   username: z.string().min(1),
   password: z.string().min(1),
   node: z.string().optional(),
-  insecure: z.boolean().optional(),
   /** Look at backups (needs Datastore.Audit on the backup storages). */
   backups: z.boolean().default(true),
   /** A guest's newest backup older than this many days is flagged. */
@@ -182,8 +182,8 @@ export function proxmoxActions(resources: PveResource[], node?: string): Service
     });
 }
 
-const auth = (cfg: Config) => ({ Authorization: `PVEAPIToken=${cfg.username}=${cfg.password}` });
-const api = <T>(cfg: Config, path: string) => httpJson<{ data: T }>(`${trimSlash(cfg.url)}/api2/json${path}`, { insecure: cfg.insecure, headers: auth(cfg) }).then((r) => r.data);
+const pve = (cfg: Config) => connect(cfg, { auth: { kind: "header", name: "Authorization", value: `PVEAPIToken=${cfg.username}=${cfg.password}` } });
+const api = <T>(cfg: Config, path: string) => pve(cfg).json<{ data: T }>(`/api2/json${path}`).then((r) => r.data);
 
 /** Backup files on every backup storage (shared ones once), guests outside backup jobs, failed vzdump tasks. */
 async function backupInfo(cfg: Config, resources: PveResource[]) {
@@ -243,6 +243,23 @@ const TARGET = /^([\w.-]+)\/(qemu|lxc)\/(\d+)$/;
 
 export const proxmox: Integration<typeof schema> = {
   type: "proxmox",
+  label: msg("Proxmox VE"),
+  category: "infrastructure",
+  description: msg("VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU, memory, network and disk charts per guest. Actions: start, shut down, reboot, force stop, take snapshot"),
+  icon: "proxmox",
+  aliases: ["PVE"],
+  docs: "https://pve.proxmox.com/wiki/Proxmox_VE_API",
+  detect: { ports: [8006], paths: ["/api2/json/version"] },
+  stability: "stable",
+  fields: [
+    urlField("https://pve.local:8006"),
+    { key: "username", label: "API token ID", placeholder: "api@pam!homepage", required: true },
+    { key: "password", label: "API token secret", secret: true, required: true },
+    { key: "node", label: "Node (optional)", placeholder: "pve" },
+    selfSigned(),
+    { key: "backups", label: "Show backups", kind: "boolean", default: true, help: "Needs Datastore.Audit on the backup storages." },
+    { key: "backupMaxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
+  ],
   schema,
   async fetch(cfg) {
     const data = await api<PveResource[]>(cfg, "/cluster/resources");
@@ -271,17 +288,12 @@ export const proxmox: Integration<typeof schema> = {
     async run(cfg, action, target) {
       const m = TARGET.exec(target ?? "");
       if (!m || ![...POWER, "snapshot"].includes(action)) throw new Error("Invalid action");
-      const base = `${trimSlash(cfg.url)}/api2/json/nodes/${m[1]}/${m[2]}/${m[3]}`;
+      const guest = `/api2/json/nodes/${m[1]}/${m[2]}/${m[3]}`;
       const snapname = `page-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
       const res =
         action === "snapshot"
-          ? await http(`${base}/snapshot`, {
-              method: "POST",
-              insecure: cfg.insecure,
-              headers: { ...auth(cfg), "Content-Type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({ snapname, description: "Taken from Dashboard" }).toString(),
-            })
-          : await http(`${base}/status/${action}`, { method: "POST", insecure: cfg.insecure, headers: auth(cfg) });
+          ? await pve(cfg).fetch(`${guest}/snapshot`, { method: "POST", form: { snapname, description: "Taken from Dashboard" } })
+          : await pve(cfg).fetch(`${guest}/status/${action}`, { method: "POST" });
       const body = await res.text();
       if (res.status === 403) throw new Error(`The API token lacks the ${action === "snapshot" ? "VM.Snapshot" : "VM.PowerMgmt"} permission`);
       if (!res.ok) throw new Error(`Proxmox: HTTP ${res.status} ${body.slice(0, 120)}`);

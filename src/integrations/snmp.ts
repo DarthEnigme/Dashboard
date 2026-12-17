@@ -3,6 +3,7 @@ import { indexOf, num, snmpGet, snmpWalk, type SnmpTarget, type SnmpValue, type 
 import type { Integration, WidgetField, WidgetResult, WidgetSpark } from "./types";
 import { duration, loadStatus, pct } from "./format";
 import { formatMetric, metricField, metricFormats, thresholdSchema } from "./metrics";
+import { msg } from "@/i18n";
 
 // Standard MIB-2 / HOST-RESOURCES / IF-MIB / Printer-MIB objects.
 export const OID = {
@@ -235,6 +236,35 @@ async function customOids(t: SnmpTarget, cfg: Config): Promise<WidgetField[]> {
 
 export const snmpIntegration: Integration<typeof schema> = {
   type: "snmp",
+  label: msg("SNMP (switches, NAS, printers, UPS\u2026)"),
+  category: "network",
+  description: msg("Switches, routers, NAS, UPS and printers. system: uptime, CPU, name. interface: link state, in/out rate with sparklines, speed. storage: RAM and the fullest disk, every volume on large tiles. printer: supply levels. Extra OIDs add any value"),
+  icon: "mdi-lan",
+  aliases: ["Switch", "Router", "UPS", "Printer"],
+  detect: { ports: [161] },
+  stability: "stable",
+  fields: [
+    { key: "host", label: "Host", placeholder: "10.0.0.2", required: true },
+    {
+      key: "preset",
+      label: "Show",
+      kind: "select",
+      options: ["system", "interface", "storage", "printer", "custom"],
+      placeholder: "system",
+      help: "system: uptime and CPU. interface: traffic of one port. storage: RAM and disks. printer: toner and ink. custom: only the OIDs below.",
+    },
+    { key: "interface", label: "Interface", placeholder: "eth0, Port 5 or an ifIndex", help: "For the interface preset." },
+    { key: "community", label: "Community", placeholder: "public", secret: true },
+    { key: "version", label: "Version", kind: "select", options: ["2c", "1"], placeholder: "2c" },
+    { key: "port", label: "Port", kind: "number", placeholder: "161" },
+    {
+      key: "oids",
+      label: "Extra OIDs",
+      kind: "yaml",
+      placeholder:
+        "- label: Temperature\n  oid: 1.3.6.1.4.1.6574.1.2.0\n  suffix: \" °C\"\n  warn: 60\n- label: WAN in\n  oid: 1.3.6.1.2.1.31.1.1.1.6.2\n  rate: true\n  format: bytesPerSec",
+    },
+  ],
   schema,
   async fetch(cfg) {
     const t: SnmpTarget = { host: cfg.host, port: cfg.port, community: cfg.community, version: cfg.version };

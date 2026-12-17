@@ -5,8 +5,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bedrockStatus, chatText, javaStatus, javaStatusJson, javaStatusRequest, parseBedrockPong, readVarint, varint } from "@/lib/minecraft";
 import { runCheck, udpPayload } from "@/lib/checks";
-import { integrations } from "@/integrations";
-import { ACTION_TYPES, integrationFields } from "@/integrations/fields";
+import { getIntegration } from "@/integrations";
 import { parsePelican, pelican, type PelicanResources } from "@/integrations/pelican";
 import { parseWireguard, wireguard, type WgClient } from "@/integrations/wireguard";
 import { minecraftResult } from "@/integrations/minecraft";
@@ -237,12 +236,8 @@ describe("wireguard (wg-easy)", () => {
 });
 
 describe("registry", () => {
-  it("registers the new integrations, their fields, and Pelican's actions", () => {
-    for (const t of ["wireguard", "pelican", "minecraft"]) {
-      expect(integrations[t]?.type).toBe(t);
-      expect(integrationFields[t]?.fields.length).toBeGreaterThan(0);
-    }
-    expect(ACTION_TYPES.has("pelican")).toBe(true);
+  it("gives Pelican actions and the Minecraft check a default edition", () => {
+    expect(!!getIntegration("pelican")?.actions).toBe(true);
     expect(checkSchema.parse({ type: "minecraft", host: "mc" })).toMatchObject({ edition: "java" });
   });
 });

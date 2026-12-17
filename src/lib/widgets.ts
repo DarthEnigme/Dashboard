@@ -1,5 +1,5 @@
 import { cached } from "./cache";
-import { integrations } from "@/integrations";
+import { getIntegration } from "@/integrations";
 import { toResult, type WidgetResult, type WidgetSpark } from "@/integrations/types";
 import type { Service } from "./config/schema";
 import { applyThresholds, widgetExtras } from "./thresholds";
@@ -24,7 +24,7 @@ const TTL = 10_000;
  */
 export async function fetchWidget(id: string, service: Service): Promise<WidgetResult> {
   if (!service.widget) throw new WidgetError("Unknown service", 404);
-  const integration = integrations[service.widget.type];
+  const integration = getIntegration(service.widget.type);
   if (!integration) throw new WidgetError(`Unknown widget type "${service.widget.type}"`, 400);
   const parsed = integration.schema.safeParse(service.widget);
   if (!parsed.success) {

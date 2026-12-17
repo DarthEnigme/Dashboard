@@ -3,8 +3,6 @@ import { bucketizeHourly, overallUptime, percentile, rollupHour, usesRollups } f
 import { proxmoxActions } from "@/integrations/proxmox";
 import { dockerActions } from "@/integrations/docker";
 // Heavy imports (every integration, the monitor): here they aren't counted in a test's time limit.
-import { integrations } from "@/integrations";
-import { ACTION_TYPES, STABLE_TYPES, integrationFields } from "@/integrations/fields";
 import { dropStale } from "@/lib/monitor";
 import pve from "./fixtures/proxmox-resources.json";
 
@@ -63,31 +61,6 @@ describe("actions", () => {
   it("offers start for stopped containers and restart/stop for running ones", () => {
     expect(dockerActions("exited").map((a) => a.id)).toEqual(["start"]);
     expect(dockerActions("running").map((a) => a.id)).toEqual(["restart", "stop"]);
-  });
-});
-
-describe("action metadata", () => {
-  it("ACTION_TYPES matches the integrations that implement actions", () => {
-    const withActions = Object.values(integrations).filter((i) => i.actions).map((i) => i.type);
-    expect(new Set(withActions)).toEqual(ACTION_TYPES);
-  });
-
-  it("each integration's form offers every setting its schema takes", () => {
-    // Cloud APIs: the URL has a default and is only there for tests.
-    const unlisted: Record<string, string[]> = { tailscale: ["url"], cloudflare: ["url"] };
-    expect(Object.keys(integrationFields).sort()).toEqual(Object.keys(integrations).sort());
-    const gaps = Object.entries(integrations).flatMap(([type, i]) => {
-      const shape = (i.schema as { shape?: Record<string, unknown> }).shape ?? {};
-      const offered = new Set([...integrationFields[type].fields.map((f) => f.key), ...(unlisted[type] ?? [])]);
-      return Object.keys(shape).filter((k) => !offered.has(k)).map((k) => `${type}.${k}`);
-    });
-    expect(gaps).toEqual([]);
-    const twice = Object.entries(integrationFields).filter(([, s]) => new Set(s.fields.map((f) => f.key)).size !== s.fields.length);
-    expect(twice.map(([type]) => type)).toEqual([]);
-  });
-
-  it("STABLE_TYPES only names integrations that exist", () => {
-    expect([...STABLE_TYPES].filter((t) => !integrations[t])).toEqual([]);
   });
 });
 

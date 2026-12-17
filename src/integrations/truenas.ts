@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** API key (user menu → API Keys). */
   key: z.string().min(1),
-  insecure: z.boolean().optional(),
 });
 
 export interface TruenasPool {
@@ -47,10 +47,22 @@ export function parseTruenas(pools: TruenasPool[], alerts: TruenasAlert[], uptim
 /** TrueNAS SCALE REST API v2.0 (deprecated upstream in 25.x in favour of JSON-RPC, still served). */
 export const truenas: Integration<typeof schema> = {
   type: "truenas",
+  label: msg("TrueNAS SCALE"),
+  category: "storage",
+  description: msg("Pool health and usage, alerts, uptime; pool list on large tiles"),
+  icon: "truenas-scale",
+  aliases: ["TrueNAS SCALE"],
+  docs: "https://www.truenas.com/docs/api/",
+  stability: "experimental",
+  fields: [
+    urlField("https://truenas.local"),
+    keyField("API key"),
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const get = <T,>(path: string) =>
-      httpJson<T>(`${trimSlash(cfg.url)}/api/v2.0/${path}`, { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.key}` } });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+    const get = <T,>(path: string) => c.json<T>(`/api/v2.0/${path}`);
     const [pools, alerts, info] = await Promise.all([
       get<TruenasPool[]>("pool"),
       get<TruenasAlert[]>("alert/list"),

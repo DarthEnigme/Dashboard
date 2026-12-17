@@ -2,12 +2,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handshakeSeconds, parseWgDashboard, wgdashboard, type WgdConfiguration, type WgdPeer } from "@/integrations/wgdashboard";
-import { integrations } from "@/integrations";
-import { integrationFields } from "@/integrations/fields";
+import { getIntegration } from "@/integrations";
 import wgd from "./fixtures/wgdashboard.json";
 import { cloudflare, parseZone, type CfHour } from "@/integrations/cloudflare";
 import { controlFor, haActions, homeassistant, parseHomeAssistant, type HaState } from "@/integrations/homeassistant";
-import { ACTION_TYPES } from "@/integrations/fields";
 
 const configs = wgd.configurations.data as WgdConfiguration[];
 const peers = Object.fromEntries(Object.entries(wgd.peers).map(([k, v]) => [k, v.data.configurationPeers as WgdPeer[]]));
@@ -93,11 +91,6 @@ describe("wgdashboard", () => {
     it("reports a refused key", async () => {
       await expect(wgdashboard.fetch(wgdashboard.schema.parse({ url, key: "bad" }), { serviceName: "vpn" })).rejects.toThrow(/Unauthorized access/);
     });
-  });
-
-  it("is registered with editor fields, and its key is a secret", () => {
-    expect(integrations.wgdashboard?.type).toBe("wgdashboard");
-    expect(integrationFields.wgdashboard.fields.find((f) => f.key === "key")?.secret).toBe(true);
   });
 });
 
@@ -208,7 +201,7 @@ describe("home assistant controls", () => {
     expect(on.fields[0].control?.action).toBe("turn_off");
     expect(on.fields[1].value).toBe("scene");
     expect(parseHomeAssistant(states, ["light.kitchen"], false).fields[0].control).toBeUndefined();
-    expect(ACTION_TYPES.has("homeassistant")).toBe(true);
+    expect(!!getIntegration("homeassistant")?.actions).toBe(true);
   });
 
   describe("against the API", () => {

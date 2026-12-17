@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Client API key (Account → API Credentials, starts with ptlc_ or pacc_). */
   key: z.string().min(1),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -23,12 +23,10 @@ export interface PelicanResources {
 }
 
 const client = (cfg: Cfg) => {
-  const headers = { Authorization: `Bearer ${cfg.key}`, Accept: "application/json" };
-  const url = (path: string) => `${trimSlash(cfg.url)}/api/client${path}`;
+  const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key }, headers: { Accept: "application/json" } });
   return {
-    get: <T,>(path: string) => httpJson<T>(url(path), { headers, insecure: cfg.insecure }),
-    post: (path: string, body: unknown) =>
-      http(url(path), { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body), insecure: cfg.insecure }),
+    get: <T,>(path: string) => c.json<T>(`/api/client${path}`),
+    post: (path: string, body: unknown) => c.fetch(`/api/client${path}`, { method: "POST", json: body }),
   };
 };
 
@@ -87,6 +85,19 @@ async function load(cfg: Cfg) {
 /** Pelican Panel (and Pterodactyl): game servers running/offline, CPU and memory, and power buttons. */
 export const pelican: Integration<typeof schema> = {
   type: "pelican",
+  label: msg("Pelican Panel"),
+  category: "games",
+  description: msg("Game servers running/offline, CPU and memory; each server's state. Start, stop, restart and kill buttons"),
+  icon: "pterodactyl",
+  aliases: ["Pterodactyl", "Game servers"],
+  docs: "https://pelican.dev/docs",
+  detect: { ports: [80, 443], images: ["pelican-dev/panel", "pterodactyl/panel"] },
+  stability: "experimental",
+  fields: [
+    { key: "url", label: "Panel URL", placeholder: "https://panel.example.com", required: true },
+    keyField("Client API key", "Account → API Credentials (ptlc_… or pacc_…). Pterodactyl works too."),
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const { data, states } = await load(cfg);

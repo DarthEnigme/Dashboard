@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Bearer token for Netdata Cloud-protected agents (optional). */
   token: z.string().optional(),
-  insecure: z.boolean().optional(),
   chart: z.boolean().default(true),
 });
 
@@ -55,10 +55,23 @@ export function parseNetdata(cpu: NetdataSeries, ram: NetdataSeries | undefined,
 /** Netdata agent: CPU, RAM, load and active alarms. */
 export const netdata: Integration<typeof schema> = {
   type: "netdata",
+  label: msg("Netdata"),
+  category: "monitoring",
+  description: msg("CPU, RAM, load, active alarms; CPU sparkline; alarm list"),
+  icon: "netdata",
+  docs: "https://learn.netdata.cloud/docs/developer-and-contributor-corner/rest-api",
+  detect: { ports: [19999], images: ["netdata/netdata"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://server:19999"),
+    { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
+    { key: "token", label: "Bearer token", secret: true },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const headers: Record<string, string> = cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {};
-    const get = <T,>(path: string) => httpJson<T>(`${trimSlash(cfg.url)}/api/v1/${path}`, { headers, insecure: cfg.insecure });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+    const get = <T,>(path: string) => c.json<T>(`/api/v1/${path}`);
     const data = (chart: string, points: number) =>
       get<NetdataSeries>(`data?chart=${chart}&after=-${points * 10}&points=${points}&group=average&format=json`);
     const [cpu, ram, load, alarms] = await Promise.all([

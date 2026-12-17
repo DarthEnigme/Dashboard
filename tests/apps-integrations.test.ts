@@ -9,8 +9,6 @@ import { parseCloudflare } from "@/integrations/cloudflare";
 import { parseAuthentik, parseGitea, parseImmich, parseNextcloud, parsePaperless, parseSpeedtest } from "@/integrations/apps";
 import { parseArr, parseJellyfin, parsePlex, parseQbittorrent, parseSabnzbd, parseSeerr, parseTautulli, parseTransmission } from "@/integrations/media";
 import { parseFrigate, parseGotify, parseNtfy, parseScrutiny } from "@/integrations/homelab";
-import { integrations } from "@/integrations";
-import { integrationFields } from "@/integrations/fields";
 import type { WidgetField } from "@/integrations/types";
 
 const fields = (r: WidgetField[] | { fields: WidgetField[] }) => (Array.isArray(r) ? r : r.fields);
@@ -144,11 +142,5 @@ describe("homelab", () => {
     expect(fields(g).map((x) => x.value)).toEqual([2, 1, "2"]);
     expect(g.list?.[1].status).toBe("error");
     expect(parseNtfy(f["ntfy-stats"]).map((x) => x.value)).toEqual(["52,310", "0.04"]);
-  });
-});
-
-describe("registry", () => {
-  it("every integration has editor fields and vice versa", () => {
-    expect(Object.keys(integrationFields).sort()).toEqual(Object.keys(integrations).sort());
   });
 });

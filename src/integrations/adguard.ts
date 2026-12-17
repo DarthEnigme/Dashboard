@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned, optionalLogin } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   username: z.string().optional(),
   password: z.string().optional(),
-  insecure: z.boolean().optional(),
 });
 
 export interface AdGuardStats {
@@ -30,9 +30,21 @@ export function parseAdGuard(s: AdGuardStats): WidgetField[] {
 
 export const adguard: Integration<typeof schema> = {
   type: "adguard",
+  label: msg("AdGuard Home"),
+  category: "network",
+  description: msg("Queries, blocked, % blocked, latency"),
+  icon: "adguard-home",
+  docs: "https://github.com/AdguardTeam/AdGuardHome/tree/master/openapi",
+  detect: { ports: [3000, 80], images: ["adguard/adguardhome"] },
+  stability: "stable",
+  fields: [
+    urlField("http://adguard.local:3000"),
+    ...optionalLogin,
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const auth = cfg.username ? { Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}` } : undefined;
-    return parseAdGuard(await httpJson<AdGuardStats>(`${trimSlash(cfg.url)}/control/stats`, { headers: auth, insecure: cfg.insecure }));
+    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+    return parseAdGuard(await c.json<AdGuardStats>("/control/stats"));
   },
 };

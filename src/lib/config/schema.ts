@@ -595,8 +595,12 @@ export const configFiles = {
 } as const;
 export type ConfigFile = keyof typeof configFiles;
 
-/** Widget keys whose values never leave the server. */
-export const SECRET_KEYS = ["key", "apikey", "password", "token", "secret", "clientsecret", "bindpassword", "community"];
+/**
+ * Key names whose values never leave the server. Integration and check forms declare their own
+ * secrets (`secret: true`); these names are the safety net for what no form describes: unknown
+ * widget types, values nested inside a field, info widgets and settings.
+ */
+export const SECRET_KEYS = ["key", "apikey", "password", "token", "secret", "clientsecret", "bindpassword", "community", "admintoken"];
 export const isSecretKey = (k: string) => SECRET_KEYS.includes(k.toLowerCase());
 /** Settings values that never leave the server (webhook URLs embed tokens). */
 export const SETTINGS_SECRETS = ["alerts.discord", "alerts.webhook", "alerts.gotifyToken", "alerts.ntfy", "alerts.ntfyToken", "alerts.slack", "alerts.telegramToken", "alerts.pushoverToken", "alerts.pushoverUser", "alerts.matrixToken"];

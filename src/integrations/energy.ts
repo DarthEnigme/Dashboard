@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
 /**
  * Home Assistant energy: today's consumption, solar production and grid import/export, from the
  * energy meters (sensors that count up, in kWh) you name, read from HA's history since midnight.
  */
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   token: z.string().min(1),
-  insecure: z.boolean().optional(),
   entities: z
     .object({
       consumption: z.string().optional(),
@@ -86,20 +86,42 @@ export function parseEnergy(today: Partial<Record<Meter, number>>, cfg: Pick<Cfg
 
 export const homeassistantEnergy: Integration<typeof schema> = {
   type: "homeassistant-energy",
+  label: msg("Home Assistant energy"),
+  category: "home",
+  description: msg("Today's consumption, solar production, grid in and out (kWh), the share of solar used at home and today's cost; power sensors (W) as they are now on large tiles"),
+  icon: "home-assistant",
+  aliases: ["Solar", "Energy dashboard"],
+  docs: "https://developers.home-assistant.io/docs/api/rest/",
+  detect: { ports: [8123], images: ["home-assistant/home-assistant", "homeassistant/home-assistant"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://homeassistant.local:8123"),
+    { key: "token", label: "Long-lived access token", secret: true, required: true, help: "Profile → Security → Long-lived access tokens." },
+    {
+      key: "entities",
+      label: "Energy sensors",
+      kind: "yaml",
+      placeholder: "consumption: sensor.house_energy\nsolar: sensor.solar_energy\ngridImport: sensor.grid_import\ngridExport: sensor.grid_export\npower: [sensor.house_power]",
+      help: "Meters that count up, in kWh (the ones in Settings → Energy). Any can be left out; power lists sensors in W shown as they are now.",
+      required: true,
+    },
+    { key: "price", label: "Price per kWh from the grid", kind: "number", placeholder: "0.25" },
+    { key: "currency", label: "Currency", placeholder: "€" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.token}` }, timeoutMs: 15_000 };
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token }, timeoutMs: 15_000 });
     const ids = METERS.map((m) => cfg.entities[m]).filter((x): x is string => !!x);
     if (!ids.length && !cfg.entities.power.length) throw new Error("Name at least one energy sensor under entities (consumption, solar, gridImport, gridExport)");
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const q = new URLSearchParams({ filter_entity_id: ids.join(","), end_time: new Date().toISOString() });
     // minimal_response and no_attributes are flags without a value.
-    const history = ids.length ? await httpJson<HaPoint[][]>(`${b}/api/history/period/${encodeURIComponent(midnight.toISOString())}?${q}&minimal_response&no_attributes`, opts) : [];
+    const history = ids.length ? await c.json<HaPoint[][]>(`/api/history/period/${encodeURIComponent(midnight.toISOString())}?${q}&minimal_response&no_attributes`) : [];
     const power = await Promise.all(
       cfg.entities.power.map(async (id) => {
-        const s = await httpJson<{ state: string; attributes?: { friendly_name?: string } }>(`${b}/api/states/${encodeURIComponent(id)}`, opts).catch(() => undefined);
+        const s = await c.json<{ state: string; attributes?: { friendly_name?: string } }>(`/api/states/${encodeURIComponent(id)}`).catch(() => undefined);
         const watts = Number(s?.state);
         return Number.isFinite(watts) ? { name: s?.attributes?.friendly_name ?? id, watts } : null;
       }),

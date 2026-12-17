@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { pct } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   slug: z.string().min(1),
-  insecure: z.boolean().optional(),
 });
 
 export interface KumaHeartbeats {
@@ -53,14 +53,26 @@ export function parseUptimeKuma({ heartbeatList, uptimeList }: KumaHeartbeats, p
 
 export const uptimekuma: Integration<typeof schema> = {
   type: "uptimekuma",
+  label: msg("Uptime Kuma"),
+  category: "monitoring",
+  description: msg("Monitors up/down, 24h uptime; monitor list on large tiles"),
+  icon: "uptime-kuma",
+  docs: "https://github.com/louislam/uptime-kuma/wiki/Status-Page",
+  detect: { ports: [3001], images: ["louislam/uptime-kuma"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://uptime.local:3001"),
+    { key: "slug", label: "Status page slug", placeholder: "default", required: true },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
-    const base = `${trimSlash(cfg.url)}/api/status-page`;
+    const c = connect(cfg);
     const slug = encodeURIComponent(cfg.slug);
     const [beats, page] = await Promise.all([
-      httpJson<KumaHeartbeats>(`${base}/heartbeat/${slug}`, { insecure: cfg.insecure }),
+      c.json<KumaHeartbeats>(`/api/status-page/heartbeat/${slug}`),
       // Only needed for monitor names; the widget still works without it.
-      httpJson<KumaStatusPage>(`${base}/${slug}`, { insecure: cfg.insecure }).catch(() => undefined),
+      c.json<KumaStatusPage>(`/api/status-page/${slug}`).catch(() => undefined),
     ]);
     return parseUptimeKuma(beats, page);
   },

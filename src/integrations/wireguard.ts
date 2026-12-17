@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { connect, type Session } from "./client";
+import { httpSettings, selfSigned } from "./common";
 
-const schema = z.object({
-  /** wg-easy's web UI. */
-  url: z.string().url(),
+/** `url`: wg-easy's web UI. */
+const schema = httpSettings.extend({
   password: z.string().min(1),
   /** wg-easy 15+: the admin username (Basic auth). Leave empty for wg-easy 14 (password only). */
   username: z.string().optional(),
   /** A peer counts as connected when its last handshake is this recent (WireGuard re-handshakes every 2 minutes). */
   onlineMinutes: z.coerce.number().min(1).default(3),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -60,26 +60,37 @@ export function parseWireguard(clients: WgClient[], onlineMinutes = 3, now = Dat
 
 /** wg-easy 15: Basic auth on /api/client. wg-easy 14: a session cookie from /api/session, then /api/wireguard/client. */
 async function clients(cfg: Cfg): Promise<WgClient[]> {
-  const base = trimSlash(cfg.url);
-  if (cfg.username) {
-    const auth = `Basic ${Buffer.from(`${cfg.username}:${cfg.password}`).toString("base64")}`;
-    return httpJson<WgClient[]>(`${base}/api/client`, { headers: { Authorization: auth }, insecure: cfg.insecure });
-  }
-  const login = await http(`${base}/api/session`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: cfg.password }),
-    insecure: cfg.insecure,
-  });
-  await login.body?.cancel();
-  if (!login.ok) throw new Error(login.status === 401 ? "Wrong wg-easy password" : `HTTP ${login.status} from wg-easy`);
-  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-  return httpJson<WgClient[]>(`${base}/api/wireguard/client`, { headers: { Cookie: cookie }, insecure: cfg.insecure });
+  if (cfg.username) return connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } }).json<WgClient[]>("/api/client");
+  const session: Session = {
+    key: cfg.password,
+    async login(c) {
+      const res = await c.fetch("/api/session", { method: "POST", json: { password: cfg.password } });
+      await res.body?.cancel();
+      if (!res.ok) throw new Error(res.status === 401 ? "Wrong wg-easy password" : `HTTP ${res.status} from wg-easy`);
+      return { headers: { Cookie: res.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ") } };
+    },
+  };
+  return connect(cfg, { session }).json<WgClient[]>("/api/wireguard/client");
 }
 
 /** WireGuard through wg-easy: connected peers, traffic, and when each peer was last seen. */
 export const wireguard: Integration<typeof schema> = {
   type: "wireguard",
+  label: msg("WireGuard (wg-easy)"),
+  category: "network",
+  description: msg("Connected peers (handshake within the last few minutes), enabled/total, traffic; each peer with when it was last seen"),
+  icon: "wireguard",
+  aliases: ["wg-easy", "VPN"],
+  docs: "https://github.com/wg-easy/wg-easy",
+  detect: { ports: [51821], images: ["wg-easy"] },
+  stability: "stable",
+  fields: [
+    { key: "url", label: "wg-easy URL", placeholder: "http://wg-easy:51821", required: true },
+    { key: "username", label: "Username", help: "wg-easy 15 and later. Leave empty for wg-easy 14 (password only)." },
+    { key: "password", label: "Password", secret: true, required: true },
+    { key: "onlineMinutes", label: "Connected = handshake within (minutes)", kind: "number", placeholder: "3" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     return parseWireguard(await clients(cfg), cfg.onlineMinutes);

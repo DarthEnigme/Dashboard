@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { connect, type HttpClient, type Session } from "./client";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   username: z.string().min(1),
   password: z.string().min(1),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -48,47 +48,51 @@ export function parseSynology(util: SynoUtilization, volumes: SynoVolume[]): Wid
   };
 }
 
-const sessions = new Map<string, string>();
 /** Session expired / not logged in (DSM error codes 106, 107, 119). */
 const SESSION_ERRORS = new Set([106, 107, 119]);
 
-async function login(cfg: Cfg): Promise<string> {
-  const q = new URLSearchParams({ api: "SYNO.API.Auth", version: "6", method: "login", account: cfg.username, passwd: cfg.password, session: "Dashboard", format: "sid" });
-  const r = await httpJson<SynoResponse<{ sid: string }>>(`${trimSlash(cfg.url)}/webapi/auth.cgi?${q}`, { insecure: cfg.insecure });
-  if (!r.success || !r.data) {
-    const code = r.error?.code;
-    throw new Error(code === 403 || code === 406 ? "DSM requires 2-step verification for this account" : `DSM login failed (code ${code})`);
-  }
-  return r.data.sid;
-}
+/** DSM sessions: a sid in the query; an expired one is reported in the body, not by status. */
+const session = (cfg: Cfg): Session => ({
+  key: `${cfg.username}|${cfg.password}`,
+  async login(c) {
+    const q = new URLSearchParams({ api: "SYNO.API.Auth", version: "6", method: "login", account: cfg.username, passwd: cfg.password, session: "Dashboard", format: "sid" });
+    const r = await c.json<SynoResponse<{ sid: string }>>(`/webapi/auth.cgi?${q}`);
+    if (!r.success || !r.data) {
+      const code = r.error?.code;
+      throw new Error(code === 403 || code === 406 ? "DSM requires 2-step verification for this account" : `DSM login failed (code ${code})`);
+    }
+    return { query: { _sid: r.data.sid } };
+  },
+  expired: async (res) => SESSION_ERRORS.has(((await res.clone().json().catch(() => ({}))) as SynoResponse<unknown>).error?.code ?? 0),
+});
 
-async function call<T>(cfg: Cfg, api: string, method: string, version = 1): Promise<T> {
-  const key = `${cfg.url}|${cfg.username}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let sid = sessions.get(key);
-    if (!sid) {
-      sid = await login(cfg);
-      sessions.set(key, sid);
-    }
-    const q = new URLSearchParams({ api, version: String(version), method, _sid: sid });
-    const r = await httpJson<SynoResponse<T>>(`${trimSlash(cfg.url)}/webapi/entry.cgi?${q}`, { insecure: cfg.insecure });
-    if (r.success && r.data) return r.data;
-    if (SESSION_ERRORS.has(r.error?.code ?? 0)) {
-      sessions.delete(key);
-      continue;
-    }
-    throw new Error(`DSM ${api} failed (code ${r.error?.code})`);
-  }
-  throw new Error("DSM session could not be established");
+async function call<T>(c: HttpClient, api: string, method: string, version = 1): Promise<T> {
+  const r = await c.json<SynoResponse<T>>(`/webapi/entry.cgi?${new URLSearchParams({ api, version: String(version), method })}`);
+  if (r.success && r.data) return r.data;
+  throw new Error(`DSM ${api} failed (code ${r.error?.code})`);
 }
 
 export const synology: Integration<typeof schema> = {
   type: "synology",
+  label: msg("Synology DSM"),
+  category: "storage",
+  description: msg("CPU, RAM, storage, volume status"),
+  icon: "synology",
+  aliases: ["DSM", "NAS"],
+  detect: { ports: [5000, 5001] },
+  stability: "experimental",
+  fields: [
+    urlField("https://nas.local:5001"),
+    { key: "username", label: "Username", required: true, help: "Use an account without 2-step verification." },
+    { key: "password", label: "Password", secret: true, required: true },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
+    const c = connect(cfg, { session: session(cfg) });
     const [util, storage] = await Promise.all([
-      call<SynoUtilization>(cfg, "SYNO.Core.System.Utilization", "get"),
-      call<{ volumes: SynoVolume[] }>(cfg, "SYNO.Storage.CGI.Storage", "load_info"),
+      call<SynoUtilization>(c, "SYNO.Core.System.Utilization", "get"),
+      call<{ volumes: SynoVolume[] }>(c, "SYNO.Storage.CGI.Storage", "load_info"),
     ]);
     return parseSynology(util, storage.volumes ?? []);
   },

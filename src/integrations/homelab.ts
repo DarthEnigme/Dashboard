@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { duration } from "./format";
+import { msg } from "@/i18n";
+import { connect } from "./client";
+import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
 // Frigate (NVR), Scrutiny (disk S.M.A.R.T.), Gotify and ntfy (notifications).
 
-const base = z.object({ url: z.string().url(), insecure: z.boolean().optional() });
 
 // ---------- Frigate ----------
 
@@ -33,16 +34,25 @@ export function parseFrigate(s: FrigateStats, eventsToday?: number): WidgetResul
   };
 }
 
-export const frigate: Integration<typeof base> = {
+export const frigate: Integration<typeof httpSettings> = {
   type: "frigate",
-  schema: base,
+  label: msg("Frigate"),
+  category: "home",
+  description: msg("Cameras streaming, detector inference time, events today, uptime; per-camera fps"),
+  icon: "frigate",
+  aliases: ["NVR", "Cameras"],
+  docs: "https://docs.frigate.video/integrations/api/",
+  detect: { ports: [5000, 8971], images: ["blakeblackshear/frigate"] },
+  stability: "experimental",
+  fields: [urlField("http://frigate:5000"), selfSigned()],
+  schema: httpSettings,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
+    const c = connect(cfg);
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const [stats, events] = await Promise.all([
-      httpJson<FrigateStats>(`${b}/api/stats`, { insecure: cfg.insecure }),
-      httpJson<unknown[]>(`${b}/api/events?after=${Math.floor(midnight.getTime() / 1000)}&limit=500`, { insecure: cfg.insecure }).catch(() => undefined),
+      c.json<FrigateStats>("/api/stats"),
+      c.json<unknown[]>(`/api/events?after=${Math.floor(midnight.getTime() / 1000)}&limit=500`).catch(() => undefined),
     ]);
     return parseFrigate(stats, events?.length);
   },
@@ -78,11 +88,20 @@ export function parseScrutiny(s: ScrutinySummary): WidgetResult {
   };
 }
 
-export const scrutiny: Integration<typeof base> = {
+export const scrutiny: Integration<typeof httpSettings> = {
   type: "scrutiny",
-  schema: base,
+  label: msg("Scrutiny (disk health)"),
+  category: "storage",
+  description: msg("Disks, failing disks, hottest disk; every disk on large tiles"),
+  icon: "scrutiny",
+  aliases: ["S.M.A.R.T.", "Disks"],
+  docs: "https://github.com/AnalogJ/scrutiny",
+  detect: { ports: [8080], images: ["analogj/scrutiny"] },
+  stability: "experimental",
+  fields: [urlField("http://scrutiny:8080"), selfSigned()],
+  schema: httpSettings,
   async fetch(cfg) {
-    return parseScrutiny(await httpJson<ScrutinySummary>(`${trimSlash(cfg.url)}/api/summary`, { insecure: cfg.insecure }));
+    return parseScrutiny(await connect(cfg).json<ScrutinySummary>("/api/summary"));
   },
 };
 
@@ -108,17 +127,29 @@ export function parseGotify(apps: unknown[], clients: unknown[], messages: Gotif
   };
 }
 
-const gotifySchema = base.extend({ key: z.string().min(1) });
+const gotifySchema = httpSettings.extend({ key: z.string().min(1) });
 export const gotify: Integration<typeof gotifySchema> = {
   type: "gotify",
+  label: msg("Gotify"),
+  category: "productivity",
+  description: msg("Apps, clients, recent messages"),
+  icon: "gotify",
+  aliases: ["Notifications"],
+  docs: "https://gotify.net/api-docs",
+  detect: { ports: [80], images: ["gotify/server"], paths: ["/health"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://gotify"),
+    keyField("Client token", "A client token (not an app token): Clients → Create."),
+    selfSigned(),
+  ],
   schema: gotifySchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { "X-Gotify-Key": cfg.key } };
+    const c = connect(cfg, { auth: { kind: "header", name: "X-Gotify-Key", value: cfg.key } });
     const [apps, clients, msgs] = await Promise.all([
-      httpJson<unknown[]>(`${b}/application`, opts),
-      httpJson<unknown[]>(`${b}/client`, opts).catch(() => []),
-      httpJson<{ messages: GotifyMessage[]; paging: { size: number; next?: string } }>(`${b}/message?limit=10`, opts),
+      c.json<unknown[]>("/application"),
+      c.json<unknown[]>("/client").catch(() => []),
+      c.json<{ messages: GotifyMessage[]; paging: { size: number; next?: string } }>("/message?limit=10"),
     ]);
     return parseGotify(apps, clients, msgs.messages, !!msgs.paging.next);
   },
@@ -137,10 +168,19 @@ export const parseNtfy = (s: NtfyStats): WidgetField[] => [
 ];
 
 /** Needs `enable-metrics` or a public /v1/stats (on by default). */
-export const ntfy: Integration<typeof base> = {
+export const ntfy: Integration<typeof httpSettings> = {
   type: "ntfy",
-  schema: base,
+  label: msg("ntfy"),
+  category: "productivity",
+  description: msg("Messages sent and rate"),
+  icon: "ntfy",
+  aliases: ["Notifications"],
+  docs: "https://docs.ntfy.sh/",
+  detect: { ports: [80], images: ["binwiederhier/ntfy"], paths: ["/v1/health"] },
+  stability: "experimental",
+  fields: [urlField("https://ntfy.sh"), selfSigned()],
+  schema: httpSettings,
   async fetch(cfg) {
-    return parseNtfy(await httpJson<NtfyStats>(`${trimSlash(cfg.url)}/v1/stats`, { insecure: cfg.insecure }));
+    return parseNtfy(await connect(cfg).json<NtfyStats>("/v1/stats"));
   },
 };
