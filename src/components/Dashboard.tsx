@@ -85,7 +85,7 @@ export function Dashboard({ config, auth, tabs, version }: { config: ClientConfi
   if (mode === "edit") {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
-        <Editor onExit={() => setMode("view")} />
+        <Editor onExit={() => setMode("view")} config={config} />
       </main>
     );
   }

@@ -153,7 +153,7 @@ background:
   image: https://...   # optional; shown instead of the theme's gradient. Or upload a file in Settings → Background
   blur: 0              # px, image only
   brightness: 0.7      # 0-1, image only
-columns: 4             # optional max tiles per row (fluid if omitted)
+columns: 4             # optional tiles per row: sets the default tile width to 12 ÷ columns (4 per row if omitted)
 target: _blank         # _blank | _self
 editing: true          # set false to disable the browser editor
 refreshInterval: 20    # seconds between integration refreshes
@@ -206,7 +206,7 @@ docker:
 ```yaml
 - name: Infrastructure
   tab: Infra                       # optional (see "Tabs")
-  columns: 3                       # optional, per group
+  columns: 3                       # optional, per group: default tile width 12 ÷ columns
   collapsed: false                 # default state; each browser remembers its own toggle
   services:
     - name: Proxmox
@@ -215,7 +215,7 @@ docker:
       description: Hypervisor
       ping: true                   # true = check href, or a URL to check instead
       alert: true                  # set false to never alert for this service
-      size: large                  # small | wide (2×1) | tall (1×2) | large (2×2)
+      size: large                  # small | wide | tall | large, or { cols: 6, height: 240 } (see "Tile sizes")
       widget:
         type: proxmox
         url: https://pve.local:8006
@@ -226,10 +226,30 @@ docker:
 
 The YAML differs from Homepage's: groups and services use an explicit `name:` key. That makes them easier to edit and reorder.
 
-**Tile sizes:**
-- `wide` tiles show every integration field.
-- `tall` and `large` tiles add a latency chart.
-- `large` tiles also show a detail list, e.g. every Proxmox guest or every Uptime Kuma monitor.
+**Tile sizes:** the service grid has 12 columns. Each tile has a width in columns and a height that is `fit` (as tall as its content, the default) or fixed in px. Short tiles stack next to tall ones.
+
+```yaml
+size: { cols: 4, height: fit }     # 4 of 12 columns, as tall as the content
+size: { cols: 6, height: 240 }     # half the width, 240 px high (rounded to 8 px; 80–960)
+size: wide                         # the presets still work
+```
+
+- Without a size, a tile is 12 ÷ `columns` wide (the group's `columns`, else the top-level one; 3 columns, four per row, when neither is set).
+- The presets are relative to that width:
+  - `small` is that width.
+  - `wide` is twice that width and shows every integration field.
+  - `tall` adds a latency chart and detail lists.
+  - `large` is both.
+- A tile with a fixed height shows its full content, fitted to the height instead of cut off:
+  - Captions go first, then charts.
+  - Lists show whole rows plus "+N more".
+  - The header, the fields and the uptime bars always stay. A tile can't be made shorter than they need.
+- On tablets tiles take half as many columns. On phones they're full width, or two per row for narrow tiles, and as tall as their content.
+- To resize in the browser, open the editor (pencil) → **Tile sizes** and drag a tile's corner:
+  - Arrow keys resize the focused corner (Shift for bigger steps).
+  - A double-click or Backspace fits the height to the content again.
+  - Escape cancels.
+  - Each change is saved to `services.yaml`, with Undo and History as for any other edit.
 
 ### bookmarks.yaml
 
@@ -659,7 +679,7 @@ labels:
   dashboard.icon: jellyfin
   dashboard.description: Movies & TV
   dashboard.ping: "true"              # or a URL
-  dashboard.size: wide
+  dashboard.size: wide                # a preset: small | wide | tall | large
   dashboard.tab: Media
   dashboard.alert: "false"
   # Any widget; without dashboard.widget.type you get a docker widget for this container.

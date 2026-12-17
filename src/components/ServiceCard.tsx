@@ -8,30 +8,36 @@ import { WidgetFields } from "./WidgetFields";
 import { History } from "./History";
 import { ActionMenu } from "./ActionMenu";
 import { useT } from "@/i18n/client";
-
-const sizeClass = { small: "", wide: "tile-wide", tall: "tile-tall", large: "tile-large" } as const;
+import { tileShape, type TileLayout } from "@/lib/config/tileSize";
 
 interface Props {
   service: ClientService;
   settings: ClientSettings;
+  /** Size shown in the grid, and the group's default width: together they decide how much content shows. */
+  tile: TileLayout;
+  base: number;
   /** Admins get the actions menu (start/stop/restart). */
   canAct?: boolean;
+  /** Layout editing: the card is shown but can't be used. */
+  inert?: boolean;
 }
 
 /**
  * The title link is stretched over the whole card (so the card opens the service), while the
  * status and history link to the detail page and sit above it. No nested links.
  */
-export function ServiceCard({ service: s, settings, canAct }: Props) {
+export function ServiceCard({ service: s, settings, tile, base, canAct, inert }: Props) {
   const t = useT();
-  const size = s.size ?? "small";
+  const size = tileShape(tile, base);
   const big = size === "tall" || size === "large";
   const detail = `/service/${encodeURIComponent(s.id)}`;
   const external = settings.target === "_blank";
 
   return (
     <div
-      className={`glass glass-interactive relative flex min-w-0 flex-col gap-3 rounded-2xl p-4 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-accent ${sizeClass[size]}`}
+      data-tile-card=""
+      inert={inert}
+      className="glass glass-interactive relative flex h-full min-w-0 flex-col gap-3 rounded-2xl p-4 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-accent"
     >
       <div className="flex items-center gap-3">
         <Icon icon={s.icon} name={s.name} size={big ? 48 : 40} />
@@ -63,7 +69,7 @@ export function ServiceCard({ service: s, settings, canAct }: Props) {
         <WidgetFields id={s.id} interval={settings.refreshInterval} size={size} canAct={!!(canAct && s.actions)} />
       )}
       {s.ping && (
-        <Link href={detail} className="relative z-10 mt-auto block rounded-lg" aria-label={t("{name}: uptime details", { name: s.name })}>
+        <Link href={detail} data-grow="" className="relative z-10 mt-auto block rounded-lg" aria-label={t("{name}: uptime details", { name: s.name })}>
           <History id={s.id} detailed={big} interval={settings.pingInterval} />
         </Link>
       )}

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { tileSizeSchema } from "./tileSize";
+export { tileSizes, type TileSize, type TileSizeConfig } from "./tileSize";
 
 // These messages are shown next to settings fields: say what to do, not "Too small: expected number to be >=5".
 z.config({
@@ -60,7 +62,6 @@ const customThemeSchema = z
     wash: z.object({ dark: wash, light: wash }).optional(),
   })
   .refine((t) => !!(t[t.base] ?? t.colors), { message: "needs colors, or a palette for its base mode", path: ["colors"] });
-export const tileSizes = ["small", "wide", "tall", "large"] as const;
 /** In Date#getDay() order. */
 export const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export const visibilities = ["public", "users", "admins"] as const;
@@ -537,7 +538,8 @@ export const serviceSchema = z.object({
   icon: z.string().optional(),
   description: z.string().optional(),
   ping: z.union([z.boolean(), z.string(), checkSchema]).optional(),
-  size: z.enum(tileSizes).optional(),
+  /** A preset (small | wide | tall | large) or { cols, height } (see tileSize.ts). */
+  size: tileSizeSchema.optional(),
   alert: z.boolean().optional(),
   /** Wake-on-LAN: a Wake action in the service's menu (for people allowed to run actions). */
   wol: z
@@ -584,7 +586,6 @@ export type ServiceGroup = z.infer<typeof serviceGroupSchema>;
 export type Bookmark = z.infer<typeof bookmarkSchema>;
 export type BookmarkGroup = z.infer<typeof bookmarkGroupSchema>;
 export type InfoWidget = z.infer<typeof infoWidgetSchema>;
-export type TileSize = (typeof tileSizes)[number];
 
 export const configFiles = {
   settings: settingsSchema,
