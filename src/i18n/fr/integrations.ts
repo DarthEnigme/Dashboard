@@ -138,4 +138,11 @@ export const integrations: Record<string, string> = {
   "VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU, memory, network and disk charts per guest. Actions: start, shut down, reboot, force stop, take snapshot":
     "VM et LXC en marche, CPU, RAM, sauvegardes OK ; liste des invités sur les grandes tuiles. La page du service ajoute chaque nœud (CPU, RAM, disque, durée de fonctionnement), les pools de stockage, la dernière sauvegarde de chaque invité (trop anciennes, manquantes et échouées signalées) et des graphiques CPU, mémoire, réseau et disque par invité. Actions : démarrer, éteindre, redémarrer, forcer l'arrêt, prendre un instantané",
   "Your PromQL queries as values with thresholds and sparklines; scrape targets up/down": "Vos requêtes PromQL en valeurs avec seuils et courbes ; cibles de collecte actives/inactives",
+
+  // Checking settings before saving (field errors from the server)
+  "Enter it again: there is no saved value to use": "Saisissez-le à nouveau : aucune valeur enregistrée à reprendre",
+  "No integration chosen": "Aucune intégration choisie",
+  "Not a full URL (e.g. http://host:8080)": "URL incomplète (par ex. http://hote:8080)",
+  Required: "Obligatoire",
+  "Unknown integration": "Intégration inconnue",
 };
