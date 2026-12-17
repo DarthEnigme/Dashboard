@@ -14,6 +14,7 @@ import {
   Loader2,
   Palette,
   Pencil,
+  Plus,
   Power,
   Search,
   Settings2,
@@ -22,6 +23,8 @@ import {
 } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { scoreItem } from "@/lib/fuzzy";
+import { keywordsOf, search } from "@/integrations/catalog";
+import { useIntegrations } from "../edit/useIntegrations";
 import { listTabs } from "@/lib/tabs";
 import { cardStyleSettings, modes } from "@/lib/config/schema";
 import { builtInThemes } from "@/lib/theme";
@@ -51,6 +54,9 @@ export interface PaletteItem {
 }
 
 type Mode = { kind: "root" } | { kind: "actions"; service: ClientService } | { kind: "confirm"; service: ClientService; action: ServiceAction };
+
+/** "add sonarr" (or French "ajouter sonarr"): add a service with that integration. */
+const ADD_PREFIX = /^(add|ajouter)\b\s*/i;
 
 const RECENT_KEY = "dashboard.palette.recent";
 const readRecent = (): string[] => {
@@ -85,6 +91,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const recent = useMemo(readRecent, []);
+  const integrations = useIntegrations();
 
   const isAdmin = auth?.user?.role === "admin";
   const target = config?.settings.target ?? "_blank";
@@ -93,6 +100,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const go = (href: string) => {
     onClose();
     router.push(href);
+  };
+  /** The dashboard's editor, optionally adding a service with this integration (see Dashboard). */
+  const openEditor = (add?: string) => {
+    if (onDashboard) window.dispatchEvent(new CustomEvent("page:edit", { detail: { add } }));
+    else window.location.href = add ? `/#add=${encodeURIComponent(add)}` : "/#edit";
+  };
+  /** A service also answers to its integration's name, aliases and category. */
+  const integrationWords = (type?: string) => {
+    const info = type ? integrations?.get(type) : undefined;
+    return info ? keywordsOf(info, t) : "";
   };
 
   const rootItems = useMemo<PaletteItem[]>(() => {
@@ -108,7 +125,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           subtitle: [g.name, s.description].filter(Boolean).join(" · "),
           group: msg("Services"),
           icon: s.href ? ExternalLink : Info,
-          keywords: `${g.name} ${s.widget ?? ""}`,
+          keywords: `${g.name} ${s.widget ?? ""} ${integrationWords(s.widget)}`,
           run: s.href
             ? () => {
                 onClose();
@@ -202,8 +219,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         keywords: "editor add service",
         run: () => {
           onClose();
-          if (onDashboard) window.dispatchEvent(new Event("page:edit"));
-          else window.location.href = "/#edit";
+          openEditor();
         },
       });
     }
@@ -245,7 +261,28 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, auth, pathname, isAdmin, target, onDashboard]);
+  }, [config, auth, pathname, isAdmin, target, onDashboard, integrations]);
+
+  // "Add <integration>…" for editors: "add sonarr" lists those first, a bare "sonarr" after the rest.
+  const addItems = useMemo(() => {
+    const q = query.trim();
+    if (!auth?.canEdit || !integrations || !q) return { first: [], last: [] };
+    const asked = q.match(ADD_PREFIX);
+    const found = search(asked ? q.slice(asked[0].length) : q, integrations.list, t).slice(0, asked ? 8 : 3);
+    const items = found.map<PaletteItem>((i) => ({
+      id: `add:${i.type}`,
+      title: t("Add {name}…", { name: t(i.label) }),
+      subtitle: t(i.description),
+      group: msg("Commands"),
+      icon: Plus,
+      run: () => {
+        onClose();
+        openEditor(i.type);
+      },
+    }));
+    return asked ? { first: items, last: [] } : { first: [], last: items };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, auth?.canEdit, integrations, onDashboard]);
 
   // Live action list for one service.
   const service = mode.kind === "root" ? undefined : mode.service;
@@ -275,13 +312,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       const rest = source.filter((i) => !recent.includes(i.id) && !["Actions", "Commands", "Settings"].includes(i.group));
       return [...recents, ...rest].slice(0, 60);
     }
-    return source
+    const matched = source
       .map((i) => ({ i, s: scoreItem(query, i.title, i.subtitle, i.keywords, i.group) }))
       .filter((x): x is { i: PaletteItem; s: number } => x.s !== null)
       .sort((a, b) => b.s - a.s)
       .slice(0, 50)
       .map((x) => x.i);
-  }, [mode.kind, actionItems, rootItems, query, recent]);
+    return mode.kind === "root" ? [...addItems.first, ...matched, ...addItems.last] : matched;
+  }, [mode.kind, actionItems, rootItems, query, recent, addItems]);
 
   useEffect(() => setActive(0), [query, mode]);
   useEffect(() => {

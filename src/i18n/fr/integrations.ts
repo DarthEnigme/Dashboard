@@ -158,6 +158,10 @@ export const integrations: Record<string, string> = {
   "{n} integrations": "{n} intégrations",
   "“{word}” in the link": "« {word} » dans le lien",
 
+  // Command palette
+  "Add a service group first": "Ajoutez d’abord un groupe de services",
+  "Add {name}…": "Ajouter {name}…",
+
   // Testing the connection
   "Can’t reach the service: check the URL and that it is running": "Service injoignable : vérifiez l’URL et qu’il est démarré",
   "Certificate not trusted: turn on “Allow self-signed TLS” if the service uses its own":

@@ -13,6 +13,8 @@ import { SortableList } from "./SortableList";
 import { FieldsDialog } from "./FieldsDialog";
 import { ServiceDialog, type RawService } from "./ServiceDialog";
 import type { SavedService } from "./integrationTest";
+import { withIntegration } from "./serviceForm";
+import { useIntegrations } from "./useIntegrations";
 import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -41,7 +43,7 @@ type Raw = {
 
 type DialogState =
   | { kind: "group"; gi?: number }
-  | { kind: "service"; gi: number; si?: number }
+  | { kind: "service"; gi: number; si?: number; integration?: string }
   | { kind: "bgroup"; gi?: number }
   | { kind: "link"; gi: number; li?: number }
   | { kind: "info"; i?: number };
@@ -100,8 +102,11 @@ const linkFields: FieldSpec[] = [
 
 type Toast = { message: string; error?: boolean; undoFile?: ConfigFile };
 
-/** `config` is what the dashboard shows: the layout renders the real tiles from it. */
-export function Editor({ onExit, config }: { onExit: () => void; config?: ClientConfig }) {
+/**
+ * `config` is what the dashboard shows: the layout renders the real tiles from it. `addRequest`
+ * opens the new-service dialog with that integration chosen (a new object each time).
+ */
+export function Editor({ onExit, config, addRequest }: { onExit: () => void; config?: ClientConfig; addRequest?: { type: string } }) {
   const t = useT();
   const router = useRouter();
   const [raw, setRaw] = useState<Raw>();
@@ -124,6 +129,16 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
     }
   }, []);
   useEffect(() => void load(), [load]);
+  const integrations = useIntegrations();
+
+  // "Add <integration>…" from the palette: into the first group, once the config is here.
+  const handled = useRef<object>(undefined);
+  useEffect(() => {
+    if (!raw || !addRequest || handled.current === addRequest) return;
+    handled.current = addRequest;
+    if (raw.services.length) setDialog({ kind: "service", gi: 0, integration: addRequest.type });
+    else setToast({ message: t("Add a service group first"), error: true });
+  }, [raw, addRequest, t]);
 
   useEffect(() => {
     if (!toast) return;
@@ -175,6 +190,10 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
   if (!raw) return <div className="glass mx-auto h-24 max-w-md animate-pulse rounded-2xl" />;
 
   const { services, bookmarks, widgets, discovered } = raw;
+  const newService = (integration?: string): EService => {
+    const blank = { _key: newKey(), name: "" };
+    return integration ? { ...blank, ...withIntegration(blank, integration, integrations?.get(integration), undefined, t) } : blank;
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -370,7 +389,7 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
       {dialog?.kind === "service" && (
         <ServiceDialog
           title={dialog.si === undefined ? t("New service in {group}", { group: services[dialog.gi].name }) : t("Edit service")}
-          initial={dialog.si === undefined ? ({ _key: newKey(), name: "" } as EService) : services[dialog.gi].services[dialog.si]}
+          initial={dialog.si === undefined ? newService(dialog.integration) : services[dialog.gi].services[dialog.si]}
           saved={savedService(services[dialog.gi], dialog.si)}
           containers={discovered}
           onClose={() => setDialog(undefined)}

@@ -32,6 +32,8 @@ export function Dashboard({ config, auth, tabs, version }: { config: ClientConfi
   const { settings } = config;
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"view" | "edit">("view");
+  /** A service to add once the editor is open (the palette's "Add <integration>…"); a new object each time. */
+  const [addRequest, setAddRequest] = useState<{ type: string }>();
   const online = useOnline();
   const pathname = usePathname();
   const active = tabForPath(tabs, pathname)?.name ?? tabs[0]?.name ?? "";
@@ -41,16 +43,22 @@ export function Dashboard({ config, auth, tabs, version }: { config: ClientConfi
     revalidateOnFocus: false,
   });
 
-  // The command palette's "Edit dashboard": an event here, or /#edit from another page.
+  // The command palette's "Edit dashboard" and "Add <integration>…": an event here, or
+  // /#edit and /#add=<type> from another page.
   useEffect(() => {
     if (!auth.canEdit) return;
-    const edit = () => setMode("edit");
-    if (window.location.hash === "#edit") {
+    const edit = (add?: string) => {
+      setMode("edit");
+      if (add) setAddRequest({ type: add });
+    };
+    const hash = window.location.hash;
+    if (hash === "#edit" || hash.startsWith("#add=")) {
       window.history.replaceState(null, "", window.location.pathname);
-      edit();
+      edit(hash.startsWith("#add=") ? decodeURIComponent(hash.slice(5)) : undefined);
     }
-    window.addEventListener("page:edit", edit);
-    return () => window.removeEventListener("page:edit", edit);
+    const onEvent = (e: Event) => edit((e as CustomEvent<{ add?: string } | null>).detail?.add);
+    window.addEventListener("page:edit", onEvent);
+    return () => window.removeEventListener("page:edit", onEvent);
   }, [auth.canEdit]);
 
   // While filtering, search every tab; otherwise show the active tab only.
@@ -85,7 +93,7 @@ export function Dashboard({ config, auth, tabs, version }: { config: ClientConfi
   if (mode === "edit") {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-12">
-        <Editor onExit={() => setMode("view")} config={config} />
+        <Editor onExit={() => setMode("view")} config={config} addRequest={addRequest} />
       </main>
     );
   }
