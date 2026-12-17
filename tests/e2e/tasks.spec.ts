@@ -51,9 +51,14 @@ test.describe.serial("tasks", () => {
     await expect(column("To do").getByRole("button", { name: "Renew the certificate" })).toHaveCount(0);
 
     // Through the dialog to "Done": it counts as finished.
-    await column("To do").getByRole("button", { name: "Order a fan" }).click();
-    await page.getByRole("dialog").getByLabel("Column").selectOption({ label: "Done" });
-    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    // Right after a drag, dnd-kit swallows clicks for 50 ms, so this click can be lost: retry it.
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await column("To do").getByRole("button", { name: "Order a fan" }).click();
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(dialog.getByLabel("Title")).toHaveValue("Order a fan");
+    await dialog.getByLabel("Column").selectOption({ label: "Done" });
+    await dialog.getByRole("button", { name: "Save" }).click();
     await expect(column("Done").getByRole("button", { name: "Order a fan" })).toBeVisible();
     await expect(page.getByText("2 open tasks")).toBeVisible();
     await shot(page, "96-tasks-board", { fullPage: false });
