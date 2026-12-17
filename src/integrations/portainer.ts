@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   key: z.string().min(1),
   env: z.coerce.number().int().default(1),
-  insecure: z.boolean().optional(),
 });
 
 export function parsePortainer(containers: { State: string }[]): WidgetField[] {
@@ -21,6 +21,19 @@ export function parsePortainer(containers: { State: string }[]): WidgetField[] {
 
 export const portainer: Integration<typeof schema> = {
   type: "portainer",
+  label: msg("Portainer"),
+  category: "infrastructure",
+  description: msg("Running / stopped / total containers"),
+  icon: "portainer",
+  docs: "https://docs.portainer.io/api/access",
+  detect: { ports: [9443, 9000], images: ["portainer/portainer"] },
+  stability: "stable",
+  fields: [
+    urlField("https://portainer.local:9443"),
+    keyField("API key"),
+    { key: "env", label: "Environment ID", kind: "number", placeholder: "1" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const containers = await httpJson<{ State: string }[]>(

@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** The security token shown in Ghostfolio's account settings. */
   token: z.string().min(1),
   currency: z.string().optional(),
-  insecure: z.boolean().optional(),
 });
 
 export interface GhostfolioPerformance {
@@ -57,6 +57,19 @@ async function authToken(cfg: z.infer<typeof schema>): Promise<string> {
 
 export const ghostfolio: Integration<typeof schema> = {
   type: "ghostfolio",
+  label: msg("Ghostfolio"),
+  category: "finance",
+  description: msg("Net worth, today, total return"),
+  icon: "ghostfolio",
+  docs: "https://github.com/ghostfolio/ghostfolio",
+  detect: { ports: [3333], images: ["ghostfolio/ghostfolio"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://ghostfolio.local"),
+    { key: "token", label: "Security token", secret: true, required: true },
+    { key: "currency", label: "Base currency", placeholder: "USD" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const jwt = await authToken(cfg);

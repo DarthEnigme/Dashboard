@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { http, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { applianceSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = applianceSettings.extend({
   username: z.string().min(1),
   password: z.string().min(1),
   site: z.string().default("default"),
-  insecure: z.boolean().default(true),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -68,6 +68,20 @@ async function login(cfg: Cfg): Promise<Session> {
 
 export const unifi: Integration<typeof schema> = {
   type: "unifi",
+  label: msg("UniFi Network"),
+  category: "network",
+  description: msg("Clients, devices online, WAN, latency"),
+  icon: "unifi",
+  aliases: ["UniFi OS", "UDM", "Cloud Key"],
+  detect: { ports: [8443, 443], images: ["unifi-network-application", "jacobalberty/unifi"] },
+  stability: "stable",
+  fields: [
+    urlField("https://unifi.local"),
+    { key: "username", label: "Local account username", required: true },
+    { key: "password", label: "Password", secret: true, required: true },
+    { key: "site", label: "Site", placeholder: "default" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const key = `${cfg.url}|${cfg.username}|${cfg.password}`;

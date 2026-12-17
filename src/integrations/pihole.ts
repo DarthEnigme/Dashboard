@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** v6: the web/app password. v5: the API token. */
   key: z.string().optional(),
   version: z.coerce.number().int().min(5).max(6).default(6),
-  insecure: z.boolean().optional(),
 });
 
 export interface PiholeV6Summary {
@@ -56,6 +56,19 @@ async function v6Session(cfg: z.infer<typeof schema>, fresh = false): Promise<st
 
 export const pihole: Integration<typeof schema> = {
   type: "pihole",
+  label: msg("Pi-hole"),
+  category: "network",
+  description: msg("Queries, blocked, % blocked, clients"),
+  icon: "pi-hole",
+  docs: "https://docs.pi-hole.net/api/",
+  detect: { ports: [80], images: ["pihole/pihole"], paths: ["/admin/"] },
+  stability: "stable",
+  fields: [
+    urlField("http://pi.hole"),
+    { key: "key", label: "Password (v6) / API token (v5)", secret: true },
+    { key: "version", label: "Version", kind: "select", options: ["6", "5"] },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const base = trimSlash(cfg.url);

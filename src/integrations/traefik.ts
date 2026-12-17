@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, selfSigned } from "./common";
 
-const schema = z.object({
-  /** Traefik API, e.g. http://traefik:8080 (api.insecure) or the dashboard's router. */
-  url: z.string().url(),
+/** `url`: the Traefik API, e.g. http://traefik:8080 (api.insecure) or the dashboard's router. */
+const schema = httpSettings.extend({
   username: z.string().optional(),
   password: z.string().optional(),
-  insecure: z.boolean().optional(),
 });
 
 interface Counts {
@@ -47,6 +47,20 @@ export function parseTraefik(o: TraefikOverview, routers: TraefikRouter[]): Widg
 
 export const traefik: Integration<typeof schema> = {
   type: "traefik",
+  label: msg("Traefik"),
+  category: "network",
+  description: msg("Routers, services, middlewares, warnings and errors; routers with problems on large tiles"),
+  icon: "traefik",
+  aliases: ["Reverse proxy"],
+  docs: "https://doc.traefik.io/traefik/operations/api/",
+  detect: { ports: [8080], images: ["traefik"], paths: ["/api/overview"] },
+  stability: "stable",
+  fields: [
+    { key: "url", label: "API URL", placeholder: "http://traefik:8080", required: true },
+    { key: "username", label: "Username (basic auth)" },
+    { key: "password", label: "Password", secret: true },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const base = trimSlash(cfg.url);

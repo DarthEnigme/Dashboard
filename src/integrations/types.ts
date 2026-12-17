@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Flow } from "@/lib/finance/aggregate";
+import type { FieldSpec } from "./fields";
 
 export type FieldStatus = "ok" | "warn" | "error";
 
@@ -80,8 +81,53 @@ export interface ServiceAction {
   danger?: boolean;
 }
 
-export interface Integration<C extends z.ZodTypeAny = z.ZodTypeAny> {
+/**
+ * The fixed set of groups integrations are sorted into (picker, README). Kept small on purpose:
+ * a category is a shelf to browse, not a tag; "games" holds game servers and their panel.
+ */
+export const CATEGORIES = [
+  "infrastructure", "storage", "network", "monitoring", "media", "downloads",
+  "home", "security", "productivity", "finance", "dev", "games",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** Hints for finding an instance of the service (catalog search, auto-detection). */
+export interface Detection {
+  /** Ports the service listens on by default. */
+  ports?: number[];
+  /** Text found in its Docker image names, e.g. "portainer/portainer" (no registry or tag needed). */
+  images?: string[];
+  /** URL paths that answer on it without credentials, e.g. "/api/health". */
+  paths?: string[];
+}
+
+/** Everything about an integration but its code: what the editor, the catalog and the README show. */
+export interface IntegrationMeta {
+  /** `widget.type` in services.yaml. */
   type: string;
+  /** Name shown to people (English, wrapped in msg() so it gets translated where shown). */
+  label: string;
+  category: Category;
+  /** One line on what the tile shows (msg()). */
+  description: string;
+  /** Default icon, in the same form as a service's `icon:` (a dashboardicons.com name, mdi-…, si-…). */
+  icon: string;
+  /** Other products it works with or names people search for (Emby, Forgejo, Radarr…). */
+  aliases?: string[];
+  /** The upstream API or setup docs. */
+  docs?: string;
+  detect?: Detection;
+  /** "stable": run against a live server. "experimental": written from the API docs, tested on recorded responses. */
+  stability: "stable" | "experimental";
+  /**
+   * The editor's form: one field per schema key. `secret: true` fields are masked before the
+   * config reaches the editor; the first secret field's `help` is where to get the key.
+   */
+  fields: FieldSpec[];
+}
+
+/** An integration: its metadata next to its schema and code. One per `widget.type`. */
+export interface Integration<C extends z.ZodTypeAny = z.ZodTypeAny> extends IntegrationMeta {
   schema: C;
   fetch(config: z.infer<C>, ctx: { serviceName: string }): Promise<WidgetResult | WidgetField[]>;
   /** Charts for a list row's `target` over a range ("1h", "24h", "7d"). */
@@ -92,6 +138,14 @@ export interface Integration<C extends z.ZodTypeAny = z.ZodTypeAny> {
     /** Perform it; resolves to a short human-readable result. */
     run(config: z.infer<C>, action: string, target?: string): Promise<string>;
   };
+}
+
+/** What the browser gets about an integration (no code, no schema): JSON-safe. */
+export interface IntegrationInfo extends IntegrationMeta {
+  /** It offers admin actions (start, stop…). */
+  hasActions: boolean;
+  /** Where to get the key or token, from the first secret field's help. */
+  keyHint?: string;
 }
 
 export const toResult = (r: WidgetResult | WidgetField[]): WidgetResult => (Array.isArray(r) ? { fields: r } : r);

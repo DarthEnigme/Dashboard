@@ -3,6 +3,7 @@ import { history } from "@/lib/stocks/service";
 import { SYMBOL } from "@/lib/stocks/types";
 import { daysBefore, localDay } from "@/lib/day";
 import type { Integration, WidgetField, WidgetSpark } from "./types";
+import { msg } from "@/i18n";
 
 const schema = z.object({
   /** Yahoo Finance symbols: shares, funds, indexes, currencies. */
@@ -18,6 +19,13 @@ const pct = (n: number | null) => (n === null ? "–" : `${n > 0 ? "+" : ""}${n.
 /** Prices of a few symbols (public market data, nobody's portfolio): today's change, and their last month as a trend line. */
 export const stocks: Integration<typeof schema> = {
   type: "stocks",
+  label: msg("Stock prices"),
+  category: "finance",
+  description: msg("Latest prices and the day's change of Yahoo Finance symbols, with sparklines"),
+  icon: "mdi-chart-line",
+  aliases: ["Yahoo Finance", "Shares"],
+  stability: "stable",
+  fields: [{ key: "symbols", label: "Symbols", kind: "list", required: true, placeholder: "AAPL, MC.PA, ^GSPC, EURUSD=X", help: "Yahoo Finance symbols. Public prices, the same for everyone: portfolios stay in the Stocks app." }],
   schema,
   async fetch(cfg) {
     const from = daysBefore(localDay(), 31);

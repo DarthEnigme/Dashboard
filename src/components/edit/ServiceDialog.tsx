@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { integrationFields, isExperimental, type FieldSpec } from "@/integrations/fields";
+import type { FieldSpec } from "@/integrations/fields";
+import { useIntegrations } from "./useIntegrations";
 import { tileSizes } from "@/lib/config/schema";
 import { visibleField } from "./fields";
 import { Icon } from "../Icon";
@@ -146,7 +147,9 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
   const pingMode = s.ping === true ? "link" : typeof s.ping === "string" ? "custom" : typeof s.ping === "object" ? s.ping.type : "off";
   const checkSpec = typeof s.ping === "object" ? checkFields[s.ping.type] : undefined;
   const widgetType = s.widget?.type ?? "";
-  const widgetSpec = integrationFields[widgetType];
+  const integrations = useIntegrations();
+  const widgetSpec = integrations?.get(widgetType);
+  const experimental = widgetSpec?.stability === "experimental";
 
   const setWidgetType = (type: string) => {
     if (!type) return set("widget", undefined);
@@ -157,7 +160,7 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
   const submit = async () => {
     if (!s.name?.trim()) return setError(t("Name is required"));
     const missing = widgetSpec?.fields.find((f) => f.required && (s.widget?.[f.key] ?? "") === "");
-    if (missing) return setError(`${widgetSpec.label}: ${t("{field} is required", { field: t(missing.label) })}`);
+    if (missing) return setError(`${t(widgetSpec?.label ?? widgetType)}: ${t("{field} is required", { field: t(missing.label) })}`);
     if (pingMode === "link" && !s.href) return setError(t("Pinging the link requires a link"));
     if (pingMode === "http" && !s.href && !(s.ping as { url?: string }).url) return setError(t("Set a URL for the HTTP check, or a link"));
     const missingCheck = checkSpec?.fields.find((f) => f.required && ((s.ping as Record<string, unknown>)[f.key] ?? "") === "");
@@ -257,12 +260,12 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
           <label htmlFor="f-widget" className="text-xs font-medium text-muted">{t("Integration")}</label>
           <select id="f-widget" value={widgetType} onChange={(e) => setWidgetType(e.target.value)} className={inputClass}>
             <option value="">{t("None")}</option>
-            {Object.entries(integrationFields).map(([type, spec]) => (
-              <option key={type} value={type}>{isExperimental(type) ? `${spec.label} ${t("(experimental)")}` : spec.label}</option>
+            {integrations?.list.map((i) => (
+              <option key={i.type} value={i.type}>{i.stability === "experimental" ? `${t(i.label)} ${t("(experimental)")}` : t(i.label)}</option>
             ))}
-            {widgetType && !widgetSpec && <option value={widgetType}>{widgetType} {t("(unknown)")}</option>}
+            {widgetType && !widgetSpec && <option value={widgetType}>{integrations ? `${widgetType} ${t("(unknown)")}` : widgetType}</option>}
           </select>
-          {widgetSpec && isExperimental(widgetType) && (
+          {experimental && (
             <p className="text-xs text-muted">{t("Experimental: built from the API docs and tested on recorded responses, not yet on a live server. If a field is wrong or empty, please open an issue.")}</p>
           )}
         </div>

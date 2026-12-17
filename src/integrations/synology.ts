@@ -2,12 +2,12 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   username: z.string().min(1),
   password: z.string().min(1),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -84,6 +84,19 @@ async function call<T>(cfg: Cfg, api: string, method: string, version = 1): Prom
 
 export const synology: Integration<typeof schema> = {
   type: "synology",
+  label: msg("Synology DSM"),
+  category: "storage",
+  description: msg("CPU, RAM, storage, volume status"),
+  icon: "synology",
+  aliases: ["DSM", "NAS"],
+  detect: { ports: [5000, 5001] },
+  stability: "experimental",
+  fields: [
+    urlField("https://nas.local:5001"),
+    { key: "username", label: "Username", required: true, help: "Use an account without 2-step verification." },
+    { key: "password", label: "Password", secret: true, required: true },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const [util, storage] = await Promise.all([

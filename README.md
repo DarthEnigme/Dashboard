@@ -328,65 +328,68 @@ When no icon is set or it fails to load, the tile shows the service's initials.
 
 ## Integrations
 
-Integrations marked **(experimental)** in the editor were written from the API docs and tested on recorded responses, not yet against a live server. They may show empty or wrong fields after an upstream change; please open an issue with the service's version. The others (Proxmox, PBS, Docker, Portainer, Dockhand, Arcane, Pi-hole, AdGuard, UniFi, OPNsense, pfSense, Traefik, Nginx Proxy Manager, Tailscale, WireGuard, WGDashboard, and the generic ones) run against real servers.
+Integrations marked **experimental** (in the table below and in the editor) were written from the API docs and tested on recorded responses, not yet against a live server. They may show empty or wrong fields after an upstream change; please open an issue with the service's version. The stable ones run against real servers.
 
-| type | Fields | Shows |
-| --- | --- | --- |
-| `proxmox` | `url`, `username` (API token ID, e.g. `api@pam!homepage`), `password` (token secret), `node`, `insecure`, `backups` (default true), `backupMaxAge` (days, default 2) | VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU/memory/network/disk charts per guest (click a guest). Actions: start, shut down, reboot, force stop, take snapshot |
-| `pbs` | `url` (`https://pbs:8007`), `username` (API token ID, e.g. `page@pbs!dashboard`), `password` (token secret), `maxAge` (days, default 2), `insecure` | Proxmox Backup Server: fullest datastore, backup groups up to date, newest backup, failed tasks in the last day; every group's age on large tiles; datastores and failures on the service page |
-| `portainer` | `url`, `key` (access token), `env` (default 1), `insecure` | Running / stopped / total containers |
-| `docker` | `container`, `host` (optional: `unix:///var/run/docker.sock`, `tcp://host:2375`), `updates` (default true) | Status and health, uptime, CPU, RAM; **Image: update available** when the registry has a newer image for the container's tag (checked every 6 hours through the Docker daemon, so private registries use its logins; images pinned by digest or built locally are skipped) |
-| `uptimekuma` | `url`, `slug` (status page slug), `insecure` | Monitors up/down, 24h uptime; monitor list on large tiles |
-| `pihole` | `url`, `key` (v6 password or v5 API token), `version` (6 or 5) | Queries, blocked, % blocked, clients |
-| `adguard` | `url`, `username`, `password` | Queries, blocked, % blocked, latency |
-| `unifi` | `url`, `username`, `password` (local account), `site` (default `default`) | Clients, devices online, WAN, latency |
-| `firefly` | `url`, `token` (personal access token), `currency` | This month's balance, spent, earned, net worth |
-| `ghostfolio` | `url`, `token` (security token), `currency` | Net worth, today, total return |
-| `customapi` | `url`, `method`, `headers`, `body`, `mappings` | Any JSON values you map |
-| `homeassistant` | `url`, `token` (long-lived access token), `entities` (list of ids, or `{entity, label}`), `controls` (default true) | Those entities' states; without entities: lights/switches on, unavailable. Listed lights, switches, fans, input booleans and covers get a switch on the tile, scenes and scripts a run button (see "Actions") |
-| `homeassistant-energy` | `url`, `token`, `entities: { consumption, solar, gridImport, gridExport, power: [] }` (any can be left out), `price` (per kWh), `currency` | Today's consumption, solar production, grid in and out (kWh), the share of solar used at home and today's cost; `power` sensors (W) as they are now on large tiles |
-| `truenas` | `url`, `key` (API key) | Pool health and usage, alerts, uptime; pool list on large tiles |
-| `synology` | `url`, `username`, `password` | CPU, RAM, storage, volume status |
-| `calendar` | `sources` (`{type: ical, url}`, `{type: sonarr\|radarr, url, key}`), `days`, `timezone` | Upcoming events; more rows on bigger tiles |
-| `rss` | `urls`, `limit` | Latest headlines (links) |
-| `finance` | `period` (`month` or `year`), `chart` (`donut` or `sankey`) | Dashboard's own finance tracker: totals, category donut or money flow, monthly bars, balance (by tile size) |
-| `prometheus` | `url`, `queries`, `targets`, `range`, `username`/`password` or `token`, `headers` | Your PromQL queries as values with thresholds and sparklines; scrape targets up/down |
-| `grafana` | `url`, `token` (service account), `panels` | Firing and pending alerts, dashboards, health; panels embedded on the service page |
-| `glances` | `url`, `version` (4 or 3), `disks`, `chart`, `username`, `password` | CPU, RAM, fullest disk, temperature, load, uptime; CPU sparkline; disk list |
-| `netdata` | `url`, `chart`, `token` | CPU, RAM, load, active alarms; CPU sparkline; alarm list |
-| `metric` | `source` (`json` or `influxdb`), `url`, `metrics`, `headers`, `token`, `org` | Any number from a JSON API (Beszel, Zabbix, scripts) or InfluxDB Flux queries |
-| `dockhand` | `url`, `token` (`dh_…`), `env` (default 1) | Running / stopped / unhealthy containers, stacks; start/stop/restart per container |
-| `arcane` | `url`, `key` (API key), `env` (default 0) | Running / stopped / unhealthy containers, projects, image updates; start/stop/restart per container |
-| `opnsense` | `url`, `username` (API key), `password` (API secret), `wan` (interface, default `wan`) | CPU, WAN traffic totals, pending firmware updates |
-| `pfsense` | `url`, `key` (REST API package v2) | CPU, RAM, disk, temperature, gateways up; gateway list on large tiles |
-| `npm` | `url`, `username` (email), `password`, `certDays` (default 14) | Nginx Proxy Manager: proxy hosts enabled, redirects, certificates and how many expire soon; certificates by expiry on large tiles |
-| `traefik` | `url` (API), `username`/`password` (basic auth, optional) | Routers, services, middlewares, warnings/errors; routers with problems on large tiles |
-| `tailscale` | `key` (API access token), `tailnet` (default `-`), `expiryDays` | Devices online, node keys about to expire, client updates; device list on large tiles |
-| `cloudflare` | `key` (API token), `account` + `tunnel` (optional) for tunnels, `zone` for a website, `tunnels: false` for the website only | Tunnels: healthy tunnels, connections, edge locations (token: Account → Cloudflare Tunnel → Read). Website (zone ID): requests, cached share, threats, bandwidth and visitors over the last 24 hours, and the zone's status when it isn't active (token: Zone → Analytics → Read) |
-| `immich` | `url`, `key` (admin API key) | Photos, videos, storage, users |
-| `nextcloud` | `url`, `token` (serverinfo token) or `username`/`password` | Active users (24h), users, files, free space |
-| `gitea` | `url`, `key` (access token) | Repositories, open issues and PRs, unread notifications, version (Gitea and Forgejo) |
-| `speedtest` | `url`, `key` (v0.20+ API token), `version` (`1` or `0`) | Speedtest Tracker: latest download, upload, ping and when |
-| `paperless` | `url`, `key` (API token) | Documents, inbox |
-| `authentik` | `url`, `key` (API token), `insecure` | Active users, logins and failed logins in the last 24 hours; with an admin token also the version and outposts (one not seen for 5 minutes turns the tile red), each listed on large tiles |
-| `vaultwarden` | `url`, `adminToken` (optional), `insecure` | Up/down from `/alive`, response time and version; with the admin token also users, the share with 2FA and how many were active in 30 days |
-| `jellyfin` | `url`, `key` (API key) | Jellyfin or Emby: streams, movies, shows, episodes; who is watching what |
-| `plex` | `url`, `key` (X-Plex-Token) | Streams, transcodes, libraries; now playing |
-| `tautulli` | `url`, `key` | Streams, transcodes, bandwidth; now playing |
-| `arr` | `app` (`sonarr`, `radarr`, `lidarr`, `readarr`, `prowlarr`), `url`, `key` | Queue, missing, health issues (Prowlarr: indexers up); issues listed on large tiles |
-| `overseerr` | `url`, `key` | Overseerr or Jellyseerr: pending, processing, available and total requests |
-| `qbittorrent` | `url`, `username`, `password` | Download/upload speed, downloading, seeding, errors |
-| `transmission` | `url`, `username`, `password`, `rpcPath` | Download/upload speed, active and total torrents |
-| `sabnzbd` | `url`, `key` | Speed, queue, size left, time left (or paused) |
-| `frigate` | `url` | Cameras streaming, detector inference time, events today, uptime; per-camera fps |
-| `scrutiny` | `url` | Disks, failing disks, hottest disk; every disk on large tiles |
-| `gotify` | `url`, `key` (client token) | Apps, clients, recent messages |
-| `ntfy` | `url` | Messages sent and rate (from `/v1/stats`) |
-| `wireguard` | `url` (wg-easy), `password`, `username` (wg-easy 15+; empty for 14), `onlineMinutes` (default 3) | Connected peers (handshake within the last few minutes), enabled/total, traffic; each peer with when it was last seen. To reach services behind the VPN, see "Reaching services through WireGuard" |
-| `wgdashboard` | `url` (with WGDashboard's path prefix, if any), `key` (Settings → API Keys), `config` (one interface, e.g. `wg0`; default all), `insecure` | Connected peers, peers, interfaces up, traffic; every peer with its interface and when it was last seen on large tiles. Peer keys never leave the server |
-| `pelican` | `url` (panel), `key` (client API key, `ptlc_…`) | Game servers running/offline, CPU and memory; each server's state. Start, stop, restart and kill buttons (also works with Pterodactyl) |
-| `minecraft` | `host`, `edition` (`java`/`bedrock`), `port` | Players online/max, version, ping, the MOTD and who is online (Java). Talks the game's own status protocol: no plugin or query port needed |
-| `snmp` | `host`, `preset` (`system`, `interface`, `storage`, `printer`, `custom`), `interface`, `community`, `version` (`2c`/`1`), `oids` | Switches, routers, NAS, UPS and printers. system: uptime, CPU, name. interface: link state, in/out rate with sparklines, speed. storage: RAM and the fullest disk, every volume on large tiles. printer: supply levels. `oids` adds any value (`scale`, `rate: true` for counters, `format`, `warn`/`error`) |
+<!-- integrations:start (generated from src/integrations: npm run readme:integrations) -->
+| type | Fields | Shows | Status |
+| --- | --- | --- | --- |
+| `docker` | `container`, `host`, `updates` | Status and health, uptime, CPU, RAM; Image: update available when the registry has a newer image for the container's tag (checked every 6 hours through the Docker daemon, so private registries use its logins; images pinned by digest or built locally are skipped) | stable |
+| `portainer` | `url`, `key`, `env`, `insecure` | Running / stopped / total containers | stable |
+| `dockhand` | `url`, `token`, `env`, `insecure` | Running / stopped / unhealthy containers, stacks; start/stop/restart per container | stable |
+| `arcane` | `url`, `key`, `env`, `insecure` | Running / stopped / unhealthy containers, projects, image updates; start/stop/restart per container | stable |
+| `proxmox` | `url`, `username`, `password`, `node`, `insecure`, `backups`, `backupMaxAge` | VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU, memory, network and disk charts per guest. Actions: start, shut down, reboot, force stop, take snapshot (also: PVE) | stable |
+| `pbs` | `url`, `username`, `password`, `maxAge`, `insecure` | Fullest datastore, backup groups up to date, newest backup, failed tasks in the last day; every group's age on large tiles; datastores and failures on the service page (also: PBS) | stable |
+| `truenas` | `url`, `key`, `insecure` | Pool health and usage, alerts, uptime; pool list on large tiles (also: TrueNAS SCALE) | experimental |
+| `synology` | `url`, `username`, `password`, `insecure` | CPU, RAM, storage, volume status (also: DSM, NAS) | experimental |
+| `scrutiny` | `url`, `insecure` | Disks, failing disks, hottest disk; every disk on large tiles (also: S.M.A.R.T., Disks) | experimental |
+| `pihole` | `url`, `key`, `version`, `insecure` | Queries, blocked, % blocked, clients | stable |
+| `adguard` | `url`, `username`, `password`, `insecure` | Queries, blocked, % blocked, latency | stable |
+| `unifi` | `url`, `username`, `password`, `site`, `insecure` | Clients, devices online, WAN, latency (also: UniFi OS, UDM, Cloud Key) | stable |
+| `opnsense` | `url`, `username`, `password`, `wan`, `insecure` | CPU, WAN traffic totals, pending firmware updates (also: Firewall) | stable |
+| `pfsense` | `url`, `key`, `insecure` | CPU, RAM, disk, temperature, gateways up; gateway list on large tiles (also: Firewall) | stable |
+| `traefik` | `url`, `username`, `password`, `insecure` | Routers, services, middlewares, warnings and errors; routers with problems on large tiles (also: Reverse proxy) | stable |
+| `npm` | `url`, `username`, `password`, `certDays`, `insecure` | Proxy hosts enabled, redirects, certificates and how many expire soon; certificates by expiry on large tiles (also: NPM, Reverse proxy) | stable |
+| `tailscale` | `key`, `tailnet`, `expiryDays`, `url` | Devices online, node keys about to expire, client updates; device list on large tiles (also: Headscale, VPN) | stable |
+| `cloudflare` | `key`, `account`, `tunnel`, `zone`, `tunnels`, `url` | Tunnels: healthy tunnels, connections, edge locations. Website (zone ID): requests, cached share, threats, bandwidth and visitors over the last 24 hours, and the zone's status when it isn't active (also: Cloudflare Tunnel, cloudflared) | experimental |
+| `wireguard` | `url`, `username`, `password`, `onlineMinutes`, `insecure` | Connected peers (handshake within the last few minutes), enabled/total, traffic; each peer with when it was last seen (also: wg-easy, VPN) | stable |
+| `wgdashboard` | `url`, `key`, `config`, `insecure` | Connected peers, peers, interfaces up, traffic; every peer with its interface and when it was last seen on large tiles. Peer keys never leave the server (also: WireGuard, VPN) | stable |
+| `speedtest` | `url`, `key`, `version`, `insecure` | Latest download, upload, ping and when (also: Speedtest Tracker) | experimental |
+| `snmp` | `host`, `preset`, `interface`, `community`, `version`, `port`, `oids` | Switches, routers, NAS, UPS and printers. system: uptime, CPU, name. interface: link state, in/out rate with sparklines, speed. storage: RAM and the fullest disk, every volume on large tiles. printer: supply levels. Extra OIDs add any value (also: Switch, Router, UPS, Printer) | stable |
+| `uptimekuma` | `url`, `slug`, `insecure` | Monitors up/down, 24h uptime; monitor list on large tiles | experimental |
+| `prometheus` | `url`, `queries`, `targets`, `range`, `username`, `password`, `token`, `headers`, `insecure` | Your PromQL queries as values with thresholds and sparklines; scrape targets up/down (also: Thanos, Mimir, VictoriaMetrics, PromQL) | experimental |
+| `grafana` | `url`, `token`, `username`, `password`, `panels`, `insecure` | Firing and pending alerts, dashboards, health; panels embedded on the service page | experimental |
+| `glances` | `url`, `version`, `disks`, `chart`, `username`, `password`, `insecure` | CPU, RAM, fullest disk, temperature, load, uptime; CPU sparkline; disk list | experimental |
+| `netdata` | `url`, `chart`, `token`, `insecure` | CPU, RAM, load, active alarms; CPU sparkline; alarm list | experimental |
+| `metric` | `source`, `url`, `metrics`, `token`, `org`, `headers`, `insecure` | Any number from a JSON API (Beszel, Zabbix, scripts) or InfluxDB Flux queries (also: InfluxDB, Beszel, Zabbix, Flux) | stable |
+| `customapi` | `url`, `method`, `headers`, `body`, `mappings`, `insecure` | Any JSON values you map (also: JSON, REST) | stable |
+| `jellyfin` | `url`, `key`, `insecure` | Streams, movies, shows, episodes; who is watching what (also: Emby) | experimental |
+| `plex` | `url`, `key`, `insecure` | Streams, transcodes, libraries; now playing | experimental |
+| `tautulli` | `url`, `key`, `insecure` | Streams, transcodes, bandwidth; now playing (also: Plex stats) | experimental |
+| `overseerr` | `url`, `key`, `insecure` | Pending, processing, available and total requests (also: Jellyseerr, Seerr, Requests) | experimental |
+| `immich` | `url`, `key`, `insecure` | Photos, videos, storage, users (also: Photos) | experimental |
+| `arr` | `app`, `url`, `key`, `insecure` | Queue, missing, health issues (Prowlarr: indexers up); issues listed on large tiles (also: Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Servarr) | experimental |
+| `qbittorrent` | `url`, `username`, `password`, `insecure` | Download/upload speed, downloading, seeding, errors (also: Torrent) | experimental |
+| `transmission` | `url`, `username`, `password`, `rpcPath`, `insecure` | Download/upload speed, active and total torrents (also: Torrent) | experimental |
+| `sabnzbd` | `url`, `key`, `insecure` | Speed, queue, size left, time left (or paused) (also: Usenet, NZB) | experimental |
+| `homeassistant` | `url`, `token`, `entities`, `insecure`, `controls` | Those entities' states; without entities: lights and switches on, unavailable ones. Listed lights, switches, fans, input booleans and covers get a switch on the tile, scenes and scripts a run button (also: HA) | experimental |
+| `homeassistant-energy` | `url`, `token`, `entities`, `price`, `currency`, `insecure` | Today's consumption, solar production, grid in and out (kWh), the share of solar used at home and today's cost; power sensors (W) as they are now on large tiles (also: Solar, Energy dashboard) | experimental |
+| `frigate` | `url`, `insecure` | Cameras streaming, detector inference time, events today, uptime; per-camera fps (also: NVR, Cameras) | experimental |
+| `authentik` | `url`, `key`, `insecure` | Active users, logins and failed logins in the last 24 hours; with an admin token also the version and outposts (one not seen for 5 minutes turns the tile red), each listed on large tiles (also: SSO, Identity provider) | experimental |
+| `vaultwarden` | `url`, `adminToken`, `insecure` | Up/down, response time and version; with the admin token also users, the share with 2FA and how many were active in 30 days (also: Bitwarden, Passwords) | experimental |
+| `nextcloud` | `url`, `token`, `username`, `password`, `insecure` | Active users (24h), users, files, free space | experimental |
+| `paperless` | `url`, `key`, `insecure` | Documents, inbox (also: Paperless-ngx, Documents) | experimental |
+| `calendar` | `sources`, `days`, `timezone` | Upcoming events from iCal feeds, Sonarr and Radarr; more rows on bigger tiles (also: iCal, ICS, Sonarr, Radarr) | stable |
+| `rss` | `urls`, `limit` | Latest headlines (links) (also: Atom, News) | stable |
+| `gotify` | `url`, `key`, `insecure` | Apps, clients, recent messages (also: Notifications) | experimental |
+| `ntfy` | `url`, `insecure` | Messages sent and rate (also: Notifications) | experimental |
+| `finance` | `period`, `chart` | Dashboard's own finance tracker: totals, category donut or money flow, monthly bars, balance (by tile size) | stable |
+| `stocks` | `symbols` | Latest prices and the day's change of Yahoo Finance symbols, with sparklines (also: Yahoo Finance, Shares) | stable |
+| `firefly` | `url`, `token`, `currency`, `insecure` | This month's balance, spent, earned, net worth | experimental |
+| `ghostfolio` | `url`, `token`, `currency`, `insecure` | Net worth, today, total return | experimental |
+| `gitea` | `url`, `key`, `insecure` | Repositories, open issues and PRs, unread notifications, version (Gitea and Forgejo) (also: Forgejo, Git) | experimental |
+| `pelican` | `url`, `key`, `insecure` | Game servers running/offline, CPU and memory; each server's state. Start, stop, restart and kill buttons (also: Pterodactyl, Game servers) | experimental |
+| `minecraft` | `host`, `edition`, `port` | Players online/max, version, ping, the MOTD and who is online (Java). Talks the game's own status protocol: no plugin or query port needed (also: Java, Bedrock) | experimental |
+<!-- integrations:end -->
 
 **Prometheus:** each query should return a single value (wrap it in `sum()`, `avg()` or `max()`). It also works with Thanos, Mimir and VictoriaMetrics.
 
@@ -471,9 +474,9 @@ Without `mappings`, the widget shows the first few top-level values of the respo
 
 ### Adding an integration
 
-1. Create `src/integrations/<name>.ts` exporting an `Integration`: a zod `schema` plus `fetch(config)` that returns `{ fields, list? }`. Optionally add `actions` (`list` and `run`) for admin buttons; also add the type to `ACTION_TYPES`.
-2. Register it in `src/integrations/index.ts`.
-3. Describe its fields in `src/integrations/fields.ts` so it appears in the editor.
+1. Create `src/integrations/<name>.ts` exporting one `Integration` definition (see `src/integrations/types.ts`): its metadata (`label`, `category`, `description`, `icon`, `aliases`, `docs`, `detect`, `stability`), its editor `fields` (mark keys and passwords `secret: true`: that is what masks them for the editor), a zod `schema` (extend `httpSettings` from `common.ts` for `url` and `insecure`), and `fetch(config)` returning `{ fields, list? }`. Optionally add `actions` (`list` and `run`) for admin buttons.
+2. List it in `src/integrations/index.ts`, and run `npm run readme:integrations` to update the table above.
+3. Add its label and description to `src/i18n/fr/integrations.ts`.
 4. Add a fixture and a parser test, and a route in `scripts/mock-server.mjs` for the end-to-end tests.
 
 ## Status history and alerts

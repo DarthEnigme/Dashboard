@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Service account token (Administration → Service accounts), Viewer role is enough. */
   token: z.string().optional(),
   username: z.string().optional(),
   password: z.string().optional(),
-  insecure: z.boolean().optional(),
   /**
    * Panels to embed on the service page. Grafana must allow embedding (allow_embedding = true)
    * and the viewer's browser must be signed in to Grafana or anonymous access must be on.
@@ -66,6 +66,27 @@ export function panelUrl(base: string, p: z.infer<typeof schema>["panels"][numbe
 /** Grafana: alert counts (unified alerting), firing alerts, health; embedded panels on the service page. */
 export const grafana: Integration<typeof schema> = {
   type: "grafana",
+  label: msg("Grafana"),
+  category: "monitoring",
+  description: msg("Firing and pending alerts, dashboards, health; panels embedded on the service page"),
+  icon: "grafana",
+  docs: "https://grafana.com/docs/grafana/latest/developers/http_api/",
+  detect: { ports: [3000], images: ["grafana/grafana"], paths: ["/api/health"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://grafana:3000"),
+    { key: "token", label: "Service account token", secret: true, help: "Viewer role is enough. Without a token only health is shown." },
+    { key: "username", label: "Username", help: "Instead of a token: a Grafana user (basic auth)." },
+    { key: "password", label: "Password", secret: true },
+    {
+      key: "panels",
+      label: "Panels on the service page",
+      kind: "yaml",
+      placeholder: "- dashboard: rYdddlPWk   # dashboard UID\n  panel: 2\n  title: CPU\n  from: now-6h",
+      help: "Needs allow_embedding = true in grafana.ini; viewers must be signed in to Grafana (or anonymous access on).",
+    },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const headers: Record<string, string> = {};

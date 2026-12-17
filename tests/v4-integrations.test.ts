@@ -10,8 +10,7 @@ import { containerActions, containerTarget, parseContainers } from "@/integratio
 import { fromArcane, type ArcaneContainer } from "@/integrations/arcane";
 import { formatMetric, thresholdStatus } from "@/integrations/metrics";
 import { uptimeSeconds } from "@/info/glances";
-import { integrations } from "@/integrations";
-import { integrationFields } from "@/integrations/fields";
+import { getIntegration } from "@/integrations";
 import { infoProviders } from "@/info";
 import { infoFields } from "@/info/fields";
 import prom from "./fixtures/prometheus.json";
@@ -202,8 +201,8 @@ describe("docker managers", () => {
 describe("registry", () => {
   it("registers every new integration and describes its fields", () => {
     for (const t of ["prometheus", "grafana", "glances", "netdata", "metric", "dockhand", "arcane"]) {
-      expect(integrations[t]?.type).toBe(t);
-      expect(integrationFields[t]?.fields.length).toBeGreaterThan(0);
+      expect(getIntegration(t)?.type).toBe(t);
+      expect(getIntegration(t)?.fields.length).toBeGreaterThan(0);
     }
     for (const t of ["glances", "prometheus"]) {
       expect(infoProviders[t]?.type).toBe(t);
@@ -212,7 +211,7 @@ describe("registry", () => {
   });
 
   it("accepts the editor's string values in schemas", () => {
-    expect((integrations.glances.schema.parse({ url: "http://x:61208", version: "3" }) as { version: number }).version).toBe(3);
-    expect((integrations.arcane.schema.parse({ url: "http://x", key: "k", env: 2 }) as { env: string }).env).toBe("2");
+    expect((getIntegration("glances")?.schema.parse({ url: "http://x:61208", version: "3" }) as { version: number }).version).toBe(3);
+    expect((getIntegration("arcane")?.schema.parse({ url: "http://x", key: "k", env: 2 }) as { env: string }).env).toBe("2");
   });
 });

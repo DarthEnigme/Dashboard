@@ -2,12 +2,12 @@ import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes } from "./format";
+import { msg } from "@/i18n";
+import { count, httpSettings, urlField, selfSigned, keyField, loginFields } from "./common";
 
 // The media stack: Jellyfin/Emby, Plex, Tautulli, the *arr apps, Overseerr/Jellyseerr and the
 // download clients (qBittorrent, Transmission, SABnzbd).
 
-const base = z.object({ url: z.string().url(), insecure: z.boolean().optional() });
-const n = (v: number | undefined) => (v === undefined ? "–" : v.toLocaleString("en-US"));
 const rate = (bytesPerSec: number) => `${bytes(bytesPerSec)}/s`;
 
 // ---------- Jellyfin / Emby ----------
@@ -30,9 +30,9 @@ export function parseJellyfin(sessions: JellyfinSession[], counts: JellyfinCount
   return {
     fields: [
       { label: "Streams", value: playing.length, raw: playing.length },
-      { label: "Movies", value: n(counts.MovieCount) },
-      { label: "Shows", value: n(counts.SeriesCount) },
-      { label: "Episodes", value: n(counts.EpisodeCount) },
+      { label: "Movies", value: count(counts.MovieCount) },
+      { label: "Shows", value: count(counts.SeriesCount) },
+      { label: "Episodes", value: count(counts.EpisodeCount) },
     ],
     compactList: 2,
     list: playing.map((s) => ({
@@ -42,9 +42,22 @@ export function parseJellyfin(sessions: JellyfinSession[], counts: JellyfinCount
   };
 }
 
-const jellyfinSchema = base.extend({ key: z.string().min(1) });
+const jellyfinSchema = httpSettings.extend({ key: z.string().min(1) });
 export const jellyfin: Integration<typeof jellyfinSchema> = {
   type: "jellyfin",
+  label: msg("Jellyfin / Emby"),
+  category: "media",
+  description: msg("Streams, movies, shows, episodes; who is watching what"),
+  icon: "jellyfin",
+  aliases: ["Emby"],
+  docs: "https://api.jellyfin.org/",
+  detect: { ports: [8096], images: ["jellyfin/jellyfin", "emby/embyserver"], paths: ["/System/Info/Public"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://jellyfin:8096"),
+    keyField("API key", "Dashboard → API Keys."),
+    selfSigned(),
+  ],
   schema: jellyfinSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -85,9 +98,21 @@ export function parsePlex(s: PlexSessions, libs: PlexLibraries): WidgetResult {
   };
 }
 
-const plexSchema = base.extend({ key: z.string().min(1) });
+const plexSchema = httpSettings.extend({ key: z.string().min(1) });
 export const plex: Integration<typeof plexSchema> = {
   type: "plex",
+  label: msg("Plex"),
+  category: "media",
+  description: msg("Streams, transcodes, libraries; now playing"),
+  icon: "plex",
+  docs: "https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/",
+  detect: { ports: [32400], images: ["plexinc/pms-docker", "linuxserver/plex"], paths: ["/identity"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://plex:32400"),
+    keyField("X-Plex-Token"),
+    selfSigned(),
+  ],
   schema: plexSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -120,9 +145,22 @@ export function parseTautulli(a: TautulliActivity): WidgetResult {
   };
 }
 
-const tautulliSchema = base.extend({ key: z.string().min(1) });
+const tautulliSchema = httpSettings.extend({ key: z.string().min(1) });
 export const tautulli: Integration<typeof tautulliSchema> = {
   type: "tautulli",
+  label: msg("Tautulli"),
+  category: "media",
+  description: msg("Streams, transcodes, bandwidth; now playing"),
+  icon: "tautulli",
+  aliases: ["Plex stats"],
+  docs: "https://github.com/Tautulli/Tautulli/wiki/Tautulli-API-Reference",
+  detect: { ports: [8181], images: ["tautulli"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://tautulli:8181"),
+    keyField("API key"),
+    selfSigned(),
+  ],
   schema: tautulliSchema,
   async fetch(cfg) {
     const r = await httpJson<{ response: { result: string; data: TautulliActivity; message?: string } }>(
@@ -154,16 +192,30 @@ export function parseArr(app: ArrApp, health: ArrHealth[], queue?: number, missi
           { label: "Indexers", value: indexers ? `${indexers.total - indexers.failing} / ${indexers.total}` : "–", status: indexers?.failing ? "warn" : "ok" },
         ]
       : [
-          { label: "Queue", value: n(queue), raw: queue },
-          { label: "Missing", value: n(missing), raw: missing },
+          { label: "Queue", value: count(queue), raw: queue },
+          { label: "Missing", value: count(missing), raw: missing },
         ];
   fields.push({ label: "Health", value: issues.length ? `${issues.length} issue${issues.length > 1 ? "s" : ""}` : "ok", status: issues.some((h) => h.type === "error") ? "error" : issues.length ? "warn" : "ok" });
   return { fields, list: issues.map((h) => ({ label: h.source ?? h.type, value: h.message.slice(0, 70), status: h.type === "error" ? ("error" as const) : ("warn" as const) })) };
 }
 
-const arrSchema = base.extend({ app: z.enum(arrApps), key: z.string().min(1) });
+const arrSchema = httpSettings.extend({ app: z.enum(arrApps), key: z.string().min(1) });
 export const arr: Integration<typeof arrSchema> = {
   type: "arr",
+  label: msg("Sonarr / Radarr / Lidarr / Readarr / Prowlarr"),
+  category: "downloads",
+  description: msg("Queue, missing, health issues (Prowlarr: indexers up); issues listed on large tiles"),
+  icon: "sonarr",
+  aliases: ["Sonarr", "Radarr", "Lidarr", "Readarr", "Prowlarr", "Servarr"],
+  docs: "https://wiki.servarr.com/",
+  detect: { ports: [8989, 7878, 8686, 8787, 9696], images: ["sonarr", "radarr", "lidarr", "readarr", "prowlarr"] },
+  stability: "experimental",
+  fields: [
+    { key: "app", label: "App", kind: "select", options: ["sonarr", "radarr", "lidarr", "readarr", "prowlarr"], required: true },
+    urlField("http://sonarr:8989"),
+    keyField("API key", "Settings → General."),
+    selfSigned(),
+  ],
   schema: arrSchema,
   async fetch(cfg) {
     const b = `${trimSlash(cfg.url)}/api/${arrApi(cfg.app)}`;
@@ -200,9 +252,22 @@ export const parseSeerr = (c: SeerrCounts): WidgetField[] => [
   { label: "Total", value: c.total },
 ];
 
-const seerrSchema = base.extend({ key: z.string().min(1) });
+const seerrSchema = httpSettings.extend({ key: z.string().min(1) });
 export const overseerr: Integration<typeof seerrSchema> = {
   type: "overseerr",
+  label: msg("Overseerr / Jellyseerr"),
+  category: "media",
+  description: msg("Pending, processing, available and total requests"),
+  icon: "overseerr",
+  aliases: ["Jellyseerr", "Seerr", "Requests"],
+  docs: "https://api-docs.overseerr.dev/",
+  detect: { ports: [5055], images: ["overseerr", "jellyseerr"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://overseerr:5055"),
+    keyField("API key"),
+    selfSigned(),
+  ],
   schema: seerrSchema,
   async fetch(cfg) {
     return parseSeerr(await httpJson<SeerrCounts>(`${trimSlash(cfg.url)}/api/v1/request/count`, { insecure: cfg.insecure, headers: { "X-Api-Key": cfg.key } }));
@@ -230,10 +295,23 @@ export function parseQbittorrent(t: QbtTransfer, torrents: { state: string }[]):
   ];
 }
 
-const qbtSchema = base.extend({ username: z.string().optional(), password: z.string().optional() });
+const qbtSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional() });
 const qbtCookies = new Map<string, string>();
 export const qbittorrent: Integration<typeof qbtSchema> = {
   type: "qbittorrent",
+  label: msg("qBittorrent"),
+  category: "downloads",
+  description: msg("Download/upload speed, downloading, seeding, errors"),
+  icon: "qbittorrent",
+  aliases: ["Torrent"],
+  docs: "https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)",
+  detect: { ports: [8080], images: ["qbittorrent"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://qbittorrent:8080"),
+    ...loginFields(false),
+    selfSigned(),
+  ],
   schema: qbtSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -283,10 +361,24 @@ export const parseTransmission = (s: TransmissionStats): WidgetField[] => [
   { label: "Torrents", value: s.torrentCount },
 ];
 
-const transmissionSchema = base.extend({ username: z.string().optional(), password: z.string().optional(), rpcPath: z.string().default("/transmission/rpc") });
+const transmissionSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional(), rpcPath: z.string().default("/transmission/rpc") });
 const transmissionIds = new Map<string, string>();
 export const transmission: Integration<typeof transmissionSchema> = {
   type: "transmission",
+  label: msg("Transmission"),
+  category: "downloads",
+  description: msg("Download/upload speed, active and total torrents"),
+  icon: "transmission",
+  aliases: ["Torrent"],
+  docs: "https://github.com/transmission/transmission/blob/main/docs/rpc-spec.md",
+  detect: { ports: [9091], images: ["transmission"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://transmission:9091"),
+    ...loginFields(false),
+    { key: "rpcPath", label: "RPC path", placeholder: "/transmission/rpc" },
+    selfSigned(),
+  ],
   schema: transmissionSchema,
   async fetch(cfg) {
     const endpoint = `${trimSlash(cfg.url)}${cfg.rpcPath}`;
@@ -330,9 +422,22 @@ export const parseSabnzbd = (q: SabQueue): WidgetField[] => [
   { label: q.paused ? "Status" : "Time left", value: q.paused ? "paused" : q.noofslots ? q.timeleft : "–", status: q.paused ? "warn" : undefined },
 ];
 
-const sabSchema = base.extend({ key: z.string().min(1) });
+const sabSchema = httpSettings.extend({ key: z.string().min(1) });
 export const sabnzbd: Integration<typeof sabSchema> = {
   type: "sabnzbd",
+  label: msg("SABnzbd"),
+  category: "downloads",
+  description: msg("Speed, queue, size left, time left (or paused)"),
+  icon: "sabnzbd",
+  aliases: ["Usenet", "NZB"],
+  docs: "https://sabnzbd.org/wiki/configuration/4.3/api",
+  detect: { ports: [8080], images: ["sabnzbd"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://sabnzbd:8080"),
+    keyField("API key"),
+    selfSigned(),
+  ],
   schema: sabSchema,
   async fetch(cfg) {
     const r = await httpJson<{ queue: SabQueue }>(`${trimSlash(cfg.url)}/api?mode=queue&output=json&limit=1&apikey=${encodeURIComponent(cfg.key)}`, { insecure: cfg.insecure });

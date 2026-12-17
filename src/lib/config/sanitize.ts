@@ -11,7 +11,7 @@ import {
   type Visibility,
 } from "./schema";
 import { isPlaceholder } from "./env";
-import { ACTION_TYPES } from "@/integrations/fields";
+import { getIntegration } from "@/integrations";
 
 export interface ClientService {
   id: string;
@@ -110,7 +110,7 @@ export function sanitize(cfg: LoadedConfig, canSee: (v: Visibility) => boolean =
           ping: !!s.ping,
           size: s.size,
           widget: s.widget?.type,
-          actions: (s.widget && ACTION_TYPES.has(s.widget.type)) || s.wol ? true : undefined,
+          actions: (s.widget && getIntegration(s.widget.type)?.actions) || s.wol ? true : undefined,
           metrics: s.widget && (s.widget as { record?: unknown }).record === true ? true : undefined,
           source: s.source,
         })),

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { keyField } from "./common";
 
 const schema = z.object({
   /** API access token (admin console → Settings → Keys). */
@@ -52,6 +54,19 @@ export function parseTailscale(devices: TsDevice[], now: number, expiryDays: num
 
 export const tailscale: Integration<typeof schema> = {
   type: "tailscale",
+  label: msg("Tailscale"),
+  category: "network",
+  description: msg("Devices online, node keys about to expire, client updates; device list on large tiles"),
+  icon: "tailscale",
+  aliases: ["Headscale", "VPN"],
+  docs: "https://tailscale.com/api",
+  stability: "stable",
+  fields: [
+    keyField("API access token", "Admin console → Settings → Keys."),
+    { key: "tailnet", label: "Tailnet", placeholder: "- (the token's tailnet)" },
+    { key: "expiryDays", label: "Flag node keys expiring within (days)", kind: "number", placeholder: "14" },
+    { key: "url", label: "API URL", placeholder: "https://api.tailscale.com", help: "Only to go through a proxy, or for Headscale-compatible APIs." },
+  ],
   schema,
   async fetch(cfg) {
     const { devices } = await httpJson<{ devices: TsDevice[] }>(`${trimSlash(cfg.url)}/api/v2/tailnet/${encodeURIComponent(cfg.tailnet)}/devices?fields=all`, {

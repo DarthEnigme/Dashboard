@@ -2,16 +2,16 @@ import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, selfSigned } from "./common";
 
-const schema = z.object({
-  /** wg-easy's web UI. */
-  url: z.string().url(),
+/** `url`: wg-easy's web UI. */
+const schema = httpSettings.extend({
   password: z.string().min(1),
   /** wg-easy 15+: the admin username (Basic auth). Leave empty for wg-easy 14 (password only). */
   username: z.string().optional(),
   /** A peer counts as connected when its last handshake is this recent (WireGuard re-handshakes every 2 minutes). */
   onlineMinutes: z.coerce.number().min(1).default(3),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -80,6 +80,21 @@ async function clients(cfg: Cfg): Promise<WgClient[]> {
 /** WireGuard through wg-easy: connected peers, traffic, and when each peer was last seen. */
 export const wireguard: Integration<typeof schema> = {
   type: "wireguard",
+  label: msg("WireGuard (wg-easy)"),
+  category: "network",
+  description: msg("Connected peers (handshake within the last few minutes), enabled/total, traffic; each peer with when it was last seen"),
+  icon: "wireguard",
+  aliases: ["wg-easy", "VPN"],
+  docs: "https://github.com/wg-easy/wg-easy",
+  detect: { ports: [51821], images: ["wg-easy"] },
+  stability: "stable",
+  fields: [
+    { key: "url", label: "wg-easy URL", placeholder: "http://wg-easy:51821", required: true },
+    { key: "username", label: "Username", help: "wg-easy 15 and later. Leave empty for wg-easy 14 (password only)." },
+    { key: "password", label: "Password", secret: true, required: true },
+    { key: "onlineMinutes", label: "Connected = handshake within (minutes)", kind: "number", placeholder: "3" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     return parseWireguard(await clients(cfg), cfg.onlineMinutes);

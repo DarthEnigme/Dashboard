@@ -2,15 +2,15 @@ import { z } from "zod";
 import { httpJson } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
 const formats = ["text", "number", "percent", "bytes", "duration"] as const;
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   method: z.enum(["GET", "POST"]).default("GET"),
   headers: z.record(z.string(), z.string()).optional(),
   body: z.string().optional(),
-  insecure: z.boolean().optional(),
   mappings: z
     .array(
       z.object({
@@ -66,6 +66,26 @@ export function parseCustom(data: unknown, mappings: z.infer<typeof schema>["map
 
 export const customapi: Integration<typeof schema> = {
   type: "customapi",
+  label: msg("Custom JSON API"),
+  category: "monitoring",
+  description: msg("Any JSON values you map"),
+  icon: "mdi-api",
+  aliases: ["JSON", "REST"],
+  stability: "stable",
+  fields: [
+    urlField("http://service.local/api/stats"),
+    { key: "method", label: "Method", kind: "select", options: ["GET", "POST"] },
+    { key: "headers", label: "Headers", kind: "yaml", secret: true, placeholder: "Authorization: Bearer {{HOMEPAGE_VAR_TOKEN}}", help: "Header values are kept on the server." },
+    { key: "body", label: "Body (POST)", placeholder: '{"query": "..."}' },
+    {
+      key: "mappings",
+      label: "Fields",
+      kind: "yaml",
+      placeholder: "- label: Users\n  field: data.users.count\n  format: number   # text | number | percent | bytes | duration",
+      help: "Leave empty to show the first few values of the response.",
+    },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const data = await httpJson<unknown>(cfg.url, {

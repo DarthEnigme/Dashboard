@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** Login email and password of a Nginx Proxy Manager user. */
   username: z.string().min(1),
   password: z.string().min(1),
   /** Certificates expiring within this many days are flagged. */
   certDays: z.number().min(1).default(14),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -69,6 +69,21 @@ async function token(cfg: Cfg, fresh = false): Promise<string> {
 
 export const npm: Integration<typeof schema> = {
   type: "npm",
+  label: msg("Nginx Proxy Manager"),
+  category: "network",
+  description: msg("Proxy hosts enabled, redirects, certificates and how many expire soon; certificates by expiry on large tiles"),
+  icon: "nginx-proxy-manager",
+  aliases: ["NPM", "Reverse proxy"],
+  docs: "https://nginxproxymanager.com",
+  detect: { ports: [81], images: ["jc21/nginx-proxy-manager"] },
+  stability: "stable",
+  fields: [
+    urlField("http://npm:81"),
+    { key: "username", label: "Email", required: true },
+    { key: "password", label: "Password", secret: true, required: true },
+    { key: "certDays", label: "Flag certificates expiring within (days)", kind: "number", placeholder: "14" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const base = trimSlash(cfg.url);

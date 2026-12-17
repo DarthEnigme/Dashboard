@@ -2,13 +2,13 @@ import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, SeriesSet, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   username: z.string().min(1),
   password: z.string().min(1),
   node: z.string().optional(),
-  insecure: z.boolean().optional(),
   /** Look at backups (needs Datastore.Audit on the backup storages). */
   backups: z.boolean().default(true),
   /** A guest's newest backup older than this many days is flagged. */
@@ -243,6 +243,23 @@ const TARGET = /^([\w.-]+)\/(qemu|lxc)\/(\d+)$/;
 
 export const proxmox: Integration<typeof schema> = {
   type: "proxmox",
+  label: msg("Proxmox VE"),
+  category: "infrastructure",
+  description: msg("VMs and LXCs running, CPU, RAM, backups OK; guest list on large tiles. The service page adds each node (CPU, RAM, disk, uptime), storage pools, the newest backup per guest (stale, missing and failed ones flagged), and CPU, memory, network and disk charts per guest. Actions: start, shut down, reboot, force stop, take snapshot"),
+  icon: "proxmox",
+  aliases: ["PVE"],
+  docs: "https://pve.proxmox.com/wiki/Proxmox_VE_API",
+  detect: { ports: [8006], paths: ["/api2/json/version"] },
+  stability: "stable",
+  fields: [
+    urlField("https://pve.local:8006"),
+    { key: "username", label: "API token ID", placeholder: "api@pam!homepage", required: true },
+    { key: "password", label: "API token secret", secret: true, required: true },
+    { key: "node", label: "Node (optional)", placeholder: "pve" },
+    selfSigned(),
+    { key: "backups", label: "Show backups", kind: "boolean", default: true, help: "Needs Datastore.Audit on the backup storages." },
+    { key: "backupMaxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
+  ],
   schema,
   async fetch(cfg) {
     const data = await api<PveResource[]>(cfg, "/cluster/resources");

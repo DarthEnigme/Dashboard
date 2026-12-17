@@ -2,6 +2,8 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, pct } from "./format";
+import { msg } from "@/i18n";
+import { keyField } from "./common";
 
 const schema = z
   .object({
@@ -105,6 +107,21 @@ async function zoneTraffic(cfg: Cfg, zone: string, now = Date.now()): Promise<Wi
 
 export const cloudflare: Integration<typeof schema> = {
   type: "cloudflare",
+  label: msg("Cloudflare (tunnels, website traffic)"),
+  category: "network",
+  description: msg("Tunnels: healthy tunnels, connections, edge locations. Website (zone ID): requests, cached share, threats, bandwidth and visitors over the last 24 hours, and the zone's status when it isn't active"),
+  icon: "cloudflare",
+  aliases: ["Cloudflare Tunnel", "cloudflared"],
+  docs: "https://developers.cloudflare.com/api/",
+  stability: "experimental",
+  fields: [
+    keyField("API token", "Tunnels need Account → Cloudflare Tunnel → Read; website traffic needs Zone → Analytics → Read."),
+    { key: "account", label: "Account ID", help: "For tunnels." },
+    { key: "tunnel", label: "Only this tunnel", placeholder: "all tunnels" },
+    { key: "zone", label: "Zone ID", help: "A website's requests, cache rate, threats, bandwidth and visitors over 24 hours (Overview page of the domain, right column)." },
+    { key: "tunnels", label: "Show tunnels", kind: "boolean", default: true },
+    { key: "url", label: "API URL", placeholder: "https://api.cloudflare.com/client/v4", help: "Only to go through a proxy." },
+  ],
   schema,
   async fetch(cfg) {
     let tunnels: WidgetResult | undefined;

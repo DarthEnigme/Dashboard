@@ -2,13 +2,13 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** API token id, e.g. "page@pbs!dashboard" (needs Datastore.Audit and Sys.Audit). */
   username: z.string().min(1),
   password: z.string().min(1),
-  insecure: z.boolean().optional(),
   /** A backup group whose newest snapshot is older than this many days is flagged. */
   maxAge: z.number().min(0.1).default(2),
 });
@@ -90,6 +90,21 @@ const api = <T>(cfg: Config, path: string) =>
 
 export const pbs: Integration<typeof schema> = {
   type: "pbs",
+  label: msg("Proxmox Backup Server"),
+  category: "storage",
+  description: msg("Fullest datastore, backup groups up to date, newest backup, failed tasks in the last day; every group's age on large tiles; datastores and failures on the service page"),
+  icon: "proxmox",
+  aliases: ["PBS"],
+  docs: "https://pbs.proxmox.com/docs/",
+  detect: { ports: [8007], paths: ["/api2/json/version"] },
+  stability: "stable",
+  fields: [
+    urlField("https://pbs.local:8007"),
+    { key: "username", label: "API token ID", placeholder: "page@pbs!dashboard", required: true, help: "Needs Datastore.Audit and Sys.Audit." },
+    { key: "password", label: "API token secret", secret: true, required: true },
+    { key: "maxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const usage = await api<PbsUsage[]>(cfg, "/status/datastore-usage");

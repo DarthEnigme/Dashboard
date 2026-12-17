@@ -2,12 +2,12 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { loadStatus } from "./format";
+import { msg } from "@/i18n";
+import { applianceSettings, urlField, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = applianceSettings.extend({
   /** REST API package key (System → REST API → Keys). */
   key: z.string().min(1),
-  insecure: z.boolean().default(true),
 });
 
 export interface PfSystem {
@@ -44,6 +44,19 @@ export function parsePfsense(system: PfSystem, gateways: PfGateway[]): WidgetRes
 
 export const pfsense: Integration<typeof schema> = {
   type: "pfsense",
+  label: msg("pfSense (REST API package)"),
+  category: "network",
+  description: msg("CPU, RAM, disk, temperature, gateways up; gateway list on large tiles"),
+  icon: "pfsense",
+  aliases: ["Firewall"],
+  docs: "https://pfrest.org/",
+  detect: { ports: [443] },
+  stability: "stable",
+  fields: [
+    urlField("https://pfsense.local"),
+    keyField("API key", "System → REST API → Keys (package v2)."),
+    selfSigned(true),
+  ],
   schema,
   async fetch(cfg) {
     const base = trimSlash(cfg.url);

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult, WidgetSpark } from "./types";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned } from "./common";
 
 export const promQuerySchema = z.object({
   label: z.string(),
@@ -17,14 +19,13 @@ export const promQuerySchema = z.object({
 export type PromQuery = z.infer<typeof promQuerySchema>;
 
 export const promConnection = {
-  url: z.string().url(),
+  ...httpSettings.shape,
   username: z.string().optional(),
   password: z.string().optional(),
   /** Bearer token (e.g. Grafana Cloud / Mimir), instead of basic auth. */
   token: z.string().optional(),
   /** Extra headers, e.g. X-Scope-OrgID for Mimir/Thanos tenants. */
   headers: z.record(z.string(), z.string()).optional(),
-  insecure: z.boolean().optional(),
 };
 
 const schema = z.object({
@@ -126,9 +127,37 @@ export function promClient(cfg: { url: string; username?: string; password?: str
   };
 }
 
+const promQueriesPlaceholder =
+  '- label: CPU\n  query: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))\n  format: percent\n  warn: 75\n  error: 90\n  chart: true\n- label: Memory\n  query: sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)\n  format: bytes';
+
 /** Prometheus (or any PromQL API: Thanos, Mimir, VictoriaMetrics): your own queries as fields and sparklines. */
 export const prometheus: Integration<typeof schema> = {
   type: "prometheus",
+  label: msg("Prometheus (PromQL)"),
+  category: "monitoring",
+  description: msg("Your PromQL queries as values with thresholds and sparklines; scrape targets up/down"),
+  icon: "prometheus",
+  aliases: ["Thanos", "Mimir", "VictoriaMetrics", "PromQL"],
+  docs: "https://prometheus.io/docs/prometheus/latest/querying/api/",
+  detect: { ports: [9090, 8428], images: ["prom/prometheus", "victoriametrics/victoria-metrics", "thanos"], paths: ["/-/healthy"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://prometheus:9090", { help: "Also works with Thanos, Mimir and VictoriaMetrics." }),
+    {
+      key: "queries",
+      label: "Queries",
+      kind: "yaml",
+      placeholder: promQueriesPlaceholder,
+      help: "Each query should return one value. format: number, percent (0–100), ratio (0–1), bytes, bytesPerSec, duration. warn/error thresholds; chart: true draws a sparkline.",
+    },
+    { key: "targets", label: "Show scrape targets up/down", kind: "boolean" },
+    { key: "range", label: "Sparkline window", placeholder: "1h" },
+    { key: "username", label: "Username (basic auth)" },
+    { key: "password", label: "Password", secret: true },
+    { key: "token", label: "Bearer token", secret: true },
+    { key: "headers", label: "Headers", kind: "yaml", secret: true, placeholder: "X-Scope-OrgID: tenant-1" },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const client = promClient(cfg);

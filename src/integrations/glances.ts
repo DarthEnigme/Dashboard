@@ -2,14 +2,15 @@ import { z } from "zod";
 import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned, loginFields } from "./common";
 
 export const glancesConnection = {
-  url: z.string().url(),
+  ...httpSettings.shape,
   /** REST API version: 4 for Glances 4.x, 3 for 3.x. */
   version: z.coerce.number().int().min(3).max(4).default(4),
   username: z.string().optional(),
   password: z.string().optional(),
-  insecure: z.boolean().optional(),
 };
 
 const schema = z.object({
@@ -105,6 +106,21 @@ export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<t
 /** Glances: CPU, RAM, disk, temperature and load of any machine running `glances -w`. */
 export const glances: Integration<typeof schema> = {
   type: "glances",
+  label: msg("Glances"),
+  category: "monitoring",
+  description: msg("CPU, RAM, fullest disk, temperature, load, uptime; CPU sparkline; disk list"),
+  icon: "glances",
+  docs: "https://glances.readthedocs.io/en/latest/api.html",
+  detect: { ports: [61208], images: ["nicolargo/glances"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://server:61208"),
+    { key: "version", label: "API version", kind: "select", options: ["4", "3"], help: "4 for Glances 4.x, 3 for 3.x." },
+    { key: "disks", label: "Disks", kind: "list", placeholder: "/, /mnt/data", help: "Mount points to list (default: all)." },
+    { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
+    ...loginFields(false),
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     return parseGlances(await fetchGlances(cfg), cfg.disks);

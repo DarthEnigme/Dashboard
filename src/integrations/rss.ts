@@ -2,6 +2,7 @@ import { z } from "zod";
 import { XMLParser } from "fast-xml-parser";
 import { http } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
 
 const schema = z.object({
   urls: z.array(z.string().url()).min(1),
@@ -66,6 +67,16 @@ export function feedResult(items: FeedItem[], limit: number, now = Date.now()): 
 
 export const rss: Integration<typeof schema> = {
   type: "rss",
+  label: msg("RSS / Atom feed"),
+  category: "productivity",
+  description: msg("Latest headlines (links)"),
+  icon: "rss",
+  aliases: ["Atom", "News"],
+  stability: "stable",
+  fields: [
+    { key: "urls", label: "Feed URLs", kind: "list", required: true, placeholder: "https://example.com/feed.xml, https://…" },
+    { key: "limit", label: "Max items", kind: "number", placeholder: "10" },
+  ],
   schema,
   async fetch(cfg) {
     const feeds = await Promise.all(

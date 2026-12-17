@@ -8,7 +8,8 @@ import type { Bookmark, ConfigFile } from "@/lib/config/schema";
 import type { ClientConfig } from "@/lib/config/sanitize";
 import { baseCols, resolveTile } from "@/lib/config/tileSize";
 import { infoFields } from "@/info/fields";
-import { integrationFields, type FieldSpec } from "@/integrations/fields";
+import type { FieldSpec } from "@/integrations/fields";
+import { useIntegrations } from "./useIntegrations";
 import { Icon } from "../Icon";
 import { SortableList } from "./SortableList";
 import { FieldsDialog } from "./FieldsDialog";
@@ -101,6 +102,7 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
   const t = useT();
   const router = useRouter();
   const sizeLabel = useSizeLabel();
+  const integrations = useIntegrations();
   const [raw, setRaw] = useState<Raw>();
   const [loadError, setLoadError] = useState<string>();
   const [toast, setToast] = useState<Toast>();
@@ -299,7 +301,7 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
                           {s.widget && (
                             <span className="flex items-center gap-1">
                               <Puzzle className="h-3 w-3" />
-                              {integrationFields[s.widget.type]?.label ?? s.widget.type}
+                              {t(integrations?.get(s.widget.type)?.label ?? s.widget.type)}
                             </span>
                           )}
                         </div>

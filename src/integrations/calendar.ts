@@ -2,11 +2,13 @@ import { z } from "zod";
 import ical from "node-ical";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
+import { msg } from "@/i18n";
+import { httpSettings } from "./common";
 
 const source = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ical"), url: z.string().url(), name: z.string().optional(), insecure: z.boolean().optional() }),
-  z.object({ type: z.literal("sonarr"), url: z.string().url(), key: z.string().min(1), insecure: z.boolean().optional() }),
-  z.object({ type: z.literal("radarr"), url: z.string().url(), key: z.string().min(1), insecure: z.boolean().optional() }),
+  httpSettings.extend({ type: z.literal("ical"), name: z.string().optional() }),
+  httpSettings.extend({ type: z.literal("sonarr"), key: z.string().min(1) }),
+  httpSettings.extend({ type: z.literal("radarr"), key: z.string().min(1) }),
 ]);
 
 const schema = z.object({
@@ -95,6 +97,24 @@ export function calendarResult(items: CalendarItem[], now: Date, timeZone?: stri
 
 export const calendar: Integration<typeof schema> = {
   type: "calendar",
+  label: msg("Calendar"),
+  category: "productivity",
+  description: msg("Upcoming events from iCal feeds, Sonarr and Radarr; more rows on bigger tiles"),
+  icon: "mdi-calendar",
+  aliases: ["iCal", "ICS", "Sonarr", "Radarr"],
+  stability: "stable",
+  fields: [
+    {
+      key: "sources",
+      label: "Sources",
+      kind: "yaml",
+      required: true,
+      placeholder:
+        '- type: ical\n  url: https://calendar.example.com/family.ics\n- type: sonarr\n  url: http://sonarr:8989\n  key: "{{HOMEPAGE_VAR_SONARR_KEY}}"\n- type: radarr\n  url: http://radarr:7878\n  key: "{{HOMEPAGE_VAR_RADARR_KEY}}"',
+    },
+    { key: "days", label: "Days ahead", kind: "number", placeholder: "14" },
+    { key: "timezone", label: "Time zone", placeholder: "Europe/Paris" },
+  ],
   schema,
   async fetch(cfg) {
     const now = new Date();

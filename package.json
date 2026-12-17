@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
+    "readme:integrations": "vitest run tests/integrations-readme.test.ts",
     "mock": "node scripts/mock-server.mjs",
     "e2e": "playwright test",
     "e2e:visual": "playwright test visual",

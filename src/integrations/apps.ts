@@ -2,12 +2,12 @@ import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
+import { msg } from "@/i18n";
+import { count, httpSettings, urlField, selfSigned, keyField } from "./common";
 
 // Self-hosted apps with a small stats API: Immich, Nextcloud, Gitea/Forgejo, Speedtest Tracker,
 // Paperless-ngx and Authentik. Each has a pure parser (unit tested) and a thin fetch.
 
-const n = (v: number | undefined) => (v === undefined ? "–" : v.toLocaleString("en-US"));
-const base = z.object({ url: z.string().url(), insecure: z.boolean().optional() });
 
 // ---------- Immich ----------
 
@@ -19,15 +19,28 @@ export interface ImmichStats {
 }
 
 export const parseImmich = (s: ImmichStats): WidgetField[] => [
-  { label: "Photos", value: n(s.photos), raw: s.photos },
-  { label: "Videos", value: n(s.videos), raw: s.videos },
+  { label: "Photos", value: count(s.photos), raw: s.photos },
+  { label: "Videos", value: count(s.videos), raw: s.videos },
   { label: "Storage", value: bytes(s.usage), raw: s.usage },
   ...(s.usageByUser ? [{ label: "Users", value: s.usageByUser.length }] : []),
 ];
 
-const immichSchema = base.extend({ key: z.string().min(1) });
+const immichSchema = httpSettings.extend({ key: z.string().min(1) });
 export const immich: Integration<typeof immichSchema> = {
   type: "immich",
+  label: msg("Immich"),
+  category: "media",
+  description: msg("Photos, videos, storage, users"),
+  icon: "immich",
+  aliases: ["Photos"],
+  docs: "https://immich.app/docs/api",
+  detect: { ports: [2283], images: ["immich-app/immich-server"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://immich:2283"),
+    keyField("API key (admin)"),
+    selfSigned(),
+  ],
   schema: immichSchema,
   async fetch(cfg) {
     return parseImmich(await httpJson<ImmichStats>(`${trimSlash(cfg.url)}/api/server/statistics`, { insecure: cfg.insecure, headers: { "x-api-key": cfg.key } }));
@@ -48,14 +61,14 @@ export interface NextcloudInfo {
 export function parseNextcloud(info: NextcloudInfo): WidgetField[] {
   const d = info.ocs.data;
   return [
-    { label: "Active 24h", value: n(d.activeUsers?.last24hours), raw: d.activeUsers?.last24hours },
-    { label: "Users", value: n(d.nextcloud?.storage?.num_users) },
-    { label: "Files", value: n(d.nextcloud?.storage?.num_files), raw: d.nextcloud?.storage?.num_files },
+    { label: "Active 24h", value: count(d.activeUsers?.last24hours), raw: d.activeUsers?.last24hours },
+    { label: "Users", value: count(d.nextcloud?.storage?.num_users) },
+    { label: "Files", value: count(d.nextcloud?.storage?.num_files), raw: d.nextcloud?.storage?.num_files },
     { label: "Free", value: d.nextcloud?.system?.freespace === undefined ? "–" : bytes(d.nextcloud.system.freespace), raw: d.nextcloud?.system?.freespace },
   ];
 }
 
-const nextcloudSchema = base.extend({
+const nextcloudSchema = httpSettings.extend({
   /** Server info token (occ config:app:set serverinfo token --value …), or an admin login. */
   token: z.string().optional(),
   username: z.string().optional(),
@@ -63,6 +76,20 @@ const nextcloudSchema = base.extend({
 });
 export const nextcloud: Integration<typeof nextcloudSchema> = {
   type: "nextcloud",
+  label: msg("Nextcloud"),
+  category: "productivity",
+  description: msg("Active users (24h), users, files, free space"),
+  icon: "nextcloud",
+  docs: "https://github.com/nextcloud/serverinfo",
+  detect: { ports: [443, 80], images: ["nextcloud"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://cloud.example.com"),
+    { key: "token", label: "Server info token", secret: true, help: "occ config:app:set serverinfo token --value <token>. Or use an admin login below." },
+    { key: "username", label: "Admin username" },
+    { key: "password", label: "App password", secret: true },
+    selfSigned(),
+  ],
   schema: nextcloudSchema,
   async fetch(cfg) {
     const headers: Record<string, string> = { "OCS-APIRequest": "true" };
@@ -84,9 +111,22 @@ export function parseGitea(repos: number, notifications: number, openIssues: num
   ];
 }
 
-const giteaSchema = base.extend({ key: z.string().min(1) });
+const giteaSchema = httpSettings.extend({ key: z.string().min(1) });
 export const gitea: Integration<typeof giteaSchema> = {
   type: "gitea",
+  label: msg("Gitea / Forgejo"),
+  category: "dev",
+  description: msg("Repositories, open issues and PRs, unread notifications, version (Gitea and Forgejo)"),
+  icon: "gitea",
+  aliases: ["Forgejo", "Git"],
+  docs: "https://docs.gitea.com/development/api-usage",
+  detect: { ports: [3000], images: ["gitea/gitea", "forgejo/forgejo"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://git.example.com"),
+    keyField("Access token", "Settings → Applications (read scopes are enough)."),
+    selfSigned(),
+  ],
   schema: giteaSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -136,9 +176,23 @@ export function parseSpeedtest(r: SpeedtestResult, now: number): WidgetField[] {
   ];
 }
 
-const speedtestSchema = base.extend({ key: z.string().optional(), version: z.coerce.number().int().min(0).max(1).default(1) });
+const speedtestSchema = httpSettings.extend({ key: z.string().optional(), version: z.coerce.number().int().min(0).max(1).default(1) });
 export const speedtest: Integration<typeof speedtestSchema> = {
   type: "speedtest",
+  label: msg("Speedtest Tracker"),
+  category: "network",
+  description: msg("Latest download, upload, ping and when"),
+  icon: "speedtest-tracker",
+  aliases: ["Speedtest Tracker"],
+  docs: "https://docs.speedtest-tracker.dev/",
+  detect: { ports: [8080, 80], images: ["speedtest-tracker"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://speedtest:8080"),
+    { key: "key", label: "API token", secret: true, help: "Needed for v0.20+ (version 1)." },
+    { key: "version", label: "API version", kind: "select", options: ["1", "0"], placeholder: "1" },
+    selfSigned(),
+  ],
   schema: speedtestSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -160,13 +214,26 @@ export interface PaperlessStats {
 }
 
 export const parsePaperless = (s: PaperlessStats): WidgetField[] => [
-  { label: "Documents", value: n(s.documents_total), raw: s.documents_total },
-  { label: "Inbox", value: n(s.documents_inbox ?? 0), raw: s.documents_inbox ?? 0, status: s.documents_inbox ? "warn" : "ok" },
+  { label: "Documents", value: count(s.documents_total), raw: s.documents_total },
+  { label: "Inbox", value: count(s.documents_inbox ?? 0), raw: s.documents_inbox ?? 0, status: s.documents_inbox ? "warn" : "ok" },
 ];
 
-const paperlessSchema = base.extend({ key: z.string().min(1) });
+const paperlessSchema = httpSettings.extend({ key: z.string().min(1) });
 export const paperless: Integration<typeof paperlessSchema> = {
   type: "paperless",
+  label: msg("Paperless-ngx"),
+  category: "productivity",
+  description: msg("Documents, inbox"),
+  icon: "paperless-ngx",
+  aliases: ["Paperless-ngx", "Documents"],
+  docs: "https://docs.paperless-ngx.com/api/",
+  detect: { ports: [8000], images: ["paperless-ngx/paperless-ngx"] },
+  stability: "experimental",
+  fields: [
+    urlField("http://paperless:8000"),
+    keyField("API token"),
+    selfSigned(),
+  ],
   schema: paperlessSchema,
   async fetch(cfg) {
     return parsePaperless(await httpJson<PaperlessStats>(`${trimSlash(cfg.url)}/api/statistics/`, { insecure: cfg.insecure, headers: { Authorization: `Token ${cfg.key}` } }));
@@ -205,9 +272,22 @@ export function parseAuthentik(users: number, logins: number, failed: number, ex
   };
 }
 
-const authentikSchema = base.extend({ key: z.string().min(1) });
+const authentikSchema = httpSettings.extend({ key: z.string().min(1) });
 export const authentik: Integration<typeof authentikSchema> = {
   type: "authentik",
+  label: msg("Authentik"),
+  category: "security",
+  description: msg("Active users, logins and failed logins in the last 24 hours; with an admin token also the version and outposts (one not seen for 5 minutes turns the tile red), each listed on large tiles"),
+  icon: "authentik",
+  aliases: ["SSO", "Identity provider"],
+  docs: "https://docs.goauthentik.io/developer-docs/api/",
+  detect: { ports: [9000, 9443], images: ["goauthentik/server"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://auth.example.com"),
+    keyField("API token", "Outposts and version need a token of a user who may see them (admin)."),
+    selfSigned(),
+  ],
   schema: authentikSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);
@@ -267,9 +347,27 @@ export function parseVaultwarden(r: { up: boolean; latencyMs: number; version?: 
   };
 }
 
-const vaultwardenSchema = base.extend({ adminToken: z.string().min(1).optional() });
+const vaultwardenSchema = httpSettings.extend({ adminToken: z.string().min(1).optional() });
 export const vaultwarden: Integration<typeof vaultwardenSchema> = {
   type: "vaultwarden",
+  label: msg("Vaultwarden"),
+  category: "security",
+  description: msg("Up/down, response time and version; with the admin token also users, the share with 2FA and how many were active in 30 days"),
+  icon: "vaultwarden",
+  aliases: ["Bitwarden", "Passwords"],
+  docs: "https://github.com/dani-garcia/vaultwarden/wiki",
+  detect: { ports: [80], images: ["vaultwarden/server"], paths: ["/alive"] },
+  stability: "experimental",
+  fields: [
+    urlField("https://vault.example.com"),
+    {
+      key: "adminToken",
+      label: "Admin token (optional)",
+      secret: true,
+      help: "The ADMIN_TOKEN (the plain one, not its hash). Adds users, 2FA and activity. Only use it on a private network.",
+    },
+    selfSigned(),
+  ],
   schema: vaultwardenSchema,
   async fetch(cfg) {
     const b = trimSlash(cfg.url);

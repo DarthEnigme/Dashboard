@@ -2,14 +2,14 @@ import { z } from "zod";
 import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration } from "./types";
 import { actionDone, containerActions, containerTarget, parseContainers, type ContainerSummary } from "./containers";
+import { msg } from "@/i18n";
+import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
-const schema = z.object({
-  url: z.string().url(),
+const schema = httpSettings.extend({
   /** API key (Settings → API Keys); sent as X-Api-Key. */
   key: z.string().min(1),
   /** Environment id ("0" is the local Docker host). */
   env: z.union([z.string(), z.number()]).transform(String).default("0"),
-  insecure: z.boolean().optional(),
 });
 type Cfg = z.infer<typeof schema>;
 
@@ -50,6 +50,18 @@ const listContainers = (cfg: Cfg) => client(cfg).get<ArcaneContainer[]>("contain
 /** Arcane (getarcane.app): containers running/stopped/unhealthy, projects, image updates, and per-container actions. */
 export const arcane: Integration<typeof schema> = {
   type: "arcane",
+  label: msg("Arcane"),
+  category: "infrastructure",
+  description: msg("Running / stopped / unhealthy containers, projects, image updates; start/stop/restart per container"),
+  icon: "mdi-docker",
+  detect: { ports: [3552], images: ["arcane"] },
+  stability: "stable",
+  fields: [
+    urlField("http://arcane:3552"),
+    keyField("API key", "Settings → API Keys."),
+    { key: "env", label: "Environment ID", placeholder: "0", help: "0 is the local Docker host." },
+    selfSigned(),
+  ],
   schema,
   async fetch(cfg) {
     const [containers, projects] = await Promise.all([
