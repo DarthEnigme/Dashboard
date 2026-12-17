@@ -12,13 +12,14 @@ describe("picking an integration in the service form", () => {
       name: "Sonarr",
       href: "http://nas:8989",
       icon: "sonarr",
-      widget: { type: "arr", url: "http://nas:8989" },
+      widget: { type: "arr", app: "sonarr", url: "http://nas:8989" },
     });
   });
 
   it("keeps what is already there", () => {
     const s = { name: "Shows", href: "http://nas:8989", icon: "mdi-tv" };
-    expect(withIntegration(s, "arr", info("arr"), { type: "arr", url: "http://other:8989", key: "k" }, en)).toEqual({ ...s, widget: { type: "arr", url: "http://other:8989", key: "k" } });
+    const saved = { type: "arr", app: "radarr", url: "http://other:7878", key: "k" };
+    expect(withIntegration(s, "arr", info("arr"), saved, en)).toEqual({ ...s, widget: saved });
   });
 
   it("brings back the saved settings only for the saved type, and clears for none", () => {

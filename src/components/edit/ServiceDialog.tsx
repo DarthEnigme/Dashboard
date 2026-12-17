@@ -214,7 +214,7 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
         )}
         {widgetSpec?.docs && (
           <a href={widgetSpec.docs} target="_blank" rel="noreferrer" className="-mt-2 flex w-fit items-center gap-1 text-xs text-accent hover:underline">
-            {t("{name} API docs", { name: t(widgetSpec.label) })} <ExternalLink className="h-3 w-3" aria-hidden />
+            {t("API docs")} <ExternalLink className="h-3 w-3" aria-hidden />
           </a>
         )}
         {widgetSpec?.fields.map((f) => (

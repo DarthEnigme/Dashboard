@@ -53,11 +53,12 @@ function reasonText(r: Reason, t: T): string {
   }
 }
 
-function sectionsFor(query: string, list: IntegrationInfo[], suggested: Suggestion[], recent: string[], t: T): Section[] {
+function sectionsFor(query: string, list: IntegrationInfo[], suggested: Suggestion[], recent: string[], value: string, t: T): Section[] {
   const get = (type: string) => list.find((i) => i.type === type);
   const row = (section: string) => (info: IntegrationInfo): Option => ({ section, type: info.type, info });
   if (query.trim()) return [{ id: "results", options: search(query, list, t).map(row("results")) }];
-  const picks = suggested.slice(0, 3).flatMap((s) => (get(s.type) ? [{ section: "suggested", type: s.type, info: get(s.type), reason: s.reason }] : []));
+  // Suggestions are for choosing: the current integration isn't one (its own icon and name would put it first).
+  const picks = suggested.filter((s) => s.type !== value).slice(0, 3).flatMap((s) => (get(s.type) ? [{ section: "suggested", type: s.type, info: get(s.type), reason: s.reason }] : []));
   const recents = recent.filter((r) => !picks.some((p) => p.type === r)).flatMap((r) => (get(r) ? [row("recent")(get(r)!)] : []));
   return [
     { id: "suggested", title: msg("Suggested"), options: picks },
@@ -87,13 +88,17 @@ export function IntegrationPicker({ value, onChange, catalog, suggested }: Props
   useEffect(() => setRecent(readRecent()), []);
 
   const list = useMemo(() => catalog?.list ?? [], [catalog]);
-  const sections = useMemo(() => sectionsFor(query, list, suggested, recent, t), [query, list, suggested, recent, t]);
+  const sections = useMemo(() => sectionsFor(query, list, suggested, recent, value, t), [query, list, suggested, recent, value, t]);
   const options = sections.flatMap((s) => s.options);
   const optionId = (o: Option) => `${id}-${o.section}-${o.type || "none"}`;
   const chosen = catalog?.get(value);
   const shown = value ? (chosen ? t(chosen.label) : `${value} ${catalog ? t("(unknown)") : ""}`.trim()) : "";
   const found = options.filter((o) => o.type).length;
 
+  // The picker sits low in a scrolling dialog: bring the whole list into view when it opens.
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   useEffect(() => {
     if (open) listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
@@ -242,7 +247,7 @@ function OptionRow(props: { id: string; index: number; option: Option; active: b
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm">
-          <span className="truncate">{info ? t(info.label) : t("None")}</span>
+          <span className="min-w-0 truncate">{info ? t(info.label) : t("None")}</span>
           {info?.stability === "experimental" && <span className="shrink-0 rounded-full bg-track px-1.5 py-px text-[10px] text-muted">{t("experimental")}</span>}
           {props.selected && <span className="shrink-0 text-[10px] font-medium text-accent">{t("current")}</span>}
         </span>

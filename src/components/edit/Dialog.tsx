@@ -66,8 +66,9 @@ export function Dialog({ title, onClose, onSubmit, submitLabel, error, busy, chi
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
-        // Header and buttons stay put; long forms scroll in between.
-        className="glass glass-lens relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-3xl p-6"
+        // Header and buttons stay put; long forms scroll in between. min-w-0: long unwrapped text
+        // (truncated rows) must not widen the dialog past a phone's screen.
+        className="glass glass-lens relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg min-w-0 flex-col rounded-3xl p-6"
         style={{ background: "var(--dialog)" }}
       >
         <div className="mb-5 flex shrink-0 items-center justify-between">

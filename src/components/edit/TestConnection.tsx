@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, PlugZap } from "lucide-react";
 import type { FailureKind } from "@/lib/integrationTest";
 import { msg } from "@/i18n";
@@ -44,6 +44,12 @@ export function TestConnection({ widget, saved, name, onInvalid }: Props) {
     }
   };
 
+  // The answer shows below the button, often past the dialog's fold.
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state && !("busy" in state)) answer.current?.scrollIntoView({ block: "nearest" });
+  }, [state]);
+
   const outcome = state && "outcome" in state ? state.outcome : undefined;
   return (
     <div className="flex flex-col gap-2">
@@ -56,7 +62,7 @@ export function TestConnection({ widget, saved, name, onInvalid }: Props) {
         {state && "busy" in state ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
         {t("Test connection")}
       </button>
-      <div role="status" aria-live="polite" className="flex flex-col gap-2 empty:hidden">
+      <div ref={answer} role="status" aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {outcome?.ok && (
           <>
             <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--ok)]">

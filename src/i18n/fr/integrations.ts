@@ -153,7 +153,7 @@ export const integrations: Record<string, string> = {
   Suggested: "Suggérées",
   current: "actuelle",
   experimental: "expérimentale",
-  "{name} API docs": "Documentation de l’API {name}",
+  "API docs": "Documentation de l’API",
   "{n} integration": "{n} intégration",
   "{n} integrations": "{n} intégrations",
   "“{word}” in the link": "« {word} » dans le lien",

@@ -328,6 +328,8 @@ When no icon is set or it fails to load, the tile shows the service's initials.
 
 ## Integrations
 
+In the editor, the **Integration** field searches this list by name, alias and category, and suggests integrations from the service's link and Docker image (see [Editing in the browser](#editing-in-the-browser)).
+
 Integrations marked **experimental** (in the table below and in the editor) were written from the API docs and tested on recorded responses, not yet against a live server. They may show empty or wrong fields after an upstream change; please open an issue with the service's version. The stable ones run against real servers.
 
 <!-- integrations:start (generated from src/integrations: npm run readme:integrations) -->
@@ -474,7 +476,7 @@ Without `mappings`, the widget shows the first few top-level values of the respo
 
 ### Adding an integration
 
-1. Create `src/integrations/<name>.ts` exporting one `Integration` definition (see `src/integrations/types.ts`): its metadata (`label`, `category`, `description`, `icon`, `aliases`, `docs`, `detect`, `stability`), its editor `fields` (mark keys and passwords `secret: true`: that is what masks them for the editor), a zod `schema` (extend `httpSettings` from `common.ts` for `url` and `insecure`), and `fetch(config)` returning `{ fields, list? }`. Talk to the service through `connect(config, { auth })` from `client.ts` (API-key header, bearer, basic or a login session; it renews an expired session once and explains failures). Optionally add `actions` (`list` and `run`) for admin buttons.
+1. Create `src/integrations/<name>.ts` exporting one `Integration` definition (see `src/integrations/types.ts`): its metadata (`label`, `category`, `description`, `icon`, `aliases`, `docs`, `detect`, `stability`; the editor's search and suggestions read `aliases` and `detect` through `src/integrations/catalog.ts`), its editor `fields` (mark keys and passwords `secret: true`: that is what masks them for the editor), a zod `schema` (extend `httpSettings` from `common.ts` for `url` and `insecure`), and `fetch(config)` returning `{ fields, list? }`. Talk to the service through `connect(config, { auth })` from `client.ts` (API-key header, bearer, basic or a login session; it renews an expired session once and explains failures). Optionally add `actions` (`list` and `run`) for admin buttons.
 2. List it in `src/integrations/index.ts`, and run `npm run readme:integrations` to update the table above.
 3. Add its label and description to `src/i18n/fr/integrations.ts`.
 4. Add a fixture and a parser test, and a route in `scripts/mock-server.mjs` for the end-to-end tests.
@@ -690,7 +692,7 @@ labels:
   dashboard.widget.url: http://jellyfin:8096/System/Info/Public
 ```
 
-Discovered services join a YAML group with the same name, or get a new group. They're shown read-only in the editor.
+Discovered services join a YAML group with the same name, or get a new group. They're shown read-only in the editor. A container without `dashboard.widget.type` whose image matches an integration (`lscr.io/linuxserver/sonarr`, `jellyfin/jellyfin`…) gets a proposal there, with the labels to add ready to copy; nothing changes until you add them.
 
 ## Install as an app
 
@@ -802,6 +804,12 @@ Click the pencil next to the search box. You can:
 - With the keyboard: on a tile, press Space or Enter to pick it up, the arrow keys to move it, then Space or Enter to drop it. On its corner, the arrow keys resize it (Shift for bigger steps). Escape cancels a move or a resize.
 - On phones tiles fill the width: you can still move them, and resize them on a wider screen.
 - On touch screens, press and hold a tile briefly to start moving it, so a swipe still scrolls the page.
+
+**Adding a service and its integration:**
+- The **Integration** field is a search box: type a product (`sonarr`, `emby`, `forgejo`), a category (`downloads`, `network`) or words from what the tile shows. Arrow keys move through the results, `Enter` picks, `Esc` closes the list. With nothing typed it lists **Suggested** integrations (from the service's link, name and icon, and the image of a matching Docker container), the ones you **recently used**, then every integration by category.
+- Picking one fills in what is already known: the service's link becomes its URL, and an empty name and icon come from the integration. Under the API key field is where to find it; a link opens the service's API docs.
+- **Test connection** runs the integration once with the settings in the form, before saving, and shows the fields the tile would show, or what went wrong (wrong key, untrusted certificate, unreachable, not this service's API, no answer). Saved secrets stay on the server: testing an existing service uses its stored key without sending it to the browser.
+- **Save** checks the settings against the integration's own rules and marks the fields at fault.
 
 Each change is validated and written straight to the YAML file; comments on untouched entries are preserved. The editor is only downloaded when you open it. Only admins can edit; set `editing: false` to turn the editor off entirely.
 
@@ -1051,6 +1059,8 @@ Yahoo's endpoints are unofficial: Dashboard keeps the last answer to every reque
 
 - `Ctrl/⌘ K`: command palette, on every page. Fuzzy-search services, bookmarks, tabs, Finance and every settings section; `Enter` opens, `⇧ Enter` opens a service's details page.
   - Admins can also run container and VM actions (type the service name, pick "Actions for…", confirm with `Enter`), switch the theme, mode and glow, or open the editor.
+  - Editors can add a service from there: `add sonarr` (or just `sonarr`) offers **Add Sonarr / Radarr…**, which opens the editor's new-service dialog with that integration chosen.
+  - Services are also found by their integration's name, aliases and category: `sonarr` or `downloads` finds your Sonarr tile whatever you called it.
   - Recently used entries are listed first.
 - `m`: open or close the monitoring panel. The pulse button in the header does the same. It shows every checked service, down ones first, with latency, 24-hour uptime, how long an outage has lasted and why, and certificates about to expire. Filter by down/up or by name; click one for its details page.
 - `/`: focus the filter
