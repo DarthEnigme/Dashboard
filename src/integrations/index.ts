@@ -67,21 +67,10 @@ const byType = new Map(integrationList.map((i) => [i.type, i]));
 export const getIntegration = (type: string): Integration | undefined => byType.get(type);
 
 /** The browser's view of an integration: its metadata, no code. */
-export function integrationInfo(i: Integration): IntegrationInfo {
-  return {
-    type: i.type,
-    label: i.label,
-    category: i.category,
-    description: i.description,
-    icon: i.icon,
-    aliases: i.aliases,
-    docs: i.docs,
-    detect: i.detect,
-    stability: i.stability,
-    fields: i.fields,
-    hasActions: !!i.actions,
-    keyHint: i.fields.find((f) => f.secret)?.help,
-  };
+// The code and schema stay on the server.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function integrationInfo({ schema: _schema, fetch: _fetch, series: _series, actions, ...meta }: Integration): IntegrationInfo {
+  return { ...meta, hasActions: !!actions, keyHint: meta.fields.find((f) => f.secret)?.help };
 }
 
 /** Every integration's info, in catalog order (served at /api/integrations). */

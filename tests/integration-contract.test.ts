@@ -81,6 +81,13 @@ describe.each(integrationList.map((i) => [i.type, i] as const))("%s", (type, i) 
   });
 });
 
+describe("catalog order", () => {
+  it("groups integrations by category, in the order of CATEGORIES", () => {
+    const order = integrationList.map((i) => CATEGORIES.indexOf(i.category));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});
+
 describe("parser test allowlist", () => {
   it("only lists integrations that still lack one", () => {
     expect([...WITHOUT_PARSER_TEST].filter((t) => !getIntegration(t) || hasParserTest(getIntegration(t)!))).toEqual([]);

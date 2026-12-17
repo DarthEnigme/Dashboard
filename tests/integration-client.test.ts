@@ -63,8 +63,8 @@ describe("integration HTTP client", () => {
     await Promise.all([c.json("/data"), c.json("/data")]);
     expect(logins - before).toBe(1); // concurrent requests share one login
     valid = new Set(); // the service forgot its sessions
-    expect(await c.json("/data")).toEqual({ ok: true });
-    expect(logins - before).toBe(2);
+    expect(await Promise.all([c.json("/data"), c.json("/data")])).toEqual([{ ok: true }, { ok: true }]);
+    expect(logins - before).toBe(2); // both refused requests share one new login
     // A new client for the same URL and key shares the session.
     expect(await connect({ url: base }, { session }).json("/data")).toEqual({ ok: true });
     expect(logins - before).toBe(2);
@@ -72,8 +72,10 @@ describe("integration HTTP client", () => {
 
   it("logs in again when the session's time is up, and puts its query on the URL", async () => {
     let n = 0;
-    const c = connect({ url: base }, { session: { key: `q-${Math.random()}`, login: async () => ({ query: { _sid: `q${++n}` }, expiresAt: Date.now() - 1 }) } });
+    const c = connect({ url: base }, { session: { key: `q-${Math.random()}`, login: async () => ({ query: { _sid: `q${++n}` }, expiresAt: Date.now() + 30 }) } });
     expect((await c.json<{ query: Record<string, string> }>("/echo")).query._sid).toBe("q1");
+    expect((await c.json<{ query: Record<string, string> }>("/echo")).query._sid).toBe("q1");
+    await new Promise((r) => setTimeout(r, 40));
     expect((await c.json<{ query: Record<string, string> }>("/echo")).query._sid).toBe("q2");
   });
 

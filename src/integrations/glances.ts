@@ -3,7 +3,7 @@ import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
-import { httpSettings, urlField, selfSigned, loginFields } from "./common";
+import { httpSettings, urlField, selfSigned, optionalLogin } from "./common";
 
 export const glancesConnection = {
   ...httpSettings.shape,
@@ -117,7 +117,7 @@ export const glances: Integration<typeof schema> = {
     { key: "version", label: "API version", kind: "select", options: ["4", "3"], help: "4 for Glances 4.x, 3 for 3.x." },
     { key: "disks", label: "Disks", kind: "list", placeholder: "/, /mnt/data", help: "Mount points to list (default: all)." },
     { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
-    ...loginFields(false),
+    ...optionalLogin,
     selfSigned(),
   ],
   schema,

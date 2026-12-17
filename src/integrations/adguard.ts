@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Integration, WidgetField } from "./types";
 import { msg } from "@/i18n";
 import { connect } from "./client";
-import { httpSettings, urlField, selfSigned, loginFields } from "./common";
+import { httpSettings, urlField, selfSigned, optionalLogin } from "./common";
 
 const schema = httpSettings.extend({
   username: z.string().optional(),
@@ -39,7 +39,7 @@ export const adguard: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("http://adguard.local:3000"),
-    ...loginFields(false),
+    ...optionalLogin,
     selfSigned(),
   ],
   schema,

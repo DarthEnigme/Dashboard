@@ -3,7 +3,7 @@ import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
-import { count, httpSettings, urlField, selfSigned, keyField, loginFields } from "./common";
+import { count, httpSettings, urlField, selfSigned, keyField, optionalLogin } from "./common";
 
 // The media stack: Jellyfin/Emby, Plex, Tautulli, the *arr apps, Overseerr/Jellyseerr and the
 // download clients (qBittorrent, Transmission, SABnzbd).
@@ -77,14 +77,14 @@ export interface PlexLibraries {
 
 export function parsePlex(s: PlexSessions, libs: PlexLibraries): WidgetResult {
   const dirs = libs.MediaContainer.Directory ?? [];
-  const count = (t: string) => dirs.filter((d) => d.type === t).length;
+  const ofType = (t: string) => dirs.filter((d) => d.type === t).length;
   const items = s.MediaContainer.Metadata ?? [];
   return {
     fields: [
       { label: "Streams", value: s.MediaContainer.size, raw: s.MediaContainer.size },
       { label: "Transcodes", value: items.filter((m) => m.TranscodeSession).length },
       { label: "Libraries", value: dirs.length },
-      { label: "Movie libs", value: count("movie") },
+      { label: "Movie libs", value: ofType("movie") },
     ],
     compactList: 2,
     list: items.map((m) => ({
@@ -302,7 +302,7 @@ export const qbittorrent: Integration<typeof qbtSchema> = {
   stability: "experimental",
   fields: [
     urlField("http://qbittorrent:8080"),
-    ...loginFields(false),
+    ...optionalLogin,
     selfSigned(),
   ],
   schema: qbtSchema,
@@ -361,7 +361,7 @@ export const transmission: Integration<typeof transmissionSchema> = {
   stability: "experimental",
   fields: [
     urlField("http://transmission:9091"),
-    ...loginFields(false),
+    ...optionalLogin,
     { key: "rpcPath", label: "RPC path", placeholder: "/transmission/rpc" },
     selfSigned(),
   ],

@@ -6,9 +6,8 @@ import { http, readJson, requestError, statusError, trimSlash, type HttpOptions 
 // keeps login sessions and renews them once when they expire, and turns failures into messages a
 // person can act on (wrong key, untrusted certificate, unreachable, not JSON).
 
-/** Credentials sent with every request. A kind whose secret is empty sends nothing (optional logins). */
+/** Credentials sent with every request (none: leave `auth` out). A kind whose secret is empty sends nothing (optional logins). */
 export type Auth =
-  | { kind: "none" }
   /** An API key in a header of the service's choosing (X-Api-Key, X-Emby-Token…). */
   | { kind: "header"; name: string; value: string | undefined }
   /** Authorization: `<scheme> <token>`; scheme "Bearer" unless the service wants "Token" or "token". */
@@ -47,7 +46,8 @@ export interface ClientOptions {
   timeoutMs?: number;
 }
 
-export interface RequestInit extends Omit<HttpOptions, "insecure" | "body"> {
+export interface RequestOptions extends Omit<HttpOptions, "insecure" | "body" | "headers"> {
+  headers?: Record<string, string>;
   body?: string;
   /** A JSON body (sets Content-Type). */
   json?: unknown;
@@ -59,13 +59,13 @@ export interface HttpClient {
   /** Full URL of `path` (relative to the service's URL, or absolute). */
   url(path: string): string;
   /** The answer with any status; only "no answer" throws (an HttpError for refused, timeout, certificate). */
-  fetch(path: string, init?: RequestInit): Promise<Response>;
+  fetch(path: string, init?: RequestOptions): Promise<Response>;
   /** A 2xx answer, body unread (for its headers); anything else throws an HttpError. */
-  ok(path: string, init?: RequestInit): Promise<Response>;
+  ok(path: string, init?: RequestOptions): Promise<Response>;
   /** The JSON body of a 2xx answer; anything else throws an HttpError. */
-  json<T>(path: string, init?: RequestInit): Promise<T>;
+  json<T>(path: string, init?: RequestOptions): Promise<T>;
   /** The text body of a 2xx answer. */
-  text(path: string, init?: RequestInit): Promise<string>;
+  text(path: string, init?: RequestOptions): Promise<string>;
 }
 
 /** Logins in progress or done, by URL and session key. */
@@ -85,15 +85,15 @@ const authHeaders = (auth: Auth | undefined): Record<string, string> => {
 };
 
 /** Body and Content-Type of a request. */
-function encode({ json, form, body }: RequestInit): { body?: string; type?: string } {
+function encode({ json, form, body }: RequestOptions): { body?: string; type?: string } {
   if (json !== undefined) return { body: JSON.stringify(json), type: "application/json" };
   if (form) return { body: new URLSearchParams(form).toString(), type: "application/x-www-form-urlencoded" };
   return { body };
 }
 
 /** json() and text() on top of a way to send: a non-2xx answer becomes an HttpError. */
-function withBodies(host: string, url: (path: string) => string, send: (path: string, init: RequestInit) => Promise<Response>): HttpClient {
-  const ok = async (path: string, init: RequestInit = {}) => {
+function withBodies(host: string, url: (path: string) => string, send: (path: string, init: RequestOptions) => Promise<Response>): HttpClient {
+  const ok = async (path: string, init: RequestOptions = {}) => {
     const res = await send(path, init);
     if (!res.ok) {
       await res.body?.cancel();
@@ -105,8 +105,8 @@ function withBodies(host: string, url: (path: string) => string, send: (path: st
     url,
     fetch: (path, init = {}) => send(path, init),
     ok,
-    json: async <T,>(path: string, init: RequestInit = {}) =>
-      readJson<T>(await ok(path, { ...init, headers: { Accept: "application/json", ...(init.headers as Record<string, string> | undefined) } }), host),
+    json: async <T,>(path: string, init: RequestOptions = {}) =>
+      readJson<T>(await ok(path, { ...init, headers: { Accept: "application/json", ...init.headers } }), host),
     text: async (path, init) => (await ok(path, init)).text(),
   };
 }
@@ -121,14 +121,14 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
     for (const [k, v] of Object.entries(grant?.query ?? {})) u.searchParams.set(k, v);
     return u.toString();
   };
-  const send = (path: string, init: RequestInit, grant?: SessionGrant) => {
+  const send = (path: string, init: RequestOptions, grant?: SessionGrant) => {
     const { json, form, body, headers, ...rest } = init;
     const encoded = encode({ json, form, body });
     return http(url(path, grant), {
       timeoutMs: opts.timeoutMs,
       ...rest,
       body: encoded.body,
-      headers: { ...fixed, ...grant?.headers, ...(encoded.type ? { "Content-Type": encoded.type } : {}), ...(headers as Record<string, string> | undefined) },
+      headers: { ...fixed, ...grant?.headers, ...(encoded.type ? { "Content-Type": encoded.type } : {}), ...headers },
       insecure: settings.insecure,
     }).catch((e) => {
       throw requestError(e, host);
@@ -141,9 +141,10 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
   const cacheKey = `${base}|${session.key}`;
   const expired = session.expired ?? ((r: Response) => r.status === 401);
 
-  const grant = (fresh: boolean): Promise<SessionGrant> => {
-    const hit = sessions.get(cacheKey);
-    if (hit && !fresh) return hit.then((g) => (g.expiresAt !== undefined && g.expiresAt <= Date.now() ? grant(true) : g));
+  /** Log in again in place of `stale`, unless another request already did. */
+  const renew = (stale: Promise<SessionGrant> | undefined): Promise<SessionGrant> => {
+    const current = sessions.get(cacheKey);
+    if (current && current !== stale) return current;
     const login = session.login(plain);
     sessions.set(cacheKey, login);
     // A failed login isn't kept: the next request tries again.
@@ -152,11 +153,19 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
     });
     return login;
   };
+  /** The session to use now, and the promise it came from (to renew exactly that one). */
+  const current = async (): Promise<[Promise<SessionGrant>, SessionGrant]> => {
+    let p = sessions.get(cacheKey) ?? renew(undefined);
+    let g = await p;
+    if (g.expiresAt !== undefined && g.expiresAt <= Date.now()) g = await (p = renew(p));
+    return [p, g];
+  };
 
   return withBodies(host, (p) => url(p), async (path, init) => {
-    const res = await send(path, init, await grant(false));
+    const [used, grant] = await current();
+    const res = await send(path, init, grant);
     if (!(await expired(res))) return res;
     await res.body?.cancel();
-    return send(path, init, await grant(true));
+    return send(path, init, await renew(used));
   });
 }

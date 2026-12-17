@@ -17,12 +17,12 @@ export const urlField = (placeholder: string, more: Partial<FieldSpec> = {}): Fi
 export const selfSigned = (byDefault = false): FieldSpec => ({ key: "insecure", label: "Allow self-signed TLS", kind: "boolean", ...(byDefault ? { default: true } : {}) });
 
 /** A required secret under `key`; `help` says where to get it. */
-export const keyField = (label: string, help?: string, more: Partial<FieldSpec> = {}): FieldSpec => ({ key: "key", label, secret: true, required: true, ...(help ? { help } : {}), ...more });
+export const keyField = (label: string, help?: string): FieldSpec => ({ key: "key", label, secret: true, required: true, ...(help ? { help } : {}) });
 
-/** Username and password; required unless the service can run without them. */
-export const loginFields = (required: boolean, usernameLabel = "Username", passwordLabel = "Password"): FieldSpec[] => [
-  { key: "username", label: usernameLabel, ...(required ? { required } : {}) },
-  { key: "password", label: passwordLabel, secret: true, ...(required ? { required } : {}) },
+/** Username and password, for services that can also run without a login. */
+export const optionalLogin: FieldSpec[] = [
+  { key: "username", label: "Username" },
+  { key: "password", label: "Password", secret: true },
 ];
 
 /** A count for a tile, "–" when the service didn't say. */
