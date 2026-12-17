@@ -612,7 +612,6 @@ export const core: Record<string, string> = {
   "Start, stop, restart": "Démarrer, arrêter, redémarrer",
   "Status check": "Vérification de statut",
   "Status check interval (seconds)": "Intervalle des vérifications de statut (secondes)",
-  "Status check on": "Vérification de statut sur",
   "Status check: {field} is required": "Vérification de statut : {field} est obligatoire",
   "Status details": "Détails du statut",
   "Status history and where to send alerts when a service goes down.": "Historique des statuts et destination des alertes quand un service tombe.",
@@ -666,16 +665,23 @@ export const core: Record<string, string> = {
   "Three-letter code used for totals and charts.": "Code à trois lettres utilisé pour les totaux et graphiques.",
   Thunderstorm: "Orage",
   "Tile size": "Taille de la tuile",
-  // Tile sizes (editor view and resize handle)
-  "Tile sizes": "Tailles des tuiles",
+  // Layout editor: moving and resizing tiles
   "Resize {name}": "Redimensionner {name}",
   "Reset sizes": "Réinitialiser les tailles",
   "{cols} col × fit": "{cols} col. × ajustée",
   "{cols} col × {height} px": "{cols} col. × {height} px",
   "+{n} more": "+{n} de plus",
   "Custom (from resizing)": "Personnalisée (redimensionnée)",
-  "Drag a tile's corner to resize it. Double-click the corner to fit the height to the content. With the keyboard: focus the corner, then use the arrow keys.":
-    "Faites glisser le coin d’une tuile pour la redimensionner. Double-cliquez sur le coin pour ajuster la hauteur au contenu. Au clavier : placez le focus sur le coin, puis utilisez les flèches.",
+  "Drag a tile to move it, or its corner to resize it. Double-click the corner to fit the height to the content. With the keyboard: on a tile, press Space, then the arrow keys to move it; on its corner, the arrow keys resize it.":
+    "Faites glisser une tuile pour la déplacer, ou son coin pour la redimensionner. Double-cliquez sur le coin pour ajuster la hauteur au contenu. Au clavier : sur une tuile, appuyez sur Espace, puis sur les flèches pour la déplacer ; sur son coin, les flèches la redimensionnent.",
+  "To pick up an item, press Space or Enter. Use the arrow keys to move it, then Space or Enter to drop it, or Escape to cancel.":
+    "Pour saisir un élément, appuyez sur Espace ou Entrée. Déplacez-le avec les flèches, puis déposez-le avec Espace ou Entrée, ou annulez avec Échap.",
+  "Move {name}": "Déplacer {name}",
+  "Picked up {name}.": "{name} saisi.",
+  "Dropped {name}.": "{name} déposé.",
+  "Moving {name} was cancelled.": "Déplacement de {name} annulé.",
+  "{name}: position {n} of {total}.": "{name} : position {n} sur {total}.",
+  "{name}: {group}, position {n} of {total}.": "{name} : {group}, position {n} sur {total}.",
   "Tiles fill the width on phones. Widen the window to resize them.":
     "Sur téléphone, les tuiles occupent toute la largeur. Agrandissez la fenêtre pour les redimensionner.",
   "Time range": "Période",
@@ -750,8 +756,8 @@ export const core: Record<string, string> = {
   "Where the money came from and where it went": "D’où vient l’argent et où il est allé",
   Who: "Qui",
   "Who can see the dashboard and how people sign in.": "Qui peut voir le tableau de bord et comment se connecter.",
-  "wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner under Tile sizes in the editor.":
-    "wide = deux fois plus large, tall = avec graphique de latence et listes, large = les deux. Pour toute autre taille, faites glisser le coin de la tuile dans Tailles des tuiles, dans l’éditeur.",
+  "wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner in the editor's layout.":
+    "wide = deux fois plus large, tall = avec graphique de latence et listes, large = les deux. Pour toute autre taille, faites glisser le coin de la tuile dans la disposition de l’éditeur.",
   Widget: "Widget",
   "Widget refresh (seconds)": "Actualisation des widgets (secondes)",
   "You're on the latest version": "Vous avez la dernière version",
