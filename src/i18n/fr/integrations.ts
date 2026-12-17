@@ -54,6 +54,16 @@ export const integrations: Record<string, string> = {
   "pfSense (REST API package)": "pfSense (paquet REST API)",
   qBittorrent: "qBittorrent",
 
+  // Categories (Monitoring, Security, Finance and Games are shared with other apps)
+  Development: "Développement",
+  Downloads: "Téléchargements",
+  Infrastructure: "Infrastructure",
+  Media: "Médias",
+  Network: "Réseau",
+  Productivity: "Productivité",
+  "Smart home": "Maison connectée",
+  Storage: "Stockage",
+
   // What each tile shows
   "Active users (24h), users, files, free space": "Utilisateurs actifs (24 h), utilisateurs, fichiers, espace libre",
   "Active users, logins and failed logins in the last 24 hours; with an admin token also the version and outposts (one not seen for 5 minutes turns the tile red), each listed on large tiles":
