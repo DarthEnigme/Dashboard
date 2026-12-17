@@ -4,6 +4,9 @@ import { readConfig, setSetting, shot } from "./helpers";
 /** Ctrl+K, retried until the page has hydrated and the palette shows. */
 async function openPalette(page: Page) {
   const dialog = page.getByRole("dialog", { name: "Command palette" });
+  // Some commands keep the palette open a moment to show their result, then close it.
+  // Wait for that, or the closing palette passes for the one just opened.
+  await expect(dialog).toBeHidden();
   await expect(async () => {
     if (!(await dialog.isVisible())) await page.keyboard.press("Control+k");
     await expect(dialog).toBeVisible({ timeout: 1000 });
