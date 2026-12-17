@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoDash mockup test</title>
+<style>
+  @font-face { font-family: "Inter Var"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
+  :root { color-scheme: dark; --ease: cubic-bezier(0.77, 0, 0.175, 1); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-rows: auto 1fr; background: #0b0b14; color: #f4f4f5; font: 14px/1.4 "Inter Var", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid rgb(255 255 255 / 0.1); flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 0.9375rem; font-weight: 650; }
+  nav { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.06); }
+  nav button { border: 0; background: none; color: rgb(244 244 245 / 0.7); font: 500 0.8125rem "Inter Var", sans-serif; height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, color 150ms ease; }
+  nav button:active { transform: scale(0.97); }
+  nav button[aria-pressed="true"] { background: #7c3aed; color: #fff; }
+  @media (hover: hover) { nav button:not([aria-pressed="true"]):hover { color: #fff; background: rgb(255 255 255 / 0.08); } }
+  nav button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+  .note { color: rgb(244 244 245 / 0.66); font-size: 0.8125rem; flex: 1; min-width: 240px; }
+  select { background: rgb(255 255 255 / 0.06); color: inherit; border: 1px solid rgb(255 255 255 / 0.13); border-radius: 8px; height: 30px; padding: 0 8px; font: inherit; }
+  a { color: #c4b5fd; }
+  main { display: grid; place-items: start center; overflow: auto; padding: 16px; }
+  .frame { width: var(--w, 100%); height: 100%; min-height: 900px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 12px; overflow: hidden; background: #0b0b14; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  img { width: 100%; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NanoDash mockup test</h1>
+  <nav aria-label="Version">
+    <button data-src="before.png" aria-pressed="false">Before</button>
+    <button data-src="stage1-impeccable.html" aria-pressed="false">1 · Impeccable</button>
+    <button data-src="stage2-better-interface.html" aria-pressed="false">2 · Better Interface</button>
+    <button data-src="stage3-emil.html" aria-pressed="false">3 · Emil Kowalski</button>
+    <button data-src="stage4-resize.html" aria-pressed="false">4 · Free tile sizes</button>
+    <button data-src="theme-demo.html" aria-pressed="true">5 · Themes</button>
+  </nav>
+  <label>Width <select id="w"><option value="100%">Full</option><option value="1280px">1280</option><option value="768px">768</option><option value="390px">390 (phone)</option><option value="320px">320</option></select></label>
+  <p class="note" id="note"></p>
+</header>
+<main><div class="frame" id="frame"></div></main>
+<script>
+const notes = {
+  "before.png": "The current app (docs/screenshot.png).",
+  "stage1-impeccable.html": "Same frosted-glass identity. One info strip instead of three boxes, stat dividers instead of boxes inside boxes, a group header that counts the down monitor, tabular numbers, and the Kuma tile edged red.",
+  "stage2-better-interface.html": "Accessibility and layout fixes: focus ring on the search field, warning icons alongside the colored values, stat labels that wrap instead of cutting off, tabs as links, a main landmark and skip link, an empty state with an action, 16px input on phones.",
+  "theme-demo.html": "Pick a theme in the dock at the bottom (or press [ and ] to step through them) and a mode: Dark, Light or System. Each theme brings its colours, card style, gradient and accent in both modes; the gradient is exact in the mode it was designed for and softened in the other. Try another card style, switch the theme's accent off, or show only the background.",
+  "stage4-resize.html": "Click the pencil to edit the layout, then drag any tile's bottom-right corner. Width snaps to 12 columns, height to 8px steps, and the other tiles move out of the way. Tiles fit their content by default, so small ones stack (see NodeFR-2). Double-click a corner to fit the height again. Arrow keys work on a focused corner (Shift for bigger steps, Backspace to fit, Escape cancels a drag).",
+  "stage3-emil.html": "Try it: press buttons (they scale to 0.97), switch tabs (the active pill slides via clip-path), hover the toolbar (the first tooltip waits, the next ones appear instantly), open the ⋯ menu on Proxmox or Flaky (it scales from the trigger corner, arrow keys move between items), choose Restart (a toast appears), press / to jump to search, click anywhere on a tile."
+};
+const frame = document.getElementById("frame"), note = document.getElementById("note");
+function show(src) {
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-pressed", b.dataset.src === src));
+  frame.innerHTML = src.endsWith(".png") ? `<img src="${src}" alt="Current NanoDash home screen">` : `<iframe src="${src}" title="${src}"></iframe>`;
+  note.textContent = notes[src];
+  history.replaceState(null, "", "#" + src);
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.src)));
+document.getElementById("w").addEventListener("change", e => frame.style.setProperty("--w", e.target.value));
+show(location.hash.slice(1) || "theme-demo.html");
+</script>
+</body>
+</html>

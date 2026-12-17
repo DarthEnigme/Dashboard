@@ -135,7 +135,7 @@ At the last commit:
 | Settings schema | `src/lib/config/schema.ts` |
 | Theme and mode pickers | `src/components/settings/LookPickers.tsx` |
 | Background drawing | `src/components/Background.tsx` |
-| Mockups and theme demo | `C:\Users\Lucas\AppData\Local\Temp\claude\s\465241960894\scratchpad\nanodash-mockup\` |
+| Mockups and theme demo | `docs/mockups/` |
 
 The mockups live in a temporary folder that can be cleared. Copy that folder somewhere permanent to keep them:
 

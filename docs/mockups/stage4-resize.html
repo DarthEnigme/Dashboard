@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoDash mockup · Stage 4 · Free tile sizes</title>
+<style>
+@font-face { font-family: "Inter Var"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --accent: #7c3aed;
+  --accent-strong: #a78bfa;
+  --fg: #f4f4f5;
+  --fg-muted: rgb(244 244 245 / 0.66);
+  --fg-faint: rgb(244 244 245 / 0.5);
+  --glass: rgb(255 255 255 / 0.07);
+  --glass-hover: rgb(255 255 255 / 0.1);
+  --glass-border: rgb(255 255 255 / 0.13);
+  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-shadow: 0 12px 36px -14px rgb(0 0 0 / 0.6);
+  --hairline: rgb(255 255 255 / 0.08);
+  --track: rgb(255 255 255 / 0.1);
+  --page: #0b0b14;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --err: #fb7185;
+  --r-tile: 16px;
+  --r-control: 999px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Inter Var", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  color: var(--fg);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.45;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 18% 8%, rgb(124 58 237 / 0.55), transparent 70%),
+    radial-gradient(45% 50% at 62% 48%, rgb(16 185 129 / 0.22), transparent 70%),
+    radial-gradient(50% 55% at 95% 95%, rgb(20 184 166 / 0.28), transparent 70%);
+}
+::selection { background: color-mix(in oklab, var(--accent) 45%, transparent); }
+:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.page { max-width: 1240px; margin: 0 auto; padding: 48px 32px 64px; }
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border-radius: var(--r-tile);
+}
+
+.skip { position: absolute; inset-inline-start: 16px; top: -48px; padding: 8px 14px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.875rem; text-decoration: none; z-index: 10; }
+.skip:focus { top: 12px; }
+main:focus { outline: none; }
+
+/* Header */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.brand h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.brand p { margin: 4px 0 0; color: var(--fg-muted); font-size: 0.9375rem; }
+.toolbar { display: flex; gap: 8px; align-items: center; }
+.search {
+  display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 8px 0 14px;
+  border-radius: var(--r-control); color: var(--fg-muted); font-size: 0.875rem;
+}
+.search:focus-within { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--fg); font: inherit; outline: none; }
+.search input::placeholder { color: var(--fg-faint); }
+kbd {
+  font: 500 0.75rem/1 "Inter Var", sans-serif; color: var(--fg-muted);
+  border: 1px solid var(--glass-border); border-radius: 6px; padding: 4px 6px;
+}
+.icon-btn {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: var(--r-control); color: var(--fg); cursor: pointer; position: relative;
+}
+
+.icon-btn .badge { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-strong); box-shadow: 0 0 0 2px var(--page); }
+.avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); font-weight: 600; font-size: 0.875rem; border: 0; color: #fff; cursor: pointer; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Info strip: one surface instead of three mismatched boxes */
+.info {
+  margin-top: 32px; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  padding: 16px 24px; gap: 32px;
+}
+.info > * + * { border-inline-start: 1px solid var(--hairline); padding-inline-start: 32px; }
+.clock .greet { color: var(--fg-muted); font-size: 0.8125rem; }
+.clock .time { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
+.clock .time strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; }
+.clock .time span { color: var(--fg-muted); font-size: 0.875rem; }
+.meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 24px; align-items: center; }
+.meter .row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; }
+.meter .row span { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-muted); }
+.meter .row svg.i { width: 14px; height: 14px; }
+.meter .row b { font-weight: 600; }
+.bar { height: 4px; border-radius: 4px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); }
+.bar i.warn { background: var(--warn); }
+.uptime-host { color: var(--fg-muted); font-size: 0.8125rem; white-space: nowrap; }
+.cluster { display: flex; gap: 24px; align-items: center; }
+.cluster .label { font-size: 0.8125rem; color: var(--fg-muted); }
+.cluster dl { display: flex; gap: 20px; margin: 0; }
+.cluster dt { font-size: 0.75rem; color: var(--fg-muted); }
+.cluster dd { margin: 0; font-size: 1.125rem; font-weight: 650; }
+.cluster dd.warn { color: var(--warn); }
+
+/* Tabs */
+.tabs { position: relative; margin-top: 32px; display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--r-control); }
+.tabs a {
+  display: inline-flex; align-items: center; text-decoration: none;
+  border: 0; background: none; color: var(--fg-muted); font: 500 0.875rem "Inter Var", sans-serif;
+  height: 34px; padding: 0 16px; border-radius: var(--r-control); cursor: pointer;
+}
+
+.tabs a[aria-current="page"] { color: var(--fg); }
+
+@media (hover: hover) {
+  .icon-btn:hover { background: var(--glass-hover); }
+  .tabs a:hover { color: var(--fg); background: var(--glass-hover); }
+  .more:hover { background: var(--glass-hover); color: var(--fg); }
+  .tile-head h3 a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: from-font; }
+}
+
+/* Group */
+.group { margin-top: 40px; }
+.group-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px 4px; }
+.group-head h2 { margin: 0; font-size: 0.9375rem; font-weight: 650; letter-spacing: -0.01em; }
+.group-head .count { color: var(--fg-muted); font-size: 0.8125rem; }
+.group-head .count b { color: var(--err); font-weight: 600; }
+
+.grid {
+  --unit: 8px; --gap: 16px;
+  display: grid; grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr));
+  grid-auto-rows: var(--unit); column-gap: var(--gap); row-gap: 0; grid-auto-flow: row dense;
+  position: relative;
+}
+.grid > .tile { align-self: start; overflow: hidden; }
+.grid > .tile > * { flex-shrink: 0; }
+.grid > .tile > .chart { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; }
+.grid > .tile > .chart .spark { flex: 1 1 56px; height: auto; min-height: 32px; }
+.tile.compact > .chart .spark { flex-basis: 32px; }
+.tile .dropped { display: none !important; }
+.guests .more-rows { color: var(--fg-muted); font-size: 0.8125rem; }
+.tile.is-clipped { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+
+/* Tile */
+.tile { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tile.is-down { border-color: color-mix(in oklab, var(--err) 45%, var(--glass-border)); }
+.tile-head { display: flex; align-items: center; gap: 12px; }
+.mono {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; flex: none;
+  font-weight: 650; font-size: 0.875rem; color: #fff;
+  background: color-mix(in oklab, var(--tint, var(--accent)) 60%, #000);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.tile-head h3 a { color: inherit; text-decoration: none; }
+.tile-head h3 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--fg-muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.dot.err { background: var(--err); }
+.dot.warn { background: var(--warn); }
+.more { border: 0; background: none; color: var(--fg-muted); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+
+
+/* Stats: a divided row, not boxes inside a box */
+.tile { container-type: inline-size; }
+.stats { display: flex; }
+.stats > div { flex: 1; min-width: 0; padding-inline: 14px; border-inline-start: 1px solid var(--hairline); }
+.stats > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.stats .v { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 1.125rem; font-weight: 650; letter-spacing: -0.01em; }
+.stats .l { display: block; font-size: 0.75rem; color: var(--fg-muted); margin-top: 2px; }
+.stats .warn { color: var(--warn); }
+.stats .err { color: var(--err); }
+.stats .v svg.i { width: 14px; height: 14px; stroke-width: 2.25; }
+@container (max-width: 380px) {
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .stats > div, .stats > div:first-child { padding-inline: 0; border-inline-start: 0; }
+  .stats .v { font-size: 1rem; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Guest list */
+.guests { list-style: none; margin: 0; padding: 0; }
+.guests li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 0.875rem; border-top: 1px solid var(--hairline); }
+.guests li:first-child { border-top: 0; }
+.guests .name { flex: 1; min-width: 0; }
+.guests .kind { color: var(--fg-faint); font-size: 0.75rem; }
+.guests .state { font-size: 0.8125rem; color: var(--fg-muted); }
+.guests .state.off { color: var(--warn); }
+
+/* Uptime strip */
+.strip { margin-top: auto; }
+.beats { display: flex; gap: 2px; height: 22px; }
+.beats i { flex: 1; border-radius: 2px; background: color-mix(in oklab, var(--ok) 75%, transparent); }
+.beats i.err { background: var(--err); }
+.beats i.none { background: var(--track); }
+.strip-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.75rem; color: var(--fg-muted); }
+.strip-meta b { color: var(--fg); font-weight: 600; }
+
+/* Latency spark */
+.spark { width: 100%; height: 56px; display: block; }
+.spark-meta { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--fg-muted); }
+
+/* Ping-only tile */
+.empty p { margin: 0 0 12px; font-size: 0.8125rem; color: var(--fg-muted); }
+.ghost-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-control); border: 1px solid var(--glass-border); background: rgb(255 255 255 / 0.04); color: var(--fg); font: 500 0.8125rem "Inter Var", sans-serif; cursor: pointer; }
+.ghost-btn svg.i { width: 16px; height: 16px; }
+@media (hover: hover) { .ghost-btn:hover { background: var(--glass-hover); } }
+
+@media (max-width: 1080px) {
+  .info { grid-template-columns: 1fr; gap: 16px; }
+  .info > * + * { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--hairline); padding-top: 16px; }
+}
+@media (max-width: 720px) {
+  .page { padding: 24px 16px 48px; }
+  .top { flex-direction: column; }
+  .search { width: 100%; }
+  .toolbar { width: 100%; flex-wrap: wrap; }
+  .toolbar .search { flex: 1 1 100%; }
+  .meters { grid-template-columns: 1fr 1fr; }
+  .tabs { display: flex; overflow-x: auto; }
+  .search input { font-size: 1rem; }
+}
+
+/* ───── Stage 3: Emil Kowalski pass ───── */
+
+/* Press feedback: every pressable confirms the press. Transform only, never on disabled. */
+.icon-btn, .avatar, .more, .ghost-btn, .tabs a, .menu button {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-btn:not(:disabled):active, .avatar:not(:disabled):active, .more:not(:disabled):active,
+.ghost-btn:not(:disabled):active, .tabs a:active, .menu button:not(:disabled):active { transform: scale(0.97); }
+
+/* Whole tile opens the service page (stretched title link); inner controls sit above it. */
+.tile { position: relative; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
+.tile-head h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.tile-head h3 a:focus-visible { outline: none; }
+.tile:has(h3 a:focus-visible) { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.tile .more, .tile .ghost-btn { position: relative; z-index: 1; }
+.tile:has(h3 a:active):not(:has(.more:active, .ghost-btn:active)) { transform: scale(0.99); }
+@media (hover: hover) and (pointer: fine) {
+  .tile:has(h3 a:hover) { background: var(--glass-hover); }
+  .tile-head h3 a:hover { text-decoration: none; }
+}
+
+/* Tabs: a clipped duplicate in active colors. One clip-path move gives a seamless color change. */
+.tabs-active {
+  position: absolute; inset: 4px; display: flex; gap: 2px; pointer-events: none;
+  clip-path: inset(0 var(--clip-r, 100%) 0 var(--clip-l, 0) round 999px);
+  transition: clip-path 240ms var(--ease-in-out);
+}
+.tabs-active span {
+  display: inline-flex; align-items: center; height: 34px; padding: 0 16px; flex: none;
+  background: var(--accent); color: #fff; font: 500 0.875rem "Inter Var", sans-serif;
+}
+.tabs-active.no-anim { transition: none; }
+
+/* Tooltips for icon-only buttons: delay the first, then instant while moving along the toolbar. */
+.tip {
+  position: fixed; z-index: 50; pointer-events: none; padding: 6px 10px; border-radius: 8px;
+  background: rgb(22 22 36 / 0.92); border: 1px solid var(--glass-border); color: var(--fg);
+  font-size: 0.75rem; font-weight: 500; white-space: nowrap; box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  transform-origin: top center; opacity: 0; transform: scale(0.97);
+  transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+}
+.tip[data-open] { opacity: 1; transform: scale(1); }
+.tip[data-instant] { transition-duration: 0ms; }
+.tip kbd { margin-inline-start: 6px; padding: 2px 5px; font-size: 0.6875rem; }
+
+/* Tile actions menu: popover scaled from its trigger corner; exit faster than enter. */
+.menu {
+  position: fixed; inset: auto; margin: 0; min-width: 196px; padding: 4px;
+  border: 1px solid var(--glass-border); border-radius: 12px; color: var(--fg);
+  background: rgb(22 22 36 / 0.86); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.7), inset 0 1px 0 var(--glass-highlight);
+  transform-origin: top right; overscroll-behavior: contain;
+  opacity: 1; transform: scale(1);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), overlay 150ms allow-discrete, display 150ms allow-discrete;
+}
+.menu:not(:popover-open) { opacity: 0; transform: scale(0.97); transition-duration: 100ms; }
+@starting-style { .menu:popover-open { opacity: 0; transform: scale(0.96); } }
+.menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--fg); font: 450 0.8125rem "Inter Var", sans-serif; text-align: start; cursor: pointer;
+}
+.menu button svg.i { width: 16px; height: 16px; color: var(--fg-muted); }
+.menu button:focus-visible { outline: none; background: var(--glass-hover); }
+@media (hover: hover) { .menu button:hover { background: var(--glass-hover); } }
+.menu hr { border: 0; border-top: 1px solid var(--hairline); margin: 4px 6px; }
+
+/* Toasts: transitions, not keyframes, so rapid toasts retarget instead of restarting. */
+.toasts { position: fixed; inset-inline-end: 24px; bottom: 24px; z-index: 60; display: grid; gap: 8px; justify-items: end; }
+.toast {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; min-width: 260px;
+  background: rgb(22 22 36 / 0.9); border: 1px solid var(--glass-border); font-size: 0.8125rem;
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  transition: transform 400ms ease, opacity 400ms ease;
+}
+@starting-style { .toast { transform: translateY(100%); opacity: 0; } }
+.toast[data-leaving] { transform: translateY(8px); opacity: 0; transition-duration: 200ms; }
+.toast .dot { flex: none; }
+
+/* ───── Stage 4: free tile sizes ───── */
+.sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--fg-muted); letter-spacing: 0; }
+.tile-error { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8125rem; color: var(--err); }
+.tile-error svg.i { width: 16px; height: 16px; }
+.status .maint { width: 14px; height: 14px; color: var(--warn); }
+.stats .nodata { color: var(--fg-faint); }
+
+.editbar {
+  position: sticky; top: 12px; z-index: 40; max-width: 1176px; margin: 12px auto 0; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px 10px 18px; border-radius: 14px; border: 1px solid color-mix(in oklab, var(--accent) 55%, var(--glass-border));
+  background: rgb(22 22 36 / 0.88); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.7); font-size: 0.8125rem;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.editbar[hidden] { display: none; }
+@starting-style { .editbar { opacity: 0; transform: translateY(-8px); } }
+.editbar p { margin: 0; flex: 1; color: var(--fg-muted); }
+.editbar p b { color: var(--fg); font-weight: 600; }
+.primary-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 12px; border: 0; border-radius: var(--r-control);
+  background: var(--accent); color: #fff; font: 600 0.8125rem "Inter Var", sans-serif; cursor: pointer;
+  transition: transform 160ms var(--ease-out); }
+.primary-btn:active { transform: scale(0.97); }
+.primary-btn svg.i { width: 16px; height: 16px; }
+.icon-btn[aria-pressed="true"] { background: var(--accent); border-color: transparent; }
+
+/* Edit mode: tiles stop being links, show their outline and a resize corner */
+.editing .tile-head h3 a { pointer-events: none; }
+.editing .grid > .tile { outline: 1px dashed color-mix(in oklab, var(--accent-strong) 55%, transparent); outline-offset: 3px; }
+.editing .grid > .tile.is-resizing { outline-style: solid; outline-color: var(--accent-strong); z-index: 2; }
+.resize {
+  display: none; position: absolute; inset-inline-end: 4px; bottom: 4px; z-index: 3; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--fg-muted); cursor: nwse-resize; touch-action: none;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.resize svg.i { width: 16px; height: 16px; }
+.editing .resize { display: grid; place-items: center; }
+.resize:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 0; color: var(--fg); }
+@media (hover: hover) { .resize:hover { color: var(--fg); background: var(--glass-hover); } }
+.size-tag {
+  position: absolute; inset-inline-end: 36px; bottom: 9px; z-index: 3; padding: 2px 8px; border-radius: 6px;
+  background: var(--accent); color: #fff; font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+  opacity: 0; transition: opacity 150ms ease; pointer-events: none;
+}
+.editing .tile.is-resizing .size-tag, .editing .resize:focus-visible + .size-tag { opacity: 1; }
+/* Raw pointer size, tracked 1:1 while the tile itself snaps to the grid */
+.placeholder {
+  align-self: start; border-radius: var(--r-tile); pointer-events: none;
+  border: 1.5px dashed color-mix(in oklab, var(--accent-strong) 70%, transparent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+}
+.grid > .tile.is-resizing { transition: none; z-index: 5; box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.75), inset 0 1px 0 var(--glass-highlight); }
+.is-resizing-any { user-select: none; -webkit-user-select: none; cursor: nwse-resize; }
+.is-resizing-any .tile-head h3 a, .is-resizing-any .more { pointer-events: none; }
+.grid-guides { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 200ms ease;
+  background-image: repeating-linear-gradient(to right, rgb(255 255 255 / 0.022) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
+}
+.editing .grid-guides { opacity: 1; }
+.narrow-note { display: none; }
+@media (max-width: 719px) { .editing .narrow-note { display: block; margin: 0 0 12px 4px; font-size: 0.8125rem; color: var(--fg-muted); } }
+
+/* Reduced motion: keep the opacity fades, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .tabs-active { transition: none; }
+  .tip, .menu, .menu:not(:popover-open), .tip[data-open] { transform: none; }
+  @starting-style { .menu:popover-open { transform: none; } .toast { transform: none; } }
+  .toast, .toast[data-leaving] { transform: none; }
+  .tile:has(h3 a:active) { transform: none; }
+  @starting-style { .editbar { transform: none; } }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8Z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M21 15 15 21M21 8 8 21"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+  <symbol id="i-ram" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3M7 10v4M12 10v4M17 10v4"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><path d="M22 12H2M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to services</a>
+<div class="editbar" id="editbar" hidden>
+  <p><b>Editing layout.</b> Drag a tile's corner to resize it. Double-click the corner to fit the content. With the keyboard: focus the corner, then arrow keys.</p>
+  <button class="ghost-btn" id="reset-sizes">Reset sizes</button>
+  <button class="primary-btn" id="edit-done"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Done</button>
+</div>
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <h1>Homelab</h1>
+      <p>End-to-end fixture</p>
+    </div>
+    <div class="toolbar">
+      <label class="search glass">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input type="search" placeholder="Filter services…" aria-label="Filter services">
+        <kbd>/</kbd>
+      </label>
+      <button class="icon-btn glass" aria-label="Open command palette" data-tip="Command palette" data-kbd="Ctrl K" aria-keyshortcuts="Control+K"><svg class="i"><use href="#i-cmd"/></svg></button>
+      <button class="icon-btn glass" aria-label="Edit layout" aria-pressed="false" data-tip="Edit layout" id="edit-btn"><svg class="i"><use href="#i-pencil"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open status page" data-tip="Status page"><svg class="i"><use href="#i-activity"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open apps menu" data-tip="Apps"><svg class="i"><use href="#i-grid"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open settings (update available)" data-tip="Settings · update available"><svg class="i"><use href="#i-settings"/></svg><span class="badge"></span></button>
+      <button class="avatar" aria-label="Open account menu" data-tip="Account">A</button>
+    </div>
+  </header>
+
+  <section class="info glass" aria-label="Overview">
+    <div class="clock">
+      <div class="greet">Good evening, Tester</div>
+      <div class="time"><strong class="num">19:09</strong><span>Monday, October 19</span></div>
+    </div>
+    <div class="meters">
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-cpu"/></svg>CPU</span><b class="num">41%</b></div><div class="bar"><i style="width:41%"></i></div></div>
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-ram"/></svg>RAM</span><b class="num">83%</b></div><div class="bar"><i class="warn" style="width:83%"></i></div></div>
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-disk"/></svg>C:</span><b class="num">49%</b></div><div class="bar"><i style="width:49%"></i></div></div>
+      <div class="uptime-host num">up 1h 7m</div>
+    </div>
+    <div class="cluster">
+      <span class="label">Cluster</span>
+      <dl>
+        <div><dt>Pods</dt><dd class="num">17</dd></div>
+        <div><dt>Alerts</dt><dd class="num warn">2</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <nav class="tabs glass" aria-label="Dashboard tabs">
+    <a href="#home" aria-current="page">Home</a>
+    <a href="#network">Network</a>
+    <a href="#monitoring">Monitoring</a>
+    <a href="#apps">Apps</a>
+    <div class="tabs-active" aria-hidden="true"><span>Home</span><span>Network</span><span>Monitoring</span><span>Apps</span></div>
+  </nav>
+
+  <main id="main" tabindex="-1">
+  <section class="group" aria-labelledby="g-infra">
+    <p class="narrow-note">Tiles fill the width on phones. Widen the window to resize them.</p>
+    <div class="group-head">
+      <h2 id="g-infra">Infra</h2>
+      <span class="count">7 services · <b>1 monitor down</b></span>
+    </div>
+
+    <div class="grid">
+      <article class="tile glass" data-id="proxmox" data-w="6">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#e57000">P</span>
+          <h3><a href="#service/proxmox">Proxmox</a></h3>
+          <button class="more" aria-label="Proxmox actions" aria-haspopup="menu" aria-expanded="false" popovertarget="tile-menu" data-service="Proxmox"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2 / 3</span><span class="l">VMs</span></div>
+          <div><span class="v">1 / 2</span><span class="l">LXC</span></div>
+          <div><span class="v">30%</span><span class="l">CPU</span></div>
+          <div><span class="v">50%</span><span class="l">RAM</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>2 / 4</span><span class="l">Backups</span></div>
+        </div>
+        <ul class="guests">
+          <li><span class="dot"></span><span class="name">home-assistant</span><span class="state">Running</span></li>
+          <li><span class="dot"></span><span class="name">pihole <span class="kind">LXC</span></span><span class="state">Running</span></li>
+          <li><span class="dot"></span><span class="name">truenas</span><span class="state">Running</span></li>
+          <li><span class="dot warn"></span><span class="name">jellyfin <span class="kind">LXC</span></span><span class="state off">Stopped</span></li>
+          <li><span class="dot warn"></span><span class="name">win11</span><span class="state off">Stopped</span></li>
+        </ul>
+      </article>
+
+      <article class="tile glass" data-id="portainer" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#13bef9">P</span>
+          <h3><a href="#service/portainer">Portainer</a></h3>
+          <span class="status"><span class="num">2 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2</span><span class="l">Running</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Stopped</span></div>
+          <div><span class="v">3</span><span class="l">Total</span></div>
+        </div>
+        <div class="strip" data-beats="48" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass" data-id="custom" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#64748b">C</span>
+          <h3><a href="#service/custom">Custom</a></h3>
+        </div>
+        <div class="stats num">
+          <div><span class="v">1,234</span><span class="l">Users</span></div>
+          <div><span class="v">5.0 GB</span><span class="l">Storage</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>38%</span><span class="l">Load</span></div>
+        </div>
+      </article>
+
+      <article class="tile glass is-down" data-id="kuma" data-w="6">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#22c55e">K</span>
+          <h3><a href="#service/kuma">Kuma</a></h3>
+          <span class="status"><span class="num">3 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2</span><span class="l">Up</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Down</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>97%</span><span class="l">Uptime 24h</span></div>
+        </div>
+        <div class="strip" data-beats="60" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass" data-id="flaky" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#a855f7">F</span>
+          <h3><a href="#service/flaky">Flaky</a></h3>
+          <span class="status"><span class="num">3 ms</span><span class="dot"></span></span>
+          <button class="more" aria-label="Flaky actions" aria-haspopup="menu" aria-expanded="false" popovertarget="tile-menu" data-service="Flaky"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="chart" data-drop="2">
+          <svg class="spark" role="img" viewBox="0 0 260 56" preserveAspectRatio="none" aria-label="Response time, average 51 ms">
+            <defs><linearGradient id="sf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a78bfa" stop-opacity=".35"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 44 L12 42 L22 45 L34 38 L46 40 L58 33 L70 34 L82 27 L94 29 L106 22 L118 24 L130 17 L142 20 L154 14 L166 18 L178 16 L190 22 L202 21 L214 27 L226 26 L238 32 L250 34 L260 40 L260 56 L0 56Z" fill="url(#sf)"/>
+            <path d="M0 44 L12 42 L22 45 L34 38 L46 40 L58 33 L70 34 L82 27 L94 29 L106 22 L118 24 L130 17 L142 20 L154 14 L166 18 L178 16 L190 22 L202 21 L214 27 L226 26 L238 32 L250 34 L260 40" fill="none" stroke="#a78bfa" stroke-width="1.75" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="spark-meta" data-drop="1"><span>Response time</span><span class="num">avg 51 ms</span></div>
+        </div>
+        <div class="strip" data-beats="40" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass" data-id="pbs" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#e57000">P</span>
+          <h3><a href="#service/pbs">PBS</a></h3>
+        </div>
+        <div class="stats num">
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>78%</span><span class="l">Datastore</span></div>
+          <div><span class="v">2 / 3</span><span class="l">Groups</span></div>
+        </div>
+        <div class="stats num">
+          <div><span class="v">3h 0m</span><span class="l">Newest</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Failed 24h</span></div>
+        </div>
+      </article>
+
+      <article class="tile glass" data-id="playwright" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#2ead33">PS</span>
+          <h3><a href="#service/playwright-service">Playwright Service</a></h3>
+        </div>
+        <div class="empty">
+          <p data-drop="1">No widget or status check yet.</p>
+          <button class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add a status check</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="g-node">
+    <div class="group-head">
+      <h2 id="g-node">NodeFR-2</h2>
+      <span class="count">4 services · <b>1 error</b></span>
+    </div>
+    <div class="grid">
+      <article class="tile glass is-down" data-id="n-proxmox" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#e57000">P</span>
+          <h3><a href="#service/n-proxmox">Proxmox</a> <span class="sub">Hypervisor</span></h3>
+          <span class="status"><span class="num">106 ms</span><span class="dot"></span></span>
+          <button class="more" aria-label="Proxmox actions" aria-haspopup="menu" aria-expanded="false" popovertarget="tile-menu" data-service="Proxmox">
+            <svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <p class="tile-error"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Widget error: HTTP 502</p>
+        <div class="strip" data-beats="48" data-label="100.00%"></div>
+      </article>
+      <article class="tile glass" data-id="n-wireguard" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#88171a">W</span>
+          <h3><a href="#service/n-wireguard">Wireguard</a></h3>
+          <span class="status"><svg class="i maint" aria-hidden="true"><use href="#i-wrench"/></svg>Maintenance</span>
+        </div>
+        <div class="strip" data-beats="48" data-empty data-label="–"></div>
+      </article>
+      <article class="tile glass" data-id="n-grafana" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#f46800">G</span>
+          <h3><a href="#service/n-grafana">Grafana</a></h3>
+          <span class="status"><span class="num">104 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="stats num">
+          <div><span class="v nodata">–</span><span class="l">NanoPC C:</span></div>
+          <div><span class="v nodata">–</span><span class="l">NanoPC disk</span></div>
+          <div><span class="v nodata">–</span><span class="l">NanoPC up</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>4 / 5</span><span class="l">Targets</span></div>
+        </div>
+        <div class="strip" data-beats="48" data-label="100.00%"></div>
+      </article>
+      <article class="tile glass" data-id="n-dashboard" data-w="3">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#4d9a64">D</span>
+          <h3><a href="#service/n-dashboard">Dashboard</a></h3>
+          <span class="status"><span class="num">78 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="strip" data-beats="48" data-label="100.00%"></div>
+      </article>
+    </div>
+  </section>
+  </main>
+</div>
+
+<div id="tile-menu" class="menu" popover role="menu" aria-label="Service actions">
+  <button role="menuitem" data-act="open"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg>Open service page</button>
+  <button role="menuitem" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy URL</button>
+  <hr>
+  <button role="menuitem" data-act="restart"><svg class="i" aria-hidden="true"><use href="#i-restart"/></svg>Restart</button>
+</div>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<div class="toasts" role="status" aria-live="polite"></div>
+
+<script>
+document.querySelectorAll(".strip").forEach(el => {
+  const n = +el.dataset.beats;
+  const cls = el.hasAttribute("data-empty") ? ' class="none"' : "";
+  el.innerHTML = '<div class="beats" aria-hidden="true">' + Array.from({ length: n }, () => "<i" + cls + "></i>").join("") + '</div>' +
+    '<div class="strip-meta" data-drop="1"><span>24h</span><span><b class="num">' + el.dataset.label + '</b> uptime</span><span>now</span></div>';
+});
+
+/* Tabs: move the clipped active copy. No transition on first paint or resize. */
+const tabs = document.querySelector(".tabs"), active = tabs.querySelector(".tabs-active");
+function placeClip(animate) {
+  const cur = tabs.querySelector('a[aria-current="page"]');
+  const box = active.getBoundingClientRect(), r = cur.getBoundingClientRect();
+  active.classList.toggle("no-anim", !animate);
+  active.style.setProperty("--clip-l", (r.left - box.left) + "px");
+  active.style.setProperty("--clip-r", (box.right - r.right) + "px");
+}
+tabs.querySelectorAll("a").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  tabs.querySelector('[aria-current="page"]').removeAttribute("aria-current");
+  a.setAttribute("aria-current", "page");
+  placeClip(true);
+}));
+document.fonts.ready.then(() => placeClip(false));
+addEventListener("resize", () => placeClip(false));
+
+/* Tooltips: 500ms delay for the first; instant while one was open in the last 300ms. */
+const tip = document.getElementById("tip");
+let tipTimer, lastHide = 0, tipFor = null;
+function showTip(btn, instant) {
+  tipFor = btn;
+  tip.innerHTML = btn.dataset.tip + (btn.dataset.kbd ? "<kbd>" + btn.dataset.kbd + "</kbd>" : "");
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + "px";
+  tip.style.top = (r.bottom + 8) + "px";
+  tip.toggleAttribute("data-instant", instant);
+  tip.setAttribute("data-open", "");
+}
+function hideTip() {
+  clearTimeout(tipTimer);
+  if (tip.hasAttribute("data-open")) lastHide = performance.now();
+  tip.removeAttribute("data-open"); tipFor = null;
+}
+document.querySelectorAll("[data-tip]").forEach(btn => {
+  btn.addEventListener("pointerenter", e => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(tipTimer);
+    if (performance.now() - lastHide < 300) showTip(btn, true);
+    else tipTimer = setTimeout(() => showTip(btn, false), 500);
+  });
+  btn.addEventListener("pointerleave", hideTip);
+  btn.addEventListener("focus", () => { if (btn.matches(":focus-visible")) showTip(btn, true); });
+  btn.addEventListener("blur", hideTip);
+  btn.addEventListener("pointerdown", hideTip);
+});
+addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
+
+/* Tile menu: anchor under its trigger, right edges aligned; focus in, arrows move, focus back on close. */
+const menu = document.getElementById("tile-menu");
+let opener = null;
+document.querySelectorAll("[popovertarget=tile-menu]").forEach(b => b.addEventListener("click", () => { opener = b; }));
+menu.addEventListener("beforetoggle", e => {
+  if (e.newState === "open" && opener) {
+    const r = opener.getBoundingClientRect();
+    menu.style.top = (r.bottom + 6) + "px";
+    menu.style.left = Math.max(8, r.right - 196) + "px";
+    opener.setAttribute("aria-expanded", "true");
+  } else if (opener) opener.setAttribute("aria-expanded", "false");
+});
+menu.addEventListener("toggle", e => {
+  if (e.newState === "open") menu.querySelector("button").focus();
+  else if (opener && menu.contains(document.activeElement) === false && document.activeElement === document.body) opener.focus();
+});
+menu.addEventListener("keydown", e => {
+  const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+  if (e.key === "End") { e.preventDefault(); items.at(-1).focus(); }
+});
+menu.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const name = opener?.dataset.service || "Service";
+  menu.hidePopover(); opener?.focus();
+  if (b.dataset.act === "copy") toast(`Copied the ${name} URL`);
+  if (b.dataset.act === "restart") toast(`Restart sent to ${name}`);
+  if (b.dataset.act === "open") toast(`Opening ${name}… (mockup)`);
+});
+
+/* Toasts: pause the timer while hovered or while the tab is hidden. */
+const region = document.querySelector(".toasts");
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = '<span class="dot"></span><span></span>';
+  t.lastChild.textContent = text;
+  region.append(t);
+  let left = 4000, start = performance.now(), timer;
+  const run = () => { start = performance.now(); timer = setTimeout(leave, left); };
+  const pause = () => { clearTimeout(timer); left -= performance.now() - start; };
+  const onVis = () => document.hidden ? pause() : run();
+  const leave = () => { document.removeEventListener("visibilitychange", onVis); t.setAttribute("data-leaving", ""); t.addEventListener("transitionend", () => t.remove(), { once: true }); };
+  t.addEventListener("pointerenter", pause); t.addEventListener("pointerleave", run);
+  document.addEventListener("visibilitychange", onVis);
+  run();
+}
+
+/* ───── Free tile sizes ─────
+   Each tile: w = columns of 12 (3–12), h = fixed px snapped to 8, or "auto" (fit content).
+   The grid has 8px rows, so a tile spans ceil((height + gap) / 8) rows and short tiles stack. */
+const UNIT = 8, GAP = 16, MIN_W = 3, MIN_H = 80, MAX_H = 960;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const KEY = "nanodash-mock-sizes";
+const tiles = [...document.querySelectorAll(".grid > .tile")];
+const defaults = Object.fromEntries(tiles.map(t => [t.dataset.id, { w: +t.dataset.w, h: "auto" }]));
+let sizes = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+const save = () => localStorage.setItem(KEY, JSON.stringify(sizes));
+const colsNow = () => innerWidth < 720 ? 1 : innerWidth < 1080 ? 6 : 12;
+const sizeLabel = (id) => { const s = sizes[id]; return `${s.w} col × ${s.h === "auto" ? "fit" : s.h + " px"}`; };
+
+tiles.forEach(t => {
+  const name = t.querySelector("h3 a").textContent;
+  t.insertAdjacentHTML("beforeend",
+    `<button class="resize" aria-label="Resize ${name}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Backspace"><svg class="i" aria-hidden="true"><use href="#i-grip"/></svg></button><span class="size-tag" aria-hidden="true"></span>`);
+});
+document.querySelectorAll(".grid").forEach(g => g.insertAdjacentHTML("afterbegin", '<div class="grid-guides" aria-hidden="true"></div>'));
+
+/* Layout. A tile being dragged is lifted out of the grid; its placeholder holds the snapped cell. */
+const cellOf = t => t._ph || t;
+
+/* Fit content to a tile's height instead of cropping it.
+   Flexible parts (charts) shrink first, then [data-drop="1"] extras go, then [data-drop="2"],
+   then list rows (whole rows only, with "+N more"). Header, stats and status bar always stay. */
+const overflows = t => t.scrollHeight > t.clientHeight + 1;
+function fitTile(t, h) {
+  t.querySelectorAll(".dropped").forEach(e => e.classList.remove("dropped"));
+  t.querySelectorAll(".more-rows").forEach(e => e.remove());
+  if (h == null || !overflows(t)) return;
+  for (const lvl of ["1", "2"]) {
+    t.querySelectorAll(`[data-drop="${lvl}"]`).forEach(e => e.classList.add("dropped"));
+    if (!overflows(t)) return;
+  }
+  const rows = [...t.querySelectorAll(".guests > li")];
+  if (rows.length < 2) return;
+  const more = document.createElement("li"); more.className = "more-rows";
+  rows[0].parentElement.append(more);
+  for (let i = rows.length - 1, n = 1; i >= 1; i--, n++) {
+    rows[i].classList.add("dropped");
+    more.textContent = `+${n} more`;
+    if (!overflows(t)) break;
+  }
+}
+/* Smallest height that still shows the essentials, at the tile's current width. */
+const minCache = new Map();
+function minHeight(t, key) {
+  if (key != null && minCache.has(key)) return minCache.get(key);
+  const prev = t.style.height;
+  t.style.height = "auto";
+  t.classList.add("compact");
+  t.querySelectorAll("[data-drop]").forEach(e => e.classList.add("dropped"));
+  const rows = [...t.querySelectorAll(".guests > li")];
+  if (rows.length > 1) {
+    rows.slice(1).forEach(r => r.classList.add("dropped"));
+    const more = document.createElement("li"); more.className = "more-rows"; more.textContent = `+${rows.length - 1} more`;
+    rows[0].parentElement.append(more);
+  }
+  const m = Math.max(MIN_H, Math.ceil(t.offsetHeight / UNIT) * UNIT);
+  t.classList.remove("compact");
+  fitTile(t, null);
+  t.style.height = prev;
+  if (key != null) minCache.set(key, m);
+  return m;
+}
+
+function layout() {
+  const cols = colsNow();
+  const colw = {};
+  document.querySelectorAll(".grid").forEach(g => {
+    g.style.setProperty("--cols", cols);
+    colw.v = (g.clientWidth - GAP * (cols - 1)) / cols;
+    g.style.setProperty("--colw", colw.v + "px");
+  });
+  const spanOf = s => cols === 1 ? 1 : cols === 6 ? Math.min(6, Math.ceil(s.w / 2)) : s.w;
+  // Writes: widths; fit-content tiles show everything at their natural height
+  tiles.forEach(t => {
+    const s = sizes[t.dataset.id], cell = cellOf(t);
+    cell.style.gridColumn = `span ${spanOf(s)}`;
+    cell.style.gridRow = "";
+    if (!t._ph && (s.h === "auto" || cols === 1)) { t.style.height = "auto"; fitTile(t, null); }
+  });
+  // Reads: natural heights (the lifted tile is measured at its live width)
+  const natural = tiles.map(t => {
+    if (!t._ph) return t.offsetHeight;
+    const prev = t.style.height; t.style.height = "auto"; fitTile(t, null); const n = t.offsetHeight; t.style.height = prev; return n;
+  });
+  // Minimum heights (cached per tile and width)
+  const mins = tiles.map(t => t._ph ? (t._minH || MIN_H)
+    : minHeight(t, `${t.dataset.id}:${Math.round(spanOf(sizes[t.dataset.id]) * (colw.v + GAP))}`));
+  // Writes: snap to the 8px grid; a fixed height never goes below the essentials
+  tiles.forEach((t, i) => {
+    const s = sizes[t.dataset.id], cell = cellOf(t);
+    const auto = s.h === "auto" || cols === 1;
+    const h = auto ? Math.max(MIN_H, Math.ceil(natural[i] / UNIT) * UNIT) : Math.max(s.h, mins[i]);
+    cell.style.height = h + "px";
+    cell.style.gridRow = `span ${(h + GAP) / UNIT}`;
+    t._minH = mins[i];
+    if (!t._ph) { fitTile(t, auto ? null : h); t.classList.toggle("is-clipped", overflows(t)); }
+    t.querySelector(".size-tag").textContent = sizeLabel(t.dataset.id);
+    t.querySelector(".resize").setAttribute("aria-description", sizeLabel(t.dataset.id));
+  });
+}
+
+/* FLIP: everything that moved or changed size glides there from where it visually was.
+   Rects are read before cancelling running animations, so a retarget starts mid-flight. */
+const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+function flip(change, except) {
+  const els = [...tiles.filter(t => t !== except && !t._ph), ...tiles.filter(t => t._ph).map(t => t._ph)];
+  const before = new Map(els.map(el => [el, el.getBoundingClientRect()]));
+  els.forEach(el => el.getAnimations().forEach(a => a.cancel()));
+  change();
+  if (reduce.matches) return;
+  els.forEach(el => {
+    if (!el.isConnected) return;
+    const a = before.get(el), b = el.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top, dw = a.width - b.width, dh = a.height - b.height;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(dw) < 0.5 && Math.abs(dh) < 0.5) return;
+    const from = { transform: `translate(${dx}px, ${dy}px)` }, to = { transform: "none" };
+    if (Math.abs(dw) >= 0.5 || Math.abs(dh) >= 0.5) {
+      from.width = a.width + "px"; from.height = a.height + "px"; to.width = b.width + "px"; to.height = b.height + "px";
+    }
+    el.animate([from, to], { duration: 260, easing: EASE });
+  });
+}
+function setSize(t, next, animate = true) {
+  const id = t.dataset.id, cur = sizes[id];
+  if (cur.w === next.w && cur.h === next.h) return false;
+  sizes[id] = next;
+  animate ? flip(layout, t._ph ? t : null) : layout();
+  announce(`${t.querySelector("h3 a").textContent}: ${sizeLabel(id)}`);
+  return true;
+}
+const live = document.createElement("div");
+live.className = "sr-only"; live.setAttribute("role", "status"); document.body.append(live);
+const announce = (msg) => { live.textContent = msg; };
+
+/* Past a limit the edge keeps following, with growing resistance, up to 36px. */
+const rubber = (v, min, max) => v < min ? min - 36 * (1 - Math.exp((v - min) / 120))
+                              : v > max ? max + 36 * (1 - Math.exp((max - v) / 120)) : v;
+
+/* Pointer resize: the tile follows the pointer 1:1, the placeholder snaps, neighbours glide. */
+tiles.forEach(t => {
+  const handle = t.querySelector(".resize");
+  let d = null, frame = 0, lastEv = null;
+  handle.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || colsNow() === 1) return;
+    e.preventDefault();
+    t.getAnimations().forEach(a => a.finish());
+    handle.setPointerCapture(e.pointerId);
+    handle.focus({ preventScroll: true });
+    const g = t.parentElement, gr = g.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    d = { x: e.clientX, y: e.clientY, w: tr.width, h: tr.height, saved: { ...sizes[t.dataset.id] }, vertical: false };
+    // Lift: placeholder takes the cell, tile goes absolute at the same spot
+    const ph = document.createElement("div");
+    ph.className = "placeholder";
+    ph.style.gridColumn = t.style.gridColumn; ph.style.gridRow = t.style.gridRow; ph.style.height = t.style.height;
+    t.before(ph); t._ph = ph;
+    Object.assign(t.style, { position: "absolute", left: tr.left - gr.left + "px", top: tr.top - gr.top + "px",
+      width: tr.width + "px", height: tr.height + "px", gridColumn: "auto", gridRow: "auto" });
+    t.classList.add("is-resizing");
+    document.body.classList.add("is-resizing-any");
+  });
+  const move = () => {
+    frame = 0;
+    if (!d) return;
+    const e = lastEv, g = t.parentElement, cols = colsNow();
+    const colw = (g.clientWidth - GAP * (cols - 1)) / cols;
+    const left = parseFloat(t.style.left), maxW = g.clientWidth - left;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.abs(dy) > 4) d.vertical = true;
+    const minW = colw * MIN_W + GAP * (MIN_W - 1);
+    const rawW = rubber(d.w + dx, minW, maxW);
+    const keepAuto = !d.vertical && d.saved.h === "auto";
+    // Live size: exactly under the pointer; the floor is this tile's essentials at this width
+    t.style.width = rawW + "px";
+    const minH = t._minH = minHeight(t, null);
+    const rawH = keepAuto ? null : rubber(d.h + dy, minH, MAX_H);
+    t.style.height = keepAuto ? "auto" : rawH + "px";
+    fitTile(t, keepAuto ? null : rawH);
+    t.classList.toggle("is-clipped", overflows(t));
+    // Snapped size: drives the placeholder and the neighbours
+    let w = Math.round((Math.min(maxW, Math.max(minW, rawW)) + GAP) / (colw + GAP));
+    if (cols === 6) w *= 2;
+    w = Math.min(12, Math.max(MIN_W, w));
+    const h = keepAuto ? "auto" : Math.max(minH, Math.round(Math.min(MAX_H, rawH) / UNIT) * UNIT);
+    setSize(t, { w, h });
+  };
+  handle.addEventListener("pointermove", e => {
+    if (!d) return;
+    lastEv = e;
+    if (!frame) frame = requestAnimationFrame(move);
+  });
+  // Drop: ease the tile from its live size into the placeholder's cell, then rejoin the grid.
+  const end = (cancel) => {
+    if (!d) return;
+    cancelAnimationFrame(frame); frame = 0;
+    if (cancel) setSize(t, d.saved); else save();
+    d = null;
+    const ph = t._ph, g = t.parentElement, gr = g.getBoundingClientRect();
+    ph.getAnimations().forEach(a => a.finish());
+    const pr = ph.getBoundingClientRect(), cur = t.getBoundingClientRect();
+    const finish = () => {
+      if (!t._ph) return;
+      ph.remove(); t._ph = null;
+      Object.assign(t.style, { position: "", left: "", top: "", width: "" });
+      t.classList.remove("is-resizing");
+      layout();
+    };
+    document.body.classList.remove("is-resizing-any");
+    const target = { left: pr.left - gr.left + "px", top: pr.top - gr.top + "px", width: pr.width + "px", height: pr.height + "px" };
+    if (reduce.matches) { Object.assign(t.style, target); finish(); return; }
+    const from = { left: t.style.left, top: t.style.top, width: cur.width + "px", height: cur.height + "px" };
+    Object.assign(t.style, target);
+    t.animate([from, target], { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" }).finished.then(finish, finish);
+  };
+  handle.addEventListener("pointerup", () => end(false));
+  handle.addEventListener("pointercancel", () => end(true));
+  handle.addEventListener("lostpointercapture", () => end(false));
+  handle.addEventListener("keydown", e => {
+    if (e.key === "Escape" && d) { e.preventDefault(); e.stopPropagation(); end(true); return; }
+    if (d) return;
+    const s = sizes[t.dataset.id], cur = s.h === "auto" ? t.offsetHeight : s.h;
+    const step = e.shiftKey ? UNIT * 5 : UNIT * 2;
+    const map = {
+      ArrowRight: { w: Math.min(12, s.w + 1), h: s.h }, ArrowLeft: { w: Math.max(MIN_W, s.w - 1), h: s.h },
+      ArrowDown: { w: s.w, h: Math.min(MAX_H, cur + step) }, ArrowUp: { w: s.w, h: Math.max(t._minH || MIN_H, cur - step) },
+      Backspace: { w: s.w, h: "auto" }, Delete: { w: s.w, h: "auto" },
+    };
+    if (!map[e.key]) return;
+    e.preventDefault(); setSize(t, map[e.key]); save();
+  });
+  handle.addEventListener("dblclick", () => { setSize(t, { ...sizes[t.dataset.id], h: "auto" }); save(); });
+});
+
+/* Edit mode */
+const editBtn = document.getElementById("edit-btn"), editbar = document.getElementById("editbar");
+function setEditing(on) {
+  document.body.classList.toggle("editing", on);
+  editBtn.setAttribute("aria-pressed", on);
+  editbar.hidden = !on;
+  if (on) editbar.querySelector("#edit-done").focus(); else editBtn.focus();
+}
+editBtn.addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
+document.getElementById("edit-done").addEventListener("click", () => { setEditing(false); toast("Layout saved"); });
+document.getElementById("reset-sizes").addEventListener("click", () => {
+  const prev = JSON.stringify(sizes);
+  flip(() => { sizes = { ...defaults }; layout(); }); save();
+  if (JSON.stringify(sizes) !== prev) toast("Tile sizes reset");
+});
+document.fonts.ready.then(layout);
+layout();
+let rz; addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); });
+
+/* "/" focuses the filter (instant: keyboard actions never animate). */
+addEventListener("keydown", e => {
+  if (e.key === "/" && !e.target.closest("input, textarea")) { e.preventDefault(); document.querySelector(".search input").focus(); }
+});
+document.querySelectorAll(".ghost-btn").forEach(b => b.addEventListener("click", () => toast("Status check editor would open here (mockup)")));
+</script>
+</body>
+</html>

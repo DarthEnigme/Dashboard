@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoDash mockup · Stage 2 · Better Interface</title>
+<style>
+@font-face { font-family: "Inter Var"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --accent: #7c3aed;
+  --accent-strong: #a78bfa;
+  --fg: #f4f4f5;
+  --fg-muted: rgb(244 244 245 / 0.66);
+  --fg-faint: rgb(244 244 245 / 0.5);
+  --glass: rgb(255 255 255 / 0.07);
+  --glass-hover: rgb(255 255 255 / 0.1);
+  --glass-border: rgb(255 255 255 / 0.13);
+  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-shadow: 0 12px 36px -14px rgb(0 0 0 / 0.6);
+  --hairline: rgb(255 255 255 / 0.08);
+  --track: rgb(255 255 255 / 0.1);
+  --page: #0b0b14;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --err: #fb7185;
+  --r-tile: 16px;
+  --r-control: 999px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Inter Var", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  color: var(--fg);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.45;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 18% 8%, rgb(124 58 237 / 0.55), transparent 70%),
+    radial-gradient(45% 50% at 62% 48%, rgb(16 185 129 / 0.22), transparent 70%),
+    radial-gradient(50% 55% at 95% 95%, rgb(20 184 166 / 0.28), transparent 70%);
+}
+::selection { background: color-mix(in oklab, var(--accent) 45%, transparent); }
+:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.page { max-width: 1240px; margin: 0 auto; padding: 48px 32px 64px; }
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border-radius: var(--r-tile);
+}
+
+.skip { position: absolute; inset-inline-start: 16px; top: -48px; padding: 8px 14px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.875rem; text-decoration: none; z-index: 10; }
+.skip:focus { top: 12px; }
+main:focus { outline: none; }
+
+/* Header */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.brand h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.brand p { margin: 4px 0 0; color: var(--fg-muted); font-size: 0.9375rem; }
+.toolbar { display: flex; gap: 8px; align-items: center; }
+.search {
+  display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 8px 0 14px;
+  border-radius: var(--r-control); color: var(--fg-muted); font-size: 0.875rem;
+}
+.search:focus-within { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--fg); font: inherit; outline: none; }
+.search input::placeholder { color: var(--fg-faint); }
+kbd {
+  font: 500 0.75rem/1 "Inter Var", sans-serif; color: var(--fg-muted);
+  border: 1px solid var(--glass-border); border-radius: 6px; padding: 4px 6px;
+}
+.icon-btn {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: var(--r-control); color: var(--fg); cursor: pointer; position: relative;
+}
+
+.icon-btn .badge { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-strong); box-shadow: 0 0 0 2px var(--page); }
+.avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); font-weight: 600; font-size: 0.875rem; border: 0; color: #fff; cursor: pointer; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Info strip: one surface instead of three mismatched boxes */
+.info {
+  margin-top: 32px; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  padding: 16px 24px; gap: 32px;
+}
+.info > * + * { border-inline-start: 1px solid var(--hairline); padding-inline-start: 32px; }
+.clock .greet { color: var(--fg-muted); font-size: 0.8125rem; }
+.clock .time { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
+.clock .time strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; }
+.clock .time span { color: var(--fg-muted); font-size: 0.875rem; }
+.meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 24px; align-items: center; }
+.meter .row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; }
+.meter .row span { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-muted); }
+.meter .row svg.i { width: 14px; height: 14px; }
+.meter .row b { font-weight: 600; }
+.bar { height: 4px; border-radius: 4px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); }
+.bar i.warn { background: var(--warn); }
+.uptime-host { color: var(--fg-muted); font-size: 0.8125rem; white-space: nowrap; }
+.cluster { display: flex; gap: 24px; align-items: center; }
+.cluster .label { font-size: 0.8125rem; color: var(--fg-muted); }
+.cluster dl { display: flex; gap: 20px; margin: 0; }
+.cluster dt { font-size: 0.75rem; color: var(--fg-muted); }
+.cluster dd { margin: 0; font-size: 1.125rem; font-weight: 650; }
+.cluster dd.warn { color: var(--warn); }
+
+/* Tabs */
+.tabs { margin-top: 32px; display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--r-control); }
+.tabs a {
+  display: inline-flex; align-items: center; text-decoration: none;
+  border: 0; background: none; color: var(--fg-muted); font: 500 0.875rem "Inter Var", sans-serif;
+  height: 34px; padding: 0 16px; border-radius: var(--r-control); cursor: pointer;
+}
+
+.tabs a[aria-current="page"] { background: var(--accent); color: #fff; }
+
+@media (hover: hover) {
+  .icon-btn:hover { background: var(--glass-hover); }
+  .tabs a:hover { color: var(--fg); background: var(--glass-hover); }
+  .more:hover { background: var(--glass-hover); color: var(--fg); }
+  .tile-head h3 a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: from-font; }
+}
+
+/* Group */
+.group { margin-top: 40px; }
+.group-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px 4px; }
+.group-head h2 { margin: 0; font-size: 0.9375rem; font-weight: 650; letter-spacing: -0.01em; }
+.group-head .count { color: var(--fg-muted); font-size: 0.8125rem; }
+.group-head .count b { color: var(--err); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; grid-auto-flow: dense; }
+.span-2 { grid-column: span 2; }
+.row-2 { grid-row: span 2; }
+
+/* Tile */
+.tile { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tile.is-down { border-color: color-mix(in oklab, var(--err) 45%, var(--glass-border)); }
+.tile-head { display: flex; align-items: center; gap: 12px; }
+.mono {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; flex: none;
+  font-weight: 650; font-size: 0.875rem; color: #fff;
+  background: color-mix(in oklab, var(--tint, var(--accent)) 60%, #000);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.tile-head h3 a { color: inherit; text-decoration: none; }
+.tile-head h3 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--fg-muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.dot.err { background: var(--err); }
+.dot.warn { background: var(--warn); }
+.more { border: 0; background: none; color: var(--fg-muted); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+
+
+/* Stats: a divided row, not boxes inside a box */
+.tile { container-type: inline-size; }
+.stats { display: flex; }
+.stats > div { flex: 1; min-width: 0; padding-inline: 14px; border-inline-start: 1px solid var(--hairline); }
+.stats > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.stats .v { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 1.125rem; font-weight: 650; letter-spacing: -0.01em; }
+.stats .l { display: block; font-size: 0.75rem; color: var(--fg-muted); margin-top: 2px; }
+.stats .warn { color: var(--warn); }
+.stats .err { color: var(--err); }
+.stats .v svg.i { width: 14px; height: 14px; stroke-width: 2.25; }
+@container (max-width: 380px) {
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .stats > div, .stats > div:first-child { padding-inline: 0; border-inline-start: 0; }
+  .stats .v { font-size: 1rem; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Guest list */
+.guests { list-style: none; margin: 0; padding: 0; }
+.guests li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 0.875rem; border-top: 1px solid var(--hairline); }
+.guests li:first-child { border-top: 0; }
+.guests .name { flex: 1; min-width: 0; }
+.guests .kind { color: var(--fg-faint); font-size: 0.75rem; }
+.guests .state { font-size: 0.8125rem; color: var(--fg-muted); }
+.guests .state.off { color: var(--warn); }
+
+/* Uptime strip */
+.strip { margin-top: auto; }
+.beats { display: flex; gap: 2px; height: 22px; }
+.beats i { flex: 1; border-radius: 2px; background: color-mix(in oklab, var(--ok) 75%, transparent); }
+.beats i.err { background: var(--err); }
+.beats i.none { background: var(--track); }
+.strip-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.75rem; color: var(--fg-muted); }
+.strip-meta b { color: var(--fg); font-weight: 600; }
+
+/* Latency spark */
+.spark { width: 100%; height: 56px; display: block; }
+.spark-meta { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--fg-muted); }
+
+/* Ping-only tile */
+.empty p { margin: 0 0 12px; font-size: 0.8125rem; color: var(--fg-muted); }
+.ghost-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-control); border: 1px solid var(--glass-border); background: rgb(255 255 255 / 0.04); color: var(--fg); font: 500 0.8125rem "Inter Var", sans-serif; cursor: pointer; }
+.ghost-btn svg.i { width: 16px; height: 16px; }
+@media (hover: hover) { .ghost-btn:hover { background: var(--glass-hover); } }
+
+@media (max-width: 1080px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .info { grid-template-columns: 1fr; gap: 16px; }
+  .info > * + * { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--hairline); padding-top: 16px; }
+}
+@media (max-width: 720px) {
+  .page { padding: 24px 16px 48px; }
+  .top { flex-direction: column; }
+  .search { width: 100%; }
+  .toolbar { width: 100%; flex-wrap: wrap; }
+  .toolbar .search { flex: 1 1 100%; }
+  .grid { grid-template-columns: 1fr; }
+  .span-2 { grid-column: auto; }
+  .row-2 { grid-row: auto; }
+  .meters { grid-template-columns: 1fr 1fr; }
+  .tabs { display: flex; overflow-x: auto; }
+  .search input { font-size: 1rem; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+  <symbol id="i-ram" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3M7 10v4M12 10v4M17 10v4"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><path d="M22 12H2M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to services</a>
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <h1>Homelab</h1>
+      <p>End-to-end fixture</p>
+    </div>
+    <div class="toolbar">
+      <label class="search glass">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input type="search" placeholder="Filter services…" aria-label="Filter services">
+        <kbd>/</kbd>
+      </label>
+      <button class="icon-btn glass" aria-label="Open command palette" aria-keyshortcuts="Control+K"><svg class="i"><use href="#i-cmd"/></svg></button>
+      <button class="icon-btn glass" aria-label="Edit layout"><svg class="i"><use href="#i-pencil"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open status page"><svg class="i"><use href="#i-activity"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open apps menu"><svg class="i"><use href="#i-grid"/></svg></button>
+      <button class="icon-btn glass" aria-label="Open settings (update available)"><svg class="i"><use href="#i-settings"/></svg><span class="badge"></span></button>
+      <button class="avatar" aria-label="Open account menu">A</button>
+    </div>
+  </header>
+
+  <section class="info glass" aria-label="Overview">
+    <div class="clock">
+      <div class="greet">Good evening, Tester</div>
+      <div class="time"><strong class="num">19:09</strong><span>Monday, October 19</span></div>
+    </div>
+    <div class="meters">
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-cpu"/></svg>CPU</span><b class="num">41%</b></div><div class="bar"><i style="width:41%"></i></div></div>
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-ram"/></svg>RAM</span><b class="num">83%</b></div><div class="bar"><i class="warn" style="width:83%"></i></div></div>
+      <div class="meter"><div class="row"><span><svg class="i"><use href="#i-disk"/></svg>C:</span><b class="num">49%</b></div><div class="bar"><i style="width:49%"></i></div></div>
+      <div class="uptime-host num">up 1h 7m</div>
+    </div>
+    <div class="cluster">
+      <span class="label">Cluster</span>
+      <dl>
+        <div><dt>Pods</dt><dd class="num">17</dd></div>
+        <div><dt>Alerts</dt><dd class="num warn">2</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <nav class="tabs glass" aria-label="Dashboard tabs">
+    <a href="#home" aria-current="page">Home</a>
+    <a href="#network">Network</a>
+    <a href="#monitoring">Monitoring</a>
+    <a href="#apps">Apps</a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+  <section class="group" aria-labelledby="g-infra">
+    <div class="group-head">
+      <h2 id="g-infra">Infra</h2>
+      <span class="count">7 services · <b>1 monitor down</b></span>
+    </div>
+
+    <div class="grid">
+      <article class="tile glass span-2 row-2">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#e57000">P</span>
+          <h3><a href="#service/proxmox">Proxmox</a></h3>
+          <button class="more" aria-label="Proxmox actions"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2 / 3</span><span class="l">VMs</span></div>
+          <div><span class="v">1 / 2</span><span class="l">LXC</span></div>
+          <div><span class="v">30%</span><span class="l">CPU</span></div>
+          <div><span class="v">50%</span><span class="l">RAM</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>2 / 4</span><span class="l">Backups</span></div>
+        </div>
+        <ul class="guests">
+          <li><span class="dot"></span><span class="name">home-assistant</span><span class="state">Running</span></li>
+          <li><span class="dot"></span><span class="name">pihole <span class="kind">LXC</span></span><span class="state">Running</span></li>
+          <li><span class="dot"></span><span class="name">truenas</span><span class="state">Running</span></li>
+          <li><span class="dot warn"></span><span class="name">jellyfin <span class="kind">LXC</span></span><span class="state off">Stopped</span></li>
+          <li><span class="dot warn"></span><span class="name">win11</span><span class="state off">Stopped</span></li>
+        </ul>
+      </article>
+
+      <article class="tile glass">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#13bef9">P</span>
+          <h3><a href="#service/portainer">Portainer</a></h3>
+          <span class="status"><span class="num">2 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2</span><span class="l">Running</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Stopped</span></div>
+          <div><span class="v">3</span><span class="l">Total</span></div>
+        </div>
+        <div class="strip" data-beats="48" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#64748b">C</span>
+          <h3><a href="#service/custom">Custom</a></h3>
+        </div>
+        <div class="stats num">
+          <div><span class="v">1,234</span><span class="l">Users</span></div>
+          <div><span class="v">5.0 GB</span><span class="l">Storage</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>38%</span><span class="l">Load</span></div>
+        </div>
+      </article>
+
+      <article class="tile glass span-2 is-down">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#22c55e">K</span>
+          <h3><a href="#service/kuma">Kuma</a></h3>
+          <span class="status"><span class="num">3 ms</span><span class="dot"></span></span>
+        </div>
+        <div class="stats num">
+          <div><span class="v">2</span><span class="l">Up</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Down</span></div>
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>97%</span><span class="l">Uptime 24h</span></div>
+        </div>
+        <div class="strip" data-beats="60" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#a855f7">F</span>
+          <h3><a href="#service/flaky">Flaky</a></h3>
+          <span class="status"><span class="num">3 ms</span><span class="dot"></span></span>
+          <button class="more" aria-label="Flaky actions"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div>
+          <svg class="spark" role="img" viewBox="0 0 260 56" preserveAspectRatio="none" aria-label="Response time, average 51 ms">
+            <defs><linearGradient id="sf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a78bfa" stop-opacity=".35"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 44 L12 42 L22 45 L34 38 L46 40 L58 33 L70 34 L82 27 L94 29 L106 22 L118 24 L130 17 L142 20 L154 14 L166 18 L178 16 L190 22 L202 21 L214 27 L226 26 L238 32 L250 34 L260 40 L260 56 L0 56Z" fill="url(#sf)"/>
+            <path d="M0 44 L12 42 L22 45 L34 38 L46 40 L58 33 L70 34 L82 27 L94 29 L106 22 L118 24 L130 17 L142 20 L154 14 L166 18 L178 16 L190 22 L202 21 L214 27 L226 26 L238 32 L250 34 L260 40" fill="none" stroke="#a78bfa" stroke-width="1.75" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="spark-meta"><span>Response time</span><span class="num">avg 51 ms</span></div>
+        </div>
+        <div class="strip" data-beats="40" data-label="100.00%"></div>
+      </article>
+
+      <article class="tile glass">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#e57000">P</span>
+          <h3><a href="#service/pbs">PBS</a></h3>
+        </div>
+        <div class="stats num">
+          <div><span class="v warn"><span class="sr-only">Warning: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>78%</span><span class="l">Datastore</span></div>
+          <div><span class="v">2 / 3</span><span class="l">Groups</span></div>
+        </div>
+        <div class="stats num">
+          <div><span class="v">3h 0m</span><span class="l">Newest</span></div>
+          <div><span class="v err"><span class="sr-only">Problem: </span><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>1</span><span class="l">Failed 24h</span></div>
+        </div>
+      </article>
+
+      <article class="tile glass">
+        <div class="tile-head">
+          <span class="mono" style="--tint:#2ead33">PS</span>
+          <h3><a href="#service/playwright-service">Playwright Service</a></h3>
+        </div>
+        <div class="empty">
+          <p>No widget or status check yet.</p>
+          <button class="ghost-btn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add a status check</button>
+        </div>
+      </article>
+    </div>
+  </section>
+  </main>
+</div>
+
+<script>
+document.querySelectorAll(".strip").forEach(el => {
+  const n = +el.dataset.beats;
+  el.innerHTML = '<div class="beats" aria-hidden="true">' + Array.from({ length: n }, () => "<i></i>").join("") + '</div>' +
+    '<div class="strip-meta"><span>24h</span><span><b class="num">' + el.dataset.label + '</b> uptime</span><span>now</span></div>';
+});
+</script>
+</body>
+</html>
