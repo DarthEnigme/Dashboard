@@ -86,7 +86,7 @@ export function LiveReload({ paused = false, onReload, version }: { paused?: boo
       <div role="status" className="glass fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm">
         <Sparkles className="h-4 w-4 text-accent" />
         <span>{t("Dashboard was updated to")}{" "}{updated}.</span>
-        <button type="button" onClick={() => window.location.reload()} className="glass-interactive flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-white">
+        <button type="button" onClick={() => window.location.reload()} className="glass-interactive flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-on-accent">
           <RefreshCw className="h-3.5 w-3.5" /> {t("Reload")}
         </button>
       </div>
@@ -96,7 +96,7 @@ export function LiveReload({ paused = false, onReload, version }: { paused?: boo
   return (
     <div role="status" className="glass fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm">
       <span>{t("Config changed on disk.")}</span>
-      <button type="button" onClick={apply} className="glass-interactive flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-white">
+      <button type="button" onClick={apply} className="glass-interactive flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1 font-medium text-on-accent">
         <RefreshCw className="h-3.5 w-3.5" /> {t("Reload")}
       </button>
       <button type="button" onClick={() => setStale(false)} className="text-muted hover:text-[var(--fg)]">

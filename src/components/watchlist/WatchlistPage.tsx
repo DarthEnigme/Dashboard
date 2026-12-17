@@ -89,7 +89,7 @@ export function WatchlistPage() {
           {STATUSES.map((st) => {
             const n = items.filter((i) => i.status === st).length;
             return (
-              <button key={st} type="button" role="tab" aria-selected={status === st} onClick={() => setStatus(st)} className={`relative rounded-full px-4 py-1.5 ${status === st ? "text-white" : "text-muted hover:text-fg"}`}>
+              <button key={st} type="button" role="tab" aria-selected={status === st} onClick={() => setStatus(st)} className={`relative rounded-full px-4 py-1.5 ${status === st ? "text-on-accent" : "text-muted hover:text-fg"}`}>
                 {status === st && <motion.span layoutId="watch-tab" className="tab-pill absolute inset-0 rounded-full bg-accent" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
                 <span className="relative">
                   {t(STATUS_LABELS[st])}
@@ -127,7 +127,7 @@ export function WatchlistPage() {
                 type="button"
                 aria-pressed={same(tag, x)}
                 onClick={() => setTag(same(tag, x) ? undefined : x)}
-                className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-fg aria-pressed:bg-accent aria-pressed:text-white"
+                className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-fg aria-pressed:bg-accent aria-pressed:text-on-accent"
               >
                 <Tag className="h-3 w-3" /> {x}
               </button>
@@ -268,7 +268,7 @@ function AddBar({ onAdded }: { onAdded: (d: Data) => void }) {
           />
         </label>
         <input value={creator} onChange={(e) => setCreator(e.target.value)} placeholder={kind === "book" ? t("Author") : kind === "game" ? t("Studio") : t("Director, creator…")} aria-label={t("By")} className={`${inputBase} w-44`} />
-        <button type="submit" className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+        <button type="submit" className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("Add")}
         </button>
       </div>
@@ -343,7 +343,7 @@ function ItemDialog({ item, tags, lists, onClose, onSaved }: { item: WatchItem; 
       </div>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Status")}>
         {STATUSES.map((st) => (
-          <button key={st} type="button" role="radio" aria-checked={v.status === st} onClick={() => set("status", st)} className="rounded-full bg-chip px-3 py-1 text-xs hover:bg-hover aria-checked:bg-accent aria-checked:text-white">
+          <button key={st} type="button" role="radio" aria-checked={v.status === st} onClick={() => set("status", st)} className="rounded-full bg-chip px-3 py-1 text-xs hover:bg-hover aria-checked:bg-accent aria-checked:text-on-accent">
             {t(STATUS_LABELS[st])}
           </button>
         ))}
@@ -462,12 +462,12 @@ function SyncPanel({ onSynced }: { onSynced: (d: Data) => void }) {
         </select>
         <input aria-label={t("Your name on that server")} placeholder={t("Your name on that server")} value={mediaUser} onChange={(e) => setUser(e.target.value)} className={`${inputBase} w-52`} />
         {!linked ? (
-          <button type="button" disabled={busy || !mediaUser.trim()} onClick={link} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+          <button type="button" disabled={busy || !mediaUser.trim()} onClick={link} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-40">
             {t("Link")}
           </button>
         ) : (
           <>
-            <button type="button" disabled={busy} onClick={syncNow} className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="button" disabled={busy} onClick={syncNow} className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-40">
               <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /> {t("Sync now")}
             </button>
             <button type="button" disabled={busy} onClick={unlink} className="rounded-xl px-3 py-2 text-sm text-muted hover:bg-hover">

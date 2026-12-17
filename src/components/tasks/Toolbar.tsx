@@ -85,7 +85,7 @@ export function Toolbar({ data, filter, onFilter, view, onView, onBoard, onName,
         </select>
         <div className="glass flex rounded-full p-1" role="group" aria-label={t("View")}>
           {VIEWS.filter((v) => viewsFor(board).includes(v.id)).map(({ id, icon: Icon, label }) => (
-            <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-muted hover:text-fg aria-pressed:bg-accent aria-pressed:text-white">
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => onView(id)} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-muted hover:text-fg aria-pressed:bg-accent aria-pressed:text-on-accent">
               <Icon className="h-4 w-4" /> {t(label)}
             </button>
           ))}

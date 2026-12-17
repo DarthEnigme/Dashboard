@@ -1,9 +1,18 @@
 import crypto from "node:crypto";
 import { readUpload } from "./uploads";
+import { accentOf, DEFAULT_THEME, resolveTheme, type CustomTheme, type Mode } from "./theme";
+
+type IconLook = { logo?: string; title: string; accent: string; theme?: string; mode?: Mode; customThemes?: CustomTheme[] };
+
+/** The accent the app icon is drawn with; in system mode, `light` asks for the one of the device's light mode. */
+export function iconAccent(s: IconLook, light = false): string {
+  const mode = s.mode === "system" ? (light ? "light" : "dark") : s.mode;
+  return accentOf(s.accent, resolveTheme(s.theme ?? DEFAULT_THEME, mode, s.customThemes));
+}
 
 /** Short version of what the app icon is drawn from, so a new logo gets a new icon URL (caches keep the old one). */
-export const iconVersion = (s: { logo?: string; title: string; accent: string }) =>
-  crypto.createHash("sha1").update(`${s.logo ?? ""}|${s.title}|${s.accent}`).digest("hex").slice(0, 8);
+export const iconVersion = (s: IconLook) =>
+  crypto.createHash("sha1").update(`${s.logo ?? ""}|${s.title}|${iconAccent(s)}|${iconAccent(s, true)}`).digest("hex").slice(0, 8);
 
 /**
  * The logo as something the icon renderer can draw: uploads are inlined as a data URL, other URLs are

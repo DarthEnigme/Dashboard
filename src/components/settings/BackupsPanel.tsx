@@ -60,7 +60,7 @@ export function BackupsPanel() {
           type="button"
           onClick={backupNow}
           disabled={busy}
-          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
         >
           <DatabaseBackup className="h-4 w-4" /> {busy ? t("Backing up…") : t("Back up now")}
         </button>

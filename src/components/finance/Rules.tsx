@@ -132,7 +132,7 @@ export function RulesPanel({ categories, onChanged, prefill }: { categories: str
           ))}
         </datalist>
         <input value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })} placeholder={t("Any account")} aria-label={t("Only for account")} className={`${field} w-32`} />
-        <button type="submit" disabled={!form.match.trim() || !form.category.trim()} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={!form.match.trim() || !form.category.trim()} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-40">
           {editing ? t("Save rule") : t("Add rule")}
         </button>
         {editing && (

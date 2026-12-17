@@ -236,7 +236,7 @@ export function MaintenanceButton({ target, name, compact }: { target: string; n
             <input id={`mt-${target}`} type="datetime-local" value={to} min={from || localInput(now)} onChange={(e) => setTo(e.target.value)} className={field} />
           </div>
           <div className="px-1.5 pb-1.5">
-            <button type="button" role="menuitem" disabled={!from} onClick={schedule} className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="button" role="menuitem" disabled={!from} onClick={schedule} className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-on-accent disabled:opacity-40">
               {t("Plan maintenance")}
             </button>
           </div>

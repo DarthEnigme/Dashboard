@@ -129,7 +129,7 @@ export function MonitorPanel({ refreshSeconds, canMute }: { refreshSeconds: numb
                           key={f}
                           aria-pressed={filter === f}
                           onClick={() => setFilter(f)}
-                          className={`rounded-full px-3 py-1 capitalize ${filter === f ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+                          className={`rounded-full px-3 py-1 capitalize ${filter === f ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
                         >
                           {f}
                         </button>

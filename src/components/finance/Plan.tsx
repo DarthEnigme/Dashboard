@@ -185,7 +185,7 @@ function NewRule({ currency, onCreate }: { currency: string; onCreate: (body: Re
               type="button"
               aria-pressed={income === inc}
               onClick={() => setIncome(inc)}
-              className={`rounded-lg px-3 py-1.5 ${income === inc ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`rounded-lg px-3 py-1.5 ${income === inc ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
             >
               {inc ? t("Income") : t("Expense")}
             </button>
@@ -205,7 +205,7 @@ function NewRule({ currency, onCreate }: { currency: string; onCreate: (body: Re
         <input aria-label={t("Start date")} type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} className={`${inputBase} w-40`} />
         {t("until")}
         <input aria-label={t("End date (optional)")} type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} className={`${inputBase} w-40`} />
-        <button type="submit" className="ml-auto flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+        <button type="submit" className="ml-auto flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("Add")}
         </button>
       </div>

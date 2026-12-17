@@ -42,7 +42,7 @@ export function NotesPage({ openId, forService }: { openId?: number; forService?
           <h1 className="text-3xl font-bold tracking-tight">{t("Notes")}</h1>
           <p className="text-muted">{t("Runbooks, how-tos and anything worth writing down. Link a note to services to show it on their pages.")}</p>
         </div>
-        <button type="button" onClick={() => setSelected("new")} className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+        <button type="button" onClick={() => setSelected("new")} className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("New note")}
         </button>
       </header>
@@ -223,7 +223,7 @@ function Editor({ initial, services, onSaved, onCancel }: { initial: Draft; serv
       <p className="-mt-1 text-xs text-muted">{t("A linked note shows on the service's page to everyone who can see that service.")}</p>
       <div className="flex w-fit rounded-full bg-chip p-0.5 text-sm" role="tablist">
         {(["write", "preview"] as const).map((x) => (
-          <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`rounded-full px-3 py-1 ${tab === x ? "bg-accent text-white" : "text-muted hover:text-fg"}`}>
+          <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`rounded-full px-3 py-1 ${tab === x ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}>
             {x === "write" ? t("Write") : t("Preview")}
           </button>
         ))}
@@ -248,7 +248,7 @@ function Editor({ initial, services, onSaved, onCancel }: { initial: Draft; serv
         <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2 text-sm text-muted hover:bg-hover">
           {t("Cancel")}
         </button>
-        <button type="submit" disabled={busy || !d.title.trim()} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40">
+        <button type="submit" disabled={busy || !d.title.trim()} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40">
           {t("Save")}
         </button>
       </div>

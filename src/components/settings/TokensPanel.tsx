@@ -50,7 +50,7 @@ export function TokensPanel() {
         }}
       >
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("Token name")} className={`${inputBase} w-56`} />
-        <button type="submit" className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <button type="submit" className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("Create token")}
         </button>
       </form>

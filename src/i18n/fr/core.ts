@@ -789,4 +789,13 @@ export const core: Record<string, string> = {
   spent: "dépensé",
   "Saved money": "Épargné",
   "From savings": "Pris sur l’épargne",
+  "Dark and light": "Sombre et clair",
+  "Gradient made for": "Dégradé conçu pour",
+  "Dark mode (softened in light mode)": "Le mode sombre (adouci en mode clair)",
+  "Light mode (softened in dark mode)": "Le mode clair (adouci en mode sombre)",
+  Palette: "Palette",
+  "This theme has only a dark palette, used in every mode.": "Ce thème n’a qu’une palette sombre, utilisée dans tous les modes.",
+  "This theme has only a light palette, used in every mode.": "Ce thème n’a qu’une palette claire, utilisée dans tous les modes.",
+  "Add a dark palette": "Ajouter une palette sombre",
+  "Add a light palette": "Ajouter une palette claire",
 };

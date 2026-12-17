@@ -106,7 +106,7 @@ export function LoginForm({ title, logo, methods, error: initialError, canGoBack
           <button
             type="submit"
             disabled={busy || !code.trim()}
-            className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110 disabled:opacity-60"
+            className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 transition hover:brightness-110 disabled:opacity-60"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {t("Verify")}
@@ -146,7 +146,7 @@ export function LoginForm({ title, logo, methods, error: initialError, canGoBack
           <button
             type="submit"
             disabled={busy}
-            className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110 disabled:opacity-60"
+            className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 transition hover:brightness-110 disabled:opacity-60"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {t("Sign in")}

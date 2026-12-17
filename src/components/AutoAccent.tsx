@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { accentFromPixels } from "@/lib/theme";
+import { accentFromPixels, onAccent } from "@/lib/theme";
 
 /** Derive --accent from the wallpaper. Images that refuse CORS keep the server-rendered accent. */
 export function AutoAccent({ image }: { image: string }) {
@@ -16,7 +16,10 @@ export function AutoAccent({ image }: { image: string }) {
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, 48, 48);
         const color = accentFromPixels(ctx.getImageData(0, 0, 48, 48).data);
-        if (color) document.documentElement.style.setProperty("--accent", color);
+        if (color) {
+          document.documentElement.style.setProperty("--accent", color);
+          document.documentElement.style.setProperty("--on-accent", onAccent(color));
+        }
       } catch {
         // tainted canvas
       }

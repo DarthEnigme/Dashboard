@@ -54,7 +54,7 @@ export function AlertChannels({ draft, errors, field }: { draft: Obj; errors: Re
               tabIndex={on ? 0 : -1}
               onClick={() => setActive(c.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${on ? "bg-accent text-white" : "bg-chip text-muted hover:text-fg"}`}
+              className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${on ? "bg-accent text-on-accent" : "bg-chip text-muted hover:text-fg"}`}
             >
               {configured(c.id) && <Check className="h-3.5 w-3.5" aria-label={t("Set up")} />}
               {t(c.label)}

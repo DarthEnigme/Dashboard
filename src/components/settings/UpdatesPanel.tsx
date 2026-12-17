@@ -95,7 +95,7 @@ export function UpdatesPanel() {
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-chip p-4 text-sm">
           <CheckCircle2 className="h-5 w-5 text-[var(--ok)]" />
           <span className="flex-1">{t("Dashboard is now running")}{" "}{newBuild}.</span>
-          <button type="button" onClick={() => window.location.reload()} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-white">
+          <button type="button" onClick={() => window.location.reload()} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-on-accent">
             <RefreshCw className="h-4 w-4" /> {t("Reload")}
           </button>
         </div>
@@ -130,7 +130,7 @@ export function UpdatesPanel() {
           <div className="flex items-center gap-2 text-xl font-semibold">
             {latest?.version ?? "–"}
             {data.available ? (
-              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-white">{t("New")}</span>
+              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-on-accent">{t("New")}</span>
             ) : latest ? (
               <CheckCircle2 className="h-4 w-4 text-[var(--ok)]" aria-label={t("Up to date")} />
             ) : null}
@@ -153,7 +153,7 @@ export function UpdatesPanel() {
           {busy === "check" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {t("Check now")}
         </button>
         {data.available && preflight.canApply && !running && !newBuild && !confirm && (
-          <button type="button" onClick={() => setConfirm(true)} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+          <button type="button" onClick={() => setConfirm(true)} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
             <ArrowUpCircle className="h-4 w-4" /> {t("Update to")}{" "}{latest?.version}
           </button>
         )}
@@ -176,7 +176,7 @@ export function UpdatesPanel() {
             <code className="rounded bg-track px-1">{preflight.container}</code> {t("container with the same settings and volumes. It is unavailable for about a minute. If the new version doesn't start, the current one is put back automatically.")}
           </p>
           <div className="flex gap-2">
-            <button type="button" onClick={apply} disabled={!!busy} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-white disabled:opacity-50">
+            <button type="button" onClick={apply} disabled={!!busy} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-on-accent disabled:opacity-50">
               {busy === "apply" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpCircle className="h-4 w-4" />} {t("Update now")}
             </button>
             <button type="button" onClick={() => setConfirm(false)} className="rounded-full px-3 py-1.5 hover:bg-hover">

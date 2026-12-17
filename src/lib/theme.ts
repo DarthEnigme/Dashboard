@@ -194,17 +194,37 @@ export function migratePrefsLook<T extends { theme?: unknown; mode?: unknown }>(
   return { ...rest, mode: look.mode ?? theme } as T;
 }
 
-/** A theme made in Settings → Appearance (stored in settings.yaml under customThemes). */
+/**
+ * A theme made in Settings → Appearance (stored in settings.yaml under customThemes). With `dark` and
+ * `light` it follows the mode like a built-in theme; a theme with one palette (`colors`, as older themes have)
+ * is drawn with it whatever the mode.
+ */
 export interface CustomTheme {
   id: string;
   label: string;
-  /** Custom themes have one palette: dark or light, whatever the mode. */
+  /** The mode its gradient is designed for (drawn as is); for a one-palette theme, that palette's mode. */
   base: "dark" | "light";
-  colors: ThemeColors;
+  /** The one palette of an older theme: used in every mode unless both dark and light are set. */
+  colors?: ThemeColors;
+  dark?: ThemeColors;
+  light?: ThemeColors;
   /** Card style; glass when missing. */
   style?: CardStyle;
   gradient?: Gradient;
+  /** How much of the page colour covers the gradient in the mode it wasn't designed for (0–1). */
+  wash?: { dark?: number; light?: number };
 }
+
+/** The palettes a custom theme has: `colors` stands for its base mode when that one isn't set. */
+export function customPalettes(t: CustomTheme): { dark?: ThemeColors; light?: ThemeColors } {
+  return {
+    dark: t.dark ?? (t.base === "dark" ? t.colors : undefined),
+    light: t.light ?? (t.base === "light" ? t.colors : undefined),
+  };
+}
+
+/** A two-palette custom theme with no wash of its own: its gradient is half covered in the other mode. */
+const CUSTOM_WASH = 0.5;
 
 export const CUSTOM_PREFIX = "custom:";
 
@@ -242,7 +262,7 @@ export function themeVars(p: PaletteTheme, withAccent = false): Record<string, s
   if (c.ok) vars["--ok"] = c.ok;
   if (c.warn) vars["--warn"] = c.warn;
   if (c.err) vars["--err"] = c.err;
-  if (withAccent) vars["--accent"] = c.accent ?? DEFAULT_ACCENT;
+  if (withAccent) Object.assign(vars, accentVars(c.accent ?? DEFAULT_ACCENT));
   return vars;
 }
 
@@ -260,17 +280,30 @@ export interface ResolvedTheme {
 }
 
 /**
- * The one place a theme setting is read. A custom theme has a single palette whatever the mode, glass
- * cards unless it picks a style, and a fallback gradient; a missing custom theme or an unknown name
+ * The one place a theme setting is read. A custom theme with a dark and a light palette follows the mode
+ * like a built-in one; one with a single palette uses it whatever the mode. Custom themes have glass
+ * cards unless they pick a style, and a fallback gradient; a missing custom theme or an unknown name
  * reads as the default theme, all of it.
  */
 export function resolveTheme(theme: string, mode: Mode = "dark", custom: CustomTheme[] = []): ResolvedTheme {
   const c = customOf(theme, custom);
-  if (c) return { theme: c.base, palette: c, style: c.style ?? "glass", gradient: c.gradient ?? CUSTOM_FALLBACK_GRADIENT, wash: { dark: 0, light: 0 } };
+  if (c) {
+    const p = customPalettes(c);
+    const look = { style: c.style ?? "glass", gradient: c.gradient ?? CUSTOM_FALLBACK_GRADIENT };
+    const one = (base: "dark" | "light"): PaletteTheme => ({ label: c.label, base, colors: p[base]! });
+    if (!p.dark || !p.light) return { theme: c.base, palette: one(c.base), ...look, wash: { dark: 0, light: 0 } };
+    const other = c.base === "dark" ? "light" : "dark";
+    const wash = { dark: 0, light: 0, [other]: c.wash?.[other] ?? CUSTOM_WASH };
+    return withMode(mode, one, { ...look, wash });
+  }
   const id = Object.hasOwn(builtInThemes, theme) ? theme : DEFAULT_THEME;
   const t = builtInThemes[id];
   const palette = (base: "dark" | "light"): PaletteTheme => ({ label: t.label, base, colors: t[base] });
-  const look = { style: t.style, gradient: t.gradient, wash: { dark: t.wash?.dark ?? 0, light: t.wash?.light ?? 0 } };
+  return withMode(mode, palette, { style: t.style, gradient: t.gradient, wash: { dark: t.wash?.dark ?? 0, light: t.wash?.light ?? 0 } });
+}
+
+/** A theme with both palettes in a mode: system carries both, the CSS picks one with the device. */
+function withMode(mode: Mode, palette: (base: "dark" | "light") => PaletteTheme, look: Omit<ResolvedTheme, "theme" | "palette" | "lightPalette">): ResolvedTheme {
   if (mode === "system") return { theme: "system", palette: palette("dark"), lightPalette: palette("light"), ...look };
   return { theme: mode, palette: palette(mode), ...look };
 }
@@ -299,21 +332,42 @@ export function paletteCss(r: ResolvedTheme, withAccent = false): string {
   return css + ":root[data-palette] .bg-preset{background:var(--page)}";
 }
 
-/** WCAG contrast ratio between two hex colours (1–21); NaN when either isn't a hex colour. */
+/** Relative luminance (WCAG) of a hex colour or an hsl() one; NaN for anything else. */
+function luminance(color: string): number {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color.trim());
+  const hsl = /^hsl\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%\s*\)$/i.exec(color.trim());
+  let rgb: number[];
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join("") : hex[1];
+    rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  } else if (hsl) {
+    const [h, s, l] = [Number(hsl[1]) % 360, Number(hsl[2]) / 100, Number(hsl[3]) / 100];
+    const f = (n: number) => {
+      const k = (n + h / 30) % 12;
+      return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    };
+    rgb = [f(0), f(8), f(4)];
+  } else return NaN;
+  const [r, g, b] = rgb.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two colours (hex or hsl(); 1–21); NaN when either is something else. */
 export function contrastRatio(a: string, b: string): number {
-  const lum = (hex: string) => {
-    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.trim());
-    if (!m) return NaN;
-    const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join("") : m[1];
-    const [r, g, bl] = [0, 2, 4].map((i) => {
-      const v = parseInt(h.slice(i, i + 2), 16) / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [x, y] = [lum(a), lum(b)];
+  const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+
+/** Dark text for light accent fills. Black, so the better of it and white always passes 4.5:1. */
+export const ON_ACCENT_DARK = "#000000";
+
+/** The text colour on an accent fill: white, or black when that reads better. */
+export function onAccent(accent: string): string {
+  return contrastRatio(ON_ACCENT_DARK, accent) > contrastRatio("#ffffff", accent) ? ON_ACCENT_DARK : "#ffffff";
+}
+
+/** --accent and the text colour that goes on it. */
+export const accentVars = (accent: string): Record<string, string> => ({ "--accent": accent, "--on-accent": onAccent(accent) });
 
 /** The glow setting as 0–100: a number, or one of the old levels. */
 export const GLOW_ALIASES: Record<string, number> = { none: 0, subtle: 50, strong: 100 };

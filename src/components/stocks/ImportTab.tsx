@@ -97,7 +97,7 @@ function ImportCard({ portfolios, start, onImported }: { portfolios: Portfolio[]
       <p className="text-sm text-muted">{t("A CSV or Excel export from Degiro, Trade Republic, Trading 212, Interactive Brokers, or Dashboard itself. Importing a file twice adds nothing.")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <PortfolioSelect portfolios={portfolios} value={portfolio} onChange={(id) => id && setPortfolio(id)} label={t("Into portfolio")} className={`${inputBase} w-44`} />
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Upload className="h-4 w-4" /> {t("Choose a file")}
           <input type="file" accept=".csv,.txt,.xlsx,text/csv" className="sr-only" onChange={(e) => e.target.files?.[0] && void look(e.target.files[0])} />
         </label>
@@ -157,7 +157,7 @@ function ImportCard({ portfolios, start, onImported }: { portfolios: Portfolio[]
             </table>
           </div>
           <div className="flex justify-end">
-            <button type="button" disabled={!ready || busy} onClick={() => void save()} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50">
+            <button type="button" disabled={!ready || busy} onClick={() => void save()} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-50">
               {t.plural(ready, "Add {n} trade", "Add {n} trades")}
             </button>
           </div>

@@ -88,7 +88,7 @@ export function TravelPage({ colors }: { colors?: Partial<MapColors> }) {
           <h1 className="text-3xl font-bold tracking-tight">{t("Travel")}</h1>
           <p className="text-muted">{t("Where you've been, where you want to go, and every trip in between.")}</p>
         </div>
-        <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("New trip")}
         </button>
       </header>
@@ -105,7 +105,7 @@ export function TravelPage({ colors }: { colors?: Partial<MapColors> }) {
 
       <nav className="glass flex w-fit flex-wrap gap-1 rounded-full p-1 text-sm" role="tablist" aria-label={t("Travel sections")}>
         {VIEWS.map((v) => (
-          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`relative rounded-full px-4 py-1.5 ${view === v ? "text-white" : "text-muted hover:text-fg"}`}>
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`relative rounded-full px-4 py-1.5 ${view === v ? "text-on-accent" : "text-muted hover:text-fg"}`}>
             {view === v && <motion.span layoutId="travel-tab" className="tab-pill absolute inset-0 rounded-full bg-accent" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{t(VIEW_LABELS[v])}</span>
           </button>
@@ -117,7 +117,7 @@ export function TravelPage({ colors }: { colors?: Partial<MapColors> }) {
           <section className="glass relative rounded-3xl p-4" aria-label={t("Map")}>
             <div className="absolute top-3 right-3 z-10 flex rounded-full bg-chip p-0.5 text-xs">
               {[false, true].map((f) => (
-                <button key={String(f)} type="button" aria-pressed={flat === f} onClick={() => setFlat(f)} className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${flat === f ? "bg-accent text-white" : "text-muted hover:text-fg"}`}>
+                <button key={String(f)} type="button" aria-pressed={flat === f} onClick={() => setFlat(f)} className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${flat === f ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}>
                   {f ? <MapIcon className="h-3.5 w-3.5" /> : <Globe2 className="h-3.5 w-3.5" />} {f ? t("Flat map") : t("Globe")}
                 </button>
               ))}
@@ -202,7 +202,7 @@ function CountryPanel({ code, places, trips, visited, onStatus }: { code: string
             type="button"
             aria-pressed={mark?.status === st}
             onClick={() => onStatus(mark?.status === st ? null : st)}
-            className="rounded-full bg-chip px-3 py-1 text-xs transition hover:bg-hover aria-pressed:bg-accent aria-pressed:text-white"
+            className="rounded-full bg-chip px-3 py-1 text-xs transition hover:bg-hover aria-pressed:bg-accent aria-pressed:text-on-accent"
           >
             {t(STATUS_LABELS[st])}
           </button>

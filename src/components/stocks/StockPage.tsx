@@ -72,7 +72,7 @@ export function StockPage({ symbol }: { symbol: string }) {
         <Link href={`/stocks/compare?s=${encodeURIComponent(data.symbol)}`} className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm text-muted hover:bg-hover hover:text-fg">
           <GitCompareArrows className="h-4 w-4" /> {t("Compare")}
         </Link>
-        <Link href={`/stocks?add=${encodeURIComponent(data.symbol)}`} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <Link href={`/stocks?add=${encodeURIComponent(data.symbol)}`} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("New transaction")}
         </Link>
       </AppHeader>

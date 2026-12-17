@@ -59,7 +59,7 @@ export function ResetForm({ title, token }: { title: string; token: string }) {
           <p className="flex items-center gap-2 text-sm">
             <CheckCircle2 className="h-5 w-5 text-[var(--ok)]" /> {t("Password set. Sign in with it now.")}
           </p>
-          <Link href="/login" className="flex h-10 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-white hover:brightness-110">
+          <Link href="/login" className="flex h-10 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent hover:brightness-110">
             {t("Sign in")}
           </Link>
         </div>
@@ -78,7 +78,7 @@ export function ResetForm({ title, token }: { title: string; token: string }) {
             <button
               type="submit"
               disabled={busy || password.length < 8}
-              className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+              className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-60"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {t("Set password")}

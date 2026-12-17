@@ -73,7 +73,7 @@ export function RebalanceTab({ portfolio }: { portfolio: number | null }) {
                 {t("Start from today's weights")}
               </button>
             )}
-            <button type="button" disabled={!changed || saving || total > 100 + 1e-6} onClick={() => void save()} className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50">
+            <button type="button" disabled={!changed || saving || total > 100 + 1e-6} onClick={() => void save()} className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-50">
               {t("Save targets")}
             </button>
           </span>

@@ -144,7 +144,7 @@ language: auto         # auto (each visitor's browser) | en | fr
 theme: violet-daybreak # violet-daybreak | peach-sunrise | star-river | stratosphere | cloud-line | cruising
                        # | bamboo-light | lagoon-morning | matcha, or one of your own: custom:<id> (see "Custom themes")
                        # A theme brings its colours, card style (glass, liquid, aero or neon), gradient and accent.
-mode: dark             # dark | light | system (follows the device); every built-in theme has both
+mode: dark             # dark | light | system (follows the device); every built-in theme has both, and so can yours
 logo: /api/uploads/logos/…png   # optional: next to the title, on the sign-in page, and the app icon
 accent: theme          # theme (the theme's own) | auto (from the wallpaper) | a colour like "#8b5cf6"
 glow: 50               # 0–100 (or none | subtle | strong): edge light and accent glow on hovered cards
@@ -710,19 +710,25 @@ Admins open `/settings` from the gear next to the search box, or from the accoun
 - **Logo:** under General, upload an image or give a URL. It is shown next to the title and on the sign-in page, and becomes the browser and installed-app icon (PNG or JPEG for the icon; other formats keep the letter icon).
 - **Liquid Glass:** in Chrome and Edge, raised panes (search, menus, dialogs, the panel) and the hovered tile bend what is behind them at the rim, like the edge of a thick lens, with a faint colour fringe. Each pane gets a lens made for its own size and corner radius, so a small button and a wide card both bend the same few pixels at the edge and stay clear in the middle. Other browsers get the frosted version.
 - **Themes:** each theme brings its colours, card style, background gradient and accent, and **Mode** picks its dark or light version (or follows the device). Picking a theme puts the accent back to the theme's own; a colour of your own, or **auto** from the wallpaper, still overrides it. Older settings keep loading: the removed themes (Dark, Light, Nord, Dracula, OLED, Sepia…) read as Violet Daybreak in their mode, the old default accent `#8b5cf6` as the theme's, and old `style:` and `background.gradient` keys are ignored and dropped on the next save.
-- **Custom themes:** under Appearance, **New theme** starts from any built-in theme in either mode, with its card style and exact gradient. Pick the card style, the background, card, text, accent and status colours, how see-through the cards are, and optionally a gradient of your own; borders, hovers and chart lines are derived from them. A custom theme has one palette, dark or light, whatever the mode. The text contrast is checked as you go (a warning below 4.5:1). Themes can be duplicated, and exported or imported as JSON to share them. They're stored in `settings.yaml`:
+- **Text on the accent:** buttons, pills and tabs filled with the accent write their label in white or black, whichever reads better on that accent (at least 4.5:1 for every built-in theme in both modes, and for any colour you pick). The light accents of the dark themes get black text.
+- **Browser bar and app icon:** the browser's `theme-color` is the page colour of your look. In system mode the page gives one for the device's dark mode and one for its light mode, and the tab icon is drawn with the theme's accent in each. The installed app's manifest has room for one colour only, so it keeps the dark one.
+- **Custom themes:** under Appearance, **New theme** copies any built-in theme: both its palettes, its card style, its exact gradient and how much that is softened in the other mode. Pick the card style and, for each of the **Dark** and **Light** palettes, the background, card, text, accent and status colours and how see-through the cards are, and optionally a gradient of your own; borders, hovers and chart lines are derived from them. A theme with both palettes follows **Mode** like a built-in one. The editor opens on the palette of the mode being previewed; switch to the other with **Palette**. The text contrast is checked as you go (a warning below 4.5:1). Themes can be duplicated, and exported or imported as JSON to share them. They're stored in `settings.yaml`:
 
   ```yaml
   theme: custom:mint-paper
   customThemes:
     - id: mint-paper
       label: Mint paper
-      base: light                # light or dark: its one palette, whatever the mode
+      base: light                # the mode the gradient is made for; it's softened in the other one
       style: liquid              # glass (default) | liquid | aero | neon
-      colors: { page: "#e8f5ee", surface: "#ffffff", fg: "#1f3b2d", accent: "#10b981", surfaceOpacity: 0.6 }
+      light: { page: "#e8f5ee", surface: "#ffffff", fg: "#1f3b2d", accent: "#0b7a56", surfaceOpacity: 0.6 }
+      dark: { page: "#0c1f17", surface: "#12291f", fg: "#e8f5ee", accent: "#34d399", surfaceOpacity: 0.8 }
       gradient: { base: "#e8f5ee", blobs: ["#10b981", "#a7f3d0", "#0ea5e9"] }   # optional: glows on a base
       # or a true top-to-bottom gradient: add stops: [["#e8f5ee", 0], ["#10b981", 100]]
+      wash: { dark: 0.5 }        # optional: how much of the page colour covers a true gradient in the other mode (0–1)
   ```
+
+  Older custom themes have one palette under `colors` (in the mode `base` names) and keep working: they use it whatever the mode. In the editor, **Add a light palette** (or dark) gives such a theme the other one, starting from Violet Daybreak's.
 - **Dropdowns** follow the theme: the open list uses the theme's colours and marks the chosen item with the accent (Chrome and Edge 135+ draw the whole list; other browsers colour the options).
 - **Live preview:** theme, mode, accent colour, glow and font change on screen as you edit. Nothing is written until you **Save**, and **Discard** puts everything back.
 - **Checks before saving:** values are validated as you type and problems are shown next to the field. Sections with unsaved changes or problems are marked in the sidebar.

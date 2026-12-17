@@ -30,7 +30,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
         <button
           type="button"
           onClick={reset}
-          className="mt-6 flex h-10 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110"
+          className="mt-6 flex h-10 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 transition hover:brightness-110"
         >
           {t("Try again")}
         </button>

@@ -8,7 +8,7 @@ import { msg } from "@/i18n";
 const ALERT_VARS = "{{service}}, {{status}}, {{reason}}, {{duration}}, {{since}}, {{url}}, {{message}}, {{level}}, {{time}}";
 
 /** Panels with their own UI next to (or instead of) the fields. */
-export type SectionExtra = "testAlert" | "users" | "backup" | "looks" | "updates";
+export type SectionExtra = "testAlert" | "users" | "backup" | "themes" | "updates";
 
 export interface Section {
   id: string;
@@ -207,7 +207,7 @@ export const sections: Section[] = [
     ],
     headings: { "background.image": { id: "background", label: msg("Background") } },
     extraKeys: ["customThemes"],
-    extra: "looks",
+    extra: "themes",
   },
   {
     id: "layout",

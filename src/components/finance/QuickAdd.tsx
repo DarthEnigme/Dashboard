@@ -163,7 +163,7 @@ export function QuickAdd({ currency, accounts = [], account: filtered, onAdded }
               type="button"
               aria-pressed={income === inc}
               onClick={() => setIncome(inc)}
-              className={`rounded-lg px-3 py-1.5 ${income === inc ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`rounded-lg px-3 py-1.5 ${income === inc ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
             >
               {inc ? t("Income") : t("Expense")}
             </button>
@@ -196,7 +196,7 @@ export function QuickAdd({ currency, accounts = [], account: filtered, onAdded }
         <button
           type="submit"
           disabled={busy}
-          className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+          className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-60"
         >
           <Plus className="h-4 w-4" /> {t("Add")}
         </button>

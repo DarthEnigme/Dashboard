@@ -92,7 +92,7 @@ export function Subscriptions({ currency, onChanged }: { currency: string; onCha
                 ))}
               </select>
             )}
-            <button type="button" onClick={() => setEditing("new")} className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+            <button type="button" onClick={() => setEditing("new")} className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110">
               <Plus className="h-4 w-4" /> {t("Add a subscription")}
             </button>
           </div>
@@ -264,7 +264,7 @@ function SubscriptionForm({ currency, item, onCancel, onSave }: { currency: stri
         <button type="button" onClick={onCancel} className="rounded-xl px-4 py-2 text-sm text-muted hover:bg-hover">
           {t("Cancel")}
         </button>
-        <button type="submit" className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:brightness-110">
+        <button type="submit" className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
           {t("Save")}
         </button>
       </div>

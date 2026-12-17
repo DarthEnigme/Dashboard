@@ -23,7 +23,7 @@ export function Reminders() {
         <>
           <Bell className="h-5 w-5" />
           {due.length > 0 && (
-            <span className={`absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold text-white ${data!.overdue ? "bg-[var(--err)]" : "bg-accent"}`}>{due.length}</span>
+            <span className={`absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold ${data!.overdue ? "bg-[var(--err)] text-white" : "bg-accent text-on-accent"}`}>{due.length}</span>
           )}
         </>
       }

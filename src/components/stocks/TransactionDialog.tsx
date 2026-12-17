@@ -68,7 +68,7 @@ export function TransactionDialog({ transaction, portfolios, onSaved, onClose }:
           {t("Type")}
           <div className="flex gap-1 rounded-xl border border-line p-1" role="group" aria-label={t("Type")}>
             {TRADE_KINDS.map((k) => (
-              <button key={k} type="button" aria-pressed={draft.kind === k} onClick={() => set("kind", k)} className="flex-1 rounded-lg px-3 py-1.5 text-sm text-muted hover:text-fg aria-pressed:bg-accent aria-pressed:text-white">
+              <button key={k} type="button" aria-pressed={draft.kind === k} onClick={() => set("kind", k)} className="flex-1 rounded-lg px-3 py-1.5 text-sm text-muted hover:text-fg aria-pressed:bg-accent aria-pressed:text-on-accent">
                 {t(KIND_LABELS[k])}
               </button>
             ))}

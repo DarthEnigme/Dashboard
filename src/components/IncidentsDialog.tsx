@@ -160,7 +160,7 @@ function IncidentRow({ incident: i, names, onChanged }: { incident: PostedIncide
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={() => void update()} disabled={!body.trim() && status === i.status} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
+              <button type="button" onClick={() => void update()} disabled={!body.trim() && status === i.status} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-40">
                 {t("Add update")}
               </button>
             </div>

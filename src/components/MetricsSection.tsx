@@ -47,7 +47,7 @@ export function MetricsSection({ id }: { id: string }) {
               role="tab"
               aria-selected={range === r}
               onClick={() => setRange(r)}
-              className={`rounded-full px-3 py-1 ${range === r ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`rounded-full px-3 py-1 ${range === r ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
             >
               {r}
             </button>

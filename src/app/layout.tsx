@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { loadConfig } from "@/lib/config/load";
-import { accentOf, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
+import { accentOf, accentVars, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
 import { buildInfo } from "@/lib/version";
 import { fontFamily } from "@/lib/fonts";
 import { getLocale } from "@/i18n/server";
@@ -19,17 +19,37 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = loadConfig();
+  const v = iconVersion(settings);
+  // System mode: the device's light mode gets the icon drawn with the theme's light accent.
+  const icon =
+    settings.mode === "system"
+      ? [
+          { url: `/pwa-icon/192?v=${v}`, media: "(prefers-color-scheme: dark)" },
+          { url: `/pwa-icon/192?scheme=light&v=${v}`, media: "(prefers-color-scheme: light)" },
+        ]
+      : `/pwa-icon/192?v=${v}`;
   return {
     title: settings.title,
     description: settings.description,
     // A private dashboard: nothing here belongs in a search engine.
     robots: { index: false, follow: false },
     appleWebApp: { capable: true, title: settings.title, statusBarStyle: "black-translucent" },
-    icons: { icon: `/pwa-icon/192?v=${iconVersion(settings)}`, apple: `/pwa-icon/180?v=${iconVersion(settings)}` },
+    icons: { icon, apple: `/pwa-icon/180?v=${v}` },
   };
 }
 
-export const viewport: Viewport = { themeColor: "#0b0b14", viewportFit: "cover" };
+/** The browser bar takes the page colour of the viewer's look; in system mode, one for each device mode. */
+export async function generateViewport(): Promise<Viewport> {
+  const settings = await personal(loadConfig().settings);
+  const { palette, lightPalette } = resolveTheme(settings.theme, settings.mode, settings.customThemes);
+  const themeColor = lightPalette
+    ? [
+        { media: "(prefers-color-scheme: dark)", color: palette.colors.page },
+        { media: "(prefers-color-scheme: light)", color: lightPalette.colors.page },
+      ]
+    : palette.colors.page;
+  return { themeColor, viewportFit: "cover" };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The viewer's own look over the global one (signed out: the global one).
@@ -47,7 +67,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}
-      style={{ "--accent": themeAccent ? undefined : accentOf(settings.accent, look), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
+      style={{ ...(themeAccent ? {} : accentVars(accentOf(settings.accent, look))), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
     >
       <body>
         {/* The theme's colours in its mode (and its accent); the settings preview rewrites it in place. */}
