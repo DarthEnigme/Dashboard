@@ -12,6 +12,8 @@ import {
 } from "./schema";
 import { isPlaceholder } from "./env";
 import { getIntegration } from "@/integrations";
+import type { FieldSpec } from "@/integrations/fields";
+import { checkFields } from "@/lib/checkFields";
 
 export interface ClientService {
   id: string;
@@ -119,19 +121,39 @@ export function sanitize(cfg: LoadedConfig, canSee: (v: Visibility) => boolean =
 }
 
 const mask = (v: unknown) => (v !== "" && v != null && !isPlaceholder(v) ? MASK : v);
+/** A secret value: masked whole, or value by value for a map (headers). */
+const maskSecret = (v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mask(x)])) : mask(v);
 
-/** Mask secret keys at any depth; every value under "headers" counts as secret. */
+/** Mask secret keys at any depth, by name (SECRET_KEYS); every value under "headers" counts as secret. */
 function maskDeep(o: unknown): unknown {
   if (Array.isArray(o)) return o.map(maskDeep);
   if (!o || typeof o !== "object") return o;
-  return Object.fromEntries(
-    Object.entries(o).map(([k, v]) => {
-      if (k === "headers" && v && typeof v === "object") {
-        return [k, Object.fromEntries(Object.entries(v).map(([h, x]) => [h, mask(x)]))];
-      }
-      return [k, isSecretKey(k) ? mask(v) : maskDeep(v)];
-    }),
-  );
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isSecretKey(k) || k === "headers" ? maskSecret(v) : maskDeep(v)]));
+}
+
+/**
+ * Mask what a form declares secret (`secret: true` fields). Keys the form doesn't know, and
+ * values nested inside fields (a calendar source's key), fall back to the names in SECRET_KEYS;
+ * without a form (unknown type) only the names decide.
+ */
+function maskDeclared(o: unknown, fields: FieldSpec[] | undefined): unknown {
+  if (!fields || !o || typeof o !== "object" || Array.isArray(o)) return maskDeep(o);
+  const declared = new Map(fields.map((f) => [f.key, !!f.secret]));
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (declared.get(k) ?? isSecretKey(k)) ? maskSecret(v) : maskDeep(v)]));
+}
+
+type Typed = { type?: unknown };
+const typeOf = (o: unknown) => String((o as Typed | null)?.type ?? "");
+
+/** A service as the editor may see it: its widget and its typed check masked by their forms. */
+function maskService(s: Record<string, unknown>) {
+  const { widget, ping } = s;
+  return {
+    ...s,
+    ...(widget ? { widget: maskDeclared(widget, getIntegration(typeOf(widget))?.fields) } : {}),
+    ...(ping && typeof ping === "object" ? { ping: maskDeclared(ping, checkFields[typeOf(ping)]?.fields) } : {}),
+  };
 }
 
 /** Raw YAML for the editor with secrets masked (env placeholders are shown as-is). */
@@ -142,12 +164,7 @@ export function maskRaw(file: ConfigFile, raw: unknown): unknown {
       return raw.map((g) => ({
         ...g,
         services: Array.isArray(g?.services)
-          ? g.services.map((s: Record<string, unknown>) => ({
-              ...s,
-              ...(s?.widget ? { widget: maskDeep(s.widget) } : {}),
-              // A typed check can hold a secret too (an SNMP community).
-              ...(s?.ping && typeof s.ping === "object" ? { ping: maskDeep(s.ping) } : {}),
-            }))
+          ? g.services.map((s: Record<string, unknown>) => (s && typeof s === "object" ? maskService(s) : s))
           : [],
       }));
     case "widgets":
