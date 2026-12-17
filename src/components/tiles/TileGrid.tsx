@@ -21,6 +21,8 @@ interface Props<T extends TileItem> {
   /** Edit mode: a resize handle on each tile. */
   editing?: boolean;
   onResize?: (id: string, layout: TileLayout) => void;
+  /** Edit mode: more controls over each tile (moving, actions), drawn above its card. */
+  editLayer?: (item: T, layout: TileLayout) => ReactNode;
 }
 
 /** "4 col × fit" or "4 col × 240 px". */
@@ -34,7 +36,7 @@ export function useSizeLabel() {
  * The service grid: 12 columns and 8px rows, densely packed so small tiles sit next to tall ones.
  * Tiles are as tall as their content unless they have a fixed height, which their content is fitted to.
  */
-export function TileGrid<T extends TileItem>({ items, base, render, editing, onResize }: Props<T>) {
+export function TileGrid<T extends TileItem>({ items, base, render, editing, onResize, editLayer }: Props<T>) {
   const t = useT();
   const [engine] = useState(() => new TileGridEngine());
   const gridRef = useRef<HTMLDivElement>(null);
@@ -106,6 +108,7 @@ export function TileGrid<T extends TileItem>({ items, base, render, editing, onR
               style={{ "--w-lg": s.lg, "--w-md": s.md, "--w-sm": s.sm } as CSSProperties}
             >
               {render(item, layout)}
+              {editing && editLayer?.(item, layout)}
               {editing && (
                 <ResizeHandle engine={engine} item={item} base={base} label={label(layout)} onChange={onChange} onCommit={onCommit} />
               )}

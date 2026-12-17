@@ -150,7 +150,7 @@ Serve them with `python -m http.server 8765` from that folder.
 All the items that were open here were done by 0.9.2:
 
 - **Branch:** `themes-redo` shipped as 0.9.1.
-- **Free tile sizes:** in the app since 0.9.2. Tiles are resized in the editor's **Tile sizes** view.
+- **Free tile sizes:** in the app since 0.9.2. Tiles are resized in the editor's **Layout** view, where they are also moved (the separate **Tile sizes** view was merged into it after 0.9.2).
 - **Custom themes:** can have a dark and a light palette since 0.9.2.
 - **Matcha Latte look:** removed with the Looks row in 0.9.1.
 - **Accent contrast:** text on accent fills is white or black, whichever passes 4.5:1, since 0.9.2.

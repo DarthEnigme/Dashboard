@@ -822,6 +822,90 @@ body[data-tile-resizing] {
 .tile-slot[data-resizing] > .tile-size-tag {
   z-index: 6;
 }
+/* Phones stack tiles at full width: they move but don't resize. */
+@media (max-width: 639px) {
+  .tile-handle,
+  .tile-size-tag {
+    display: none;
+  }
+}
+
+/* Moving tiles in the editor (edit/ServicesLayout): the card is the grip, the tools sit in its top corner. */
+.tile-move {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 1rem;
+  cursor: grab;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.tile-move:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* Dragged with the pointer: the card floats under it, its cell shows where it will land. */
+.tile-move[data-moving="pointer"] {
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 70%, transparent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+}
+.tile-slot:has(> .tile-move[data-moving="pointer"]) > [data-tile-card] {
+  opacity: 0;
+}
+/* Moved with the keys: the tile itself is lifted and travels through the grid. */
+.tile-grid[data-editing] > .tile-slot:has(> .tile-move[data-moving="keys"]) > [data-tile-card] {
+  outline: 2px solid var(--accent);
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55);
+}
+.tile-slot:has(> .tile-move[data-moving]) {
+  z-index: 4;
+}
+.tile-floating {
+  height: 100%;
+  cursor: grabbing;
+}
+.tile-floating > [data-tile-card] {
+  overflow: hidden;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.6);
+}
+body[data-tile-moving] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tile-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dialog);
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.tile-slot:hover > .tile-tools,
+.tile-slot:focus-within > .tile-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tile-tools {
+    opacity: 1;
+  }
+}
+/* One thing at a time: no tools while a tile is moved or resized. */
+body[data-tile-moving] .tile-tools,
+body[data-tile-moving] .tile-handle,
+body[data-tile-resizing] .tile-tools,
+.tile-slot[data-resizing] > .tile-move {
+  visibility: hidden;
+}
 
 /* Keeps dark brand icons (GitHub, Apple…) visible on dark cards */
 .icon-img {

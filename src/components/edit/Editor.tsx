@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, Check, Container, EyeOff, FileUp, History, LayoutGrid, Pencil, Plus, Puzzle, Scaling, Settings2, Undo2, Users } from "lucide-react";
+import { Check, FileUp, History, LayoutGrid, Pencil, Plus, Settings2, Undo2, Users } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import type { Bookmark, ConfigFile } from "@/lib/config/schema";
 import type { ClientConfig } from "@/lib/config/sanitize";
-import { baseCols, resolveTile } from "@/lib/config/tileSize";
 import { infoFields } from "@/info/fields";
-import { integrationFields, type FieldSpec } from "@/integrations/fields";
+import type { FieldSpec } from "@/integrations/fields";
 import { Icon } from "../Icon";
 import { SortableList } from "./SortableList";
 import { FieldsDialog } from "./FieldsDialog";
@@ -17,8 +16,7 @@ import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { ImportDialog } from "./ImportDialog";
-import { useSizeLabel } from "../tiles/TileGrid";
-import { TileSizesPanel } from "./TileSizesPanel";
+import { ServicesLayout, type Discovered } from "./ServicesLayout";
 import { visibleField } from "./fields";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { LiveReload } from "../LiveReload";
@@ -32,7 +30,6 @@ type EGroup = Meta & { name: string; columns?: number; services: EService[]; [k:
 type ELink = Bookmark & Meta;
 type EBGroup = Meta & { name: string; links: ELink[]; [k: string]: unknown };
 type EInfo = RawInfoWidget & Meta;
-type Discovered = { group: string; name: string; icon?: string };
 type Raw = {
   settings: Record<string, unknown>;
   services: EGroup[];
@@ -96,15 +93,14 @@ const linkFields: FieldSpec[] = [
 
 type Toast = { message: string; error?: boolean; undoFile?: ConfigFile };
 
-/** `config` is what the dashboard shows: the tile sizes view renders the real tiles from it. */
+/** `config` is what the dashboard shows: the layout renders the real tiles from it. */
 export function Editor({ onExit, config }: { onExit: () => void; config?: ClientConfig }) {
   const t = useT();
   const router = useRouter();
-  const sizeLabel = useSizeLabel();
   const [raw, setRaw] = useState<Raw>();
   const [loadError, setLoadError] = useState<string>();
   const [toast, setToast] = useState<Toast>();
-  const [view, setView] = useState<"layout" | "tiles" | "users" | "history">("layout");
+  const [view, setView] = useState<"layout" | "users" | "history">("layout");
   const [importing, setImporting] = useState(false);
   const [dialog, setDialog] = useState<DialogState>();
   const rawRef = useRef(raw);
@@ -185,7 +181,6 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
           {(
             [
               ["layout", t("Layout"), <LayoutGrid key="l" className="h-4 w-4" />],
-              ...(config ? ([["tiles", t("Tile sizes"), <Scaling key="s" className="h-4 w-4" />]] as const) : []),
               ["users", t("Users"), <Users key="u" className="h-4 w-4" />],
               ["history", t("History"), <History key="h" className="h-4 w-4" />],
             ] as const
@@ -219,7 +214,6 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
         </button>
       </div>
 
-      {view === "tiles" && config && <TileSizesPanel groups={services} config={config} onSave={(next) => saveQuiet("services", next)} />}
       {view === "users" && <UsersPanel />}
       {view === "history" && (
         <HistoryPanel
@@ -259,89 +253,17 @@ export function Editor({ onExit, config }: { onExit: () => void; config?: Client
         )}
       </section>
 
-      <section>
-        <h2 className="mb-3 px-1 text-sm font-semibold tracking-wider text-muted uppercase">{t("Services")}</h2>
-        <SortableList items={services} onReorder={(next) => saveQuiet("services", next)} className="flex flex-col gap-4">
-          {(group, gi, handle) => (
-            <div className="glass rounded-2xl p-4">
-              <PanelHeader
-                handle={handle}
-                title={group.name}
-                badge={[group.tab, group.visible && group.visible !== "public" ? t("{who} only", { who: String(group.visible) }) : undefined].filter(Boolean).join(" · ") || undefined}
-                onAdd={() => setDialog({ kind: "service", gi })}
-                addLabel={t("Add service")}
-                onEdit={() => setDialog({ kind: "group", gi })}
-                onDelete={() => saveQuiet("services", removeAt(services, gi))}
-              />
-              {group.services.length ? (
-                <SortableList
-                  items={group.services}
-                  layout="grid"
-                  className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3.5"
-                  onReorder={(next) => saveQuiet("services", replaceAt(services, gi, { ...group, services: next }))}
-                >
-                  {(s, si, sHandle) => (
-                    <div className="flex items-center gap-2.5 rounded-xl bg-chip p-2.5 ring-1 ring-chip-ring ring-inset">
-                      {sHandle}
-                      <Icon icon={s.icon} name={s.name} size={30} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{s.name}</div>
-                        <div className="flex items-center gap-2 text-[11px] text-muted">
-                          {s.ping ? <Activity className="h-3 w-3" aria-label={t("Status check on")} /> : null}
-                          {typeof s.size === "string" && s.size !== "small" ? <span>{s.size}</span> : null}
-                          {s.size && typeof s.size === "object" ? <span>{sizeLabel(resolveTile(s.size, baseCols(group.columns ?? (raw.settings.columns as number | undefined))))}</span> : null}
-                          {s.visible && s.visible !== "public" ? (
-                            <span className="flex items-center gap-1" title={t("Visible to {who}", { who: String(s.visible) })}>
-                              <EyeOff className="h-3 w-3" />
-                              {String(s.visible)}
-                            </span>
-                          ) : null}
-                          {s.widget && (
-                            <span className="flex items-center gap-1">
-                              <Puzzle className="h-3 w-3" />
-                              {integrationFields[s.widget.type]?.label ?? s.widget.type}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <IconButton label={t("Edit service")} onClick={() => setDialog({ kind: "service", gi, si })}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <DeleteButton
-                        label={t("Delete service")}
-                        onConfirm={() =>
-                          saveQuiet("services", replaceAt(services, gi, { ...group, services: removeAt(group.services, si) }))
-                        }
-                      />
-                    </div>
-                  )}
-                </SortableList>
-              ) : (
-                <EmptyAdd onClick={() => setDialog({ kind: "service", gi })}>{t("Add a service")}</EmptyAdd>
-              )}
-            </div>
-          )}
-        </SortableList>
-        {!services.length && <EmptyAdd onClick={() => setDialog({ kind: "group" })}>{t("Add a service group")}</EmptyAdd>}
-        {discovered.length > 0 && (
-          <div className="glass mt-4 rounded-2xl p-4">
-            <h3 className="flex items-center gap-2 font-semibold">
-              <Container className="h-4 w-4" /> {t("From Docker labels")}
-            </h3>
-            <p className="mb-3 text-xs text-muted">{t("Read-only here: change these with page.* labels on the containers.")}</p>
-            <div className="flex flex-wrap gap-2">
-              {discovered.map((d) => (
-                <span key={`${d.group}|${d.name}`} className="flex items-center gap-2 rounded-xl bg-chip px-2.5 py-1.5 text-sm">
-                  <Icon icon={d.icon} name={d.name} size={18} />
-                  {d.name}
-                  <span className="text-xs text-muted">{d.group}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
+      <ServicesLayout
+        groups={services}
+        config={config}
+        columns={raw.settings.columns as number | undefined}
+        discovered={discovered}
+        onSave={(next) => saveQuiet("services", next)}
+        onAddGroup={() => setDialog({ kind: "group" })}
+        onEditGroup={(gi) => setDialog({ kind: "group", gi })}
+        onAddService={(gi) => setDialog({ kind: "service", gi })}
+        onEditService={(gi, si) => setDialog({ kind: "service", gi, si })}
+      />
       <section>
         <h2 className="mb-3 px-1 text-sm font-semibold tracking-wider text-muted uppercase">{t("Bookmarks")}</h2>
         <SortableList

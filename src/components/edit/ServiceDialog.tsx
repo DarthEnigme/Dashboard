@@ -31,7 +31,7 @@ const sizeSpec: FieldSpec = {
   label: msg("Tile size"),
   kind: "select",
   options: [...tileSizes],
-  help: msg("wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner under Tile sizes in the editor."),
+  help: msg("wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner in the editor's layout."),
 };
 
 const iconSpec: FieldSpec = {

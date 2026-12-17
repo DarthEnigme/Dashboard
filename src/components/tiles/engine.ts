@@ -197,20 +197,42 @@ export class TileGridEngine {
     change();
     for (const s of slots) {
       if (!s.isConnected) continue;
-      const a = before.get(s)!;
-      const b = s.getBoundingClientRect();
-      const dx = a.left - b.left;
-      const dy = a.top - b.top;
-      const resized = Math.abs(a.width - b.width) >= 0.5 || Math.abs(a.height - b.height) >= 0.5;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !resized) continue;
-      const from: Keyframe = { transform: `translate(${dx}px, ${dy}px)` };
-      const to: Keyframe = { transform: "none" };
-      if (resized) {
-        Object.assign(from, { width: `${a.width}px`, height: `${a.height}px` });
-        Object.assign(to, { width: `${b.width}px`, height: `${b.height}px` });
-      }
-      const lifted = this.lift?.id === s.dataset.tile;
-      s.animate([from, to], { duration: 260, easing: EASE_OUT, pseudoElement: lifted ? "::before" : undefined });
+      glide(s, before.get(s)!, this.lift?.id === s.dataset.tile ? "::before" : undefined);
     }
+  }
+}
+
+/** Animate a slot from where it was (`a`) to where it is now. */
+function glide(s: HTMLElement, a: DOMRect, pseudoElement?: string) {
+  const b = s.getBoundingClientRect();
+  const dx = a.left - b.left;
+  const dy = a.top - b.top;
+  const resized = Math.abs(a.width - b.width) >= 0.5 || Math.abs(a.height - b.height) >= 0.5;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !resized) return;
+  const from: Keyframe = { transform: `translate(${dx}px, ${dy}px)` };
+  const to: Keyframe = { transform: "none" };
+  if (resized) {
+    Object.assign(from, { width: `${a.width}px`, height: `${a.height}px` });
+    Object.assign(to, { width: `${b.width}px`, height: `${b.height}px` });
+  }
+  s.animate([from, to], { duration: 260, easing: EASE_OUT, pseudoElement });
+}
+
+/**
+ * FLIP across several grids, for tiles moved in the editor. Take the snapshot before the change is
+ * rendered (it includes running glides, so a retarget starts mid-flight), play it once the grids are
+ * packed again. Tiles are matched by id, so one that changed group glides there too.
+ */
+export function snapshotTiles(root: HTMLElement): Map<string, DOMRect> {
+  return new Map([...root.querySelectorAll<HTMLElement>("[data-tile]")].map((s) => [s.dataset.tile!, s.getBoundingClientRect()]));
+}
+
+export function playTiles(root: HTMLElement, before: Map<string, DOMRect>) {
+  if (reducedMotion()) return;
+  for (const s of root.querySelectorAll<HTMLElement>("[data-tile]")) {
+    const a = before.get(s.dataset.tile!);
+    if (!a) continue;
+    for (const anim of s.getAnimations()) anim.cancel();
+    glide(s, a);
   }
 }
