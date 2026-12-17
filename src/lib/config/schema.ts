@@ -9,7 +9,7 @@ z.config({
     return undefined;
   },
 });
-import { builtInThemes, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, modes, stylePresets } from "@/lib/theme";
+import { builtInThemes, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, migratePrefsLook, modes, stylePresets } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 
 export { modes, stylePresets };
@@ -125,15 +125,32 @@ export const authSchema = z
   .prefault({});
 export type AuthConfig = z.infer<typeof authSchema>;
 
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Card style and gradient keys from before 0.9.1 (the theme brings them now): dropped, not refused. */
+function dropOldLookKeys(o: Obj): Obj {
+  const { style: _style, ...rest } = o; // eslint-disable-line @typescript-eslint/no-unused-vars
+  if (isObj(rest.background) && "gradient" in rest.background) {
+    const { gradient: _g, ...bg } = rest.background; // eslint-disable-line @typescript-eslint/no-unused-vars
+    rest.background = bg;
+  }
+  return rest;
+}
+
 /**
- * settings.yaml from before 0.10: a removed theme (dark, nord, matcha-light…) becomes a theme and a
- * mode, and the accent that used to be written by default now follows the theme.
+ * Read a settings.yaml from before 0.9.1 as what it means now. A removed theme (dark, nord, matcha-light…)
+ * becomes a theme and a mode, and old style and gradient keys are dropped. A file without a `mode` predates
+ * 0.9.1: it gets one, and its accent #8b5cf6 (the old default, written into nearly every file) follows the
+ * theme. In a file with a mode, #8b5cf6 is a colour someone picked and stays. Settings → Appearance reads
+ * the file through this too, so saving there writes the new form.
  */
-function migrateSettings(v: unknown): unknown {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-  const out = migrateLook(v as Record<string, unknown>);
-  if (typeof out.accent === "string" && out.accent.toLowerCase() === DEFAULT_ACCENT) return { ...out, accent: "theme" };
-  return out;
+export function migrateSettings(v: unknown): unknown {
+  if (!isObj(v)) return v;
+  const out = dropOldLookKeys(migrateLook(v));
+  if ("mode" in v) return out;
+  const accent = typeof out.accent === "string" && out.accent.toLowerCase() === DEFAULT_ACCENT ? "theme" : out.accent;
+  return { ...out, mode: out.mode ?? "dark", ...(accent === undefined ? {} : { accent }) };
 }
 
 export const settingsSchema = z
@@ -146,7 +163,7 @@ export const settingsSchema = z
     description: z.string().optional(),
     /** Image shown next to the title, on the sign-in page and as the app icon (URL or an upload). */
     logo: z.string().optional(),
-    /** The theme brings the colours, card style and background gradient (lib/theme.ts themeLook). */
+    /** The theme brings the colours, card style and background gradient (lib/theme.ts resolveTheme). */
     theme: themeSetting.default(DEFAULT_THEME),
     /** Every theme has dark and light panes; system follows the device. */
     mode: z.enum(modes).default("dark"),
@@ -397,25 +414,15 @@ export const settingsSchema = z
   )
   .prefault({});
 
-/** Profile fields that 0.10 removed (the theme now brings them): dropped, so older profiles still load. */
-function dropRemovedPrefs(v: unknown): unknown {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-  // A removed theme: Dark/Light/System only set the mode now (the theme follows the global one).
-  const { style: _style, ...rest } = migrateLook(v as Record<string, unknown>, true); // eslint-disable-line @typescript-eslint/no-unused-vars
-  const bg = rest.background;
-  if (bg && typeof bg === "object" && !Array.isArray(bg) && "gradient" in bg) {
-    const { gradient: _g, ...b } = bg as Record<string, unknown>; // eslint-disable-line @typescript-eslint/no-unused-vars
-    rest.background = b;
-  }
-  return rest;
-}
+/** A profile from before 0.9.1: Dark/Light/System only set the mode now, and old style and gradient keys are dropped. */
+const migratePrefs = (v: unknown): unknown => (isObj(v) ? dropOldLookKeys(migratePrefsLook(v)) : v);
 
 /**
  * A user's own look, over the global one in settings.yaml: every field is optional, and a missing
  * one follows the global setting. The wallpaper is only ever one of their own uploads.
  */
 export const userPrefsSchema = z.preprocess(
-  dropRemovedPrefs,
+  migratePrefs,
   z
   .object({
     language: z.enum(["auto", "en", "fr"]).optional(),

@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { loadConfig } from "@/lib/config/load";
 import { iconLogo } from "@/lib/logo";
-import { serverAccent } from "@/lib/theme";
+import { accentOf, resolveTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ size: st
   const q = new URL(req.url).searchParams;
   const maskable = q.has("maskable");
   const { settings } = loadConfig();
-  const accent = serverAccent(settings.accent, settings.theme, settings.customThemes, settings.mode);
+  const accent = accentOf(settings.accent, resolveTheme(settings.theme, settings.mode, settings.customThemes));
   const letter = (settings.title.trim()[0] ?? "P").toUpperCase();
   const logo = iconLogo(settings.logo);
   const inner = Math.round(size * (maskable ? 0.7 : 1));

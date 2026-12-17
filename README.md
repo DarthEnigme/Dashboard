@@ -141,17 +141,15 @@ Config lives in `./config` (override with `HOMEPAGE_CONFIG_DIR`); history lives 
 title: Homelab
 description: Optional subtitle
 language: auto         # auto (each visitor's browser) | en | fr
-theme: dark            # dark | light | system | oled (pure black) | sepia (warm paper)
-                       # or a palette: nord | dracula | catppuccin-mocha | catppuccin-latte | solarized | gruvbox | tokyo-night
-                       # or one of your own: custom:<id> (see "Custom themes")
-style: glass           # glass | liquid | aero | neon | brutal | soft | retro | minimal | solid
+theme: violet-daybreak # violet-daybreak | peach-sunrise | star-river | stratosphere | cloud-line | cruising
+                       # | bamboo-light | lagoon-morning | matcha, or one of your own: custom:<id> (see "Custom themes")
+                       # A theme brings its colours, card style (glass, liquid, aero or neon), gradient and accent.
+mode: dark             # dark | light | system (follows the device); every built-in theme has both
 logo: /api/uploads/logos/…png   # optional: next to the title, on the sign-in page, and the app icon
-accent: "#8b5cf6"      # or "auto" to take it from the wallpaper
+accent: theme          # theme (the theme's own) | auto (from the wallpaper) | a colour like "#8b5cf6"
 glow: 50               # 0–100 (or none | subtle | strong): edge light and accent glow on hovered cards
 background:
-  gradient: aurora     # aurora | sunset | ocean | midnight | forest | aero | dawn | lagoon | graphite | nebula | synthwave
-                       # ember | arctic | rose | mint | dusk | cyberpunk | sand | deep-sea, or custom:<id>
-  image: https://...   # optional; overrides the gradient. Or upload a file in Settings → Background
+  image: https://...   # optional; shown instead of the theme's gradient. Or upload a file in Settings → Background
   blur: 0              # px, image only
   brightness: 0.7      # 0-1, image only
 columns: 4             # optional max tiles per row (fluid if omitted)
@@ -711,20 +709,22 @@ Admins open `/settings` from the gear next to the search box, or from the accoun
 - **Sections:** General, Appearance (with the background), Layout, Refresh, Monitoring & alerts, Accounts & sign-in, Docker, Finance, and Backup & history. Each section has its own URL, e.g. `/settings#appearance`, and a search box finds any setting across all of them.
 - **Logo:** under General, upload an image or give a URL. It is shown next to the title and on the sign-in page, and becomes the browser and installed-app icon (PNG or JPEG for the icon; other formats keep the letter icon).
 - **Liquid Glass:** in Chrome and Edge, raised panes (search, menus, dialogs, the panel) and the hovered tile bend what is behind them at the rim, like the edge of a thick lens, with a faint colour fringe. Each pane gets a lens made for its own size and corner radius, so a small button and a wide card both bend the same few pixels at the edge and stay clear in the middle. Other browsers get the frosted version.
-- **Looks:** one click sets a card style, background, accent and glow that belong together, and sometimes the theme: Frutiger Aero, Liquid Glass, Synthwave, Nebula, Brutalist, Paper, Retro 98, Classic, Nord, Dracula, Catppuccin Mocha and Latte, Solarized, Gruvbox, Tokyo Night, plus your own themes. Like everything else on the page, it's only kept once you save.
-- **Custom themes:** under Appearance, **New theme** starts from any built-in theme. Pick the background, card, text, accent and status colours, how see-through the cards are, and optionally a gradient of your own; borders, hovers and chart lines are derived from them. The text contrast is checked as you go (a warning below 4.5:1). Themes can be duplicated, and exported or imported as JSON to share them. They're stored in `settings.yaml`:
+- **Themes:** each theme brings its colours, card style, background gradient and accent, and **Mode** picks its dark or light version (or follows the device). Picking a theme puts the accent back to the theme's own; a colour of your own, or **auto** from the wallpaper, still overrides it. Older settings keep loading: the removed themes (Dark, Light, Nord, Dracula, OLED, Sepia…) read as Violet Daybreak in their mode, the old default accent `#8b5cf6` as the theme's, and old `style:` and `background.gradient` keys are ignored and dropped on the next save.
+- **Custom themes:** under Appearance, **New theme** starts from any built-in theme in either mode, with its card style and exact gradient. Pick the card style, the background, card, text, accent and status colours, how see-through the cards are, and optionally a gradient of your own; borders, hovers and chart lines are derived from them. A custom theme has one palette, dark or light, whatever the mode. The text contrast is checked as you go (a warning below 4.5:1). Themes can be duplicated, and exported or imported as JSON to share them. They're stored in `settings.yaml`:
 
   ```yaml
   theme: custom:mint-paper
   customThemes:
     - id: mint-paper
       label: Mint paper
-      base: light                # light or dark: which built-in look it builds on
+      base: light                # light or dark: its one palette, whatever the mode
+      style: liquid              # glass (default) | liquid | aero | neon
       colors: { page: "#e8f5ee", surface: "#ffffff", fg: "#1f3b2d", accent: "#10b981", surfaceOpacity: 0.6 }
-      gradient: { base: "#e8f5ee", blobs: ["#10b981", "#a7f3d0", "#0ea5e9"] }   # optional; use with background.gradient: custom:mint-paper
+      gradient: { base: "#e8f5ee", blobs: ["#10b981", "#a7f3d0", "#0ea5e9"] }   # optional: glows on a base
+      # or a true top-to-bottom gradient: add stops: [["#e8f5ee", 0], ["#10b981", 100]]
   ```
 - **Dropdowns** follow the theme: the open list uses the theme's colours and marks the chosen item with the accent (Chrome and Edge 135+ draw the whole list; other browsers colour the options).
-- **Live preview:** theme, card style, accent colour and background change on screen as you edit. Nothing is written until you **Save**, and **Discard** puts everything back.
+- **Live preview:** theme, mode, accent colour, glow and font change on screen as you edit. Nothing is written until you **Save**, and **Discard** puts everything back.
 - **Checks before saving:** values are validated as you type and problems are shown next to the field. Sections with unsaved changes or problems are marked in the sidebar.
 - **Backup:** **Download config** saves all YAML files as a zip. They're exactly as on disk, so secrets that aren't in env vars are included. The page also has the version history and **Import from Homepage**.
 
@@ -1012,7 +1012,7 @@ Yahoo's endpoints are unofficial: Dashboard keeps the last answer to every reque
 ## Keyboard
 
 - `Ctrl/⌘ K`: command palette, on every page. Fuzzy-search services, bookmarks, tabs, Finance and every settings section; `Enter` opens, `⇧ Enter` opens a service's details page.
-  - Admins can also run container and VM actions (type the service name, pick "Actions for…", confirm with `Enter`), switch the theme, card style and glow, or open the editor.
+  - Admins can also run container and VM actions (type the service name, pick "Actions for…", confirm with `Enter`), switch the theme, mode and glow, or open the editor.
   - Recently used entries are listed first.
 - `m`: open or close the monitoring panel. The pulse button in the header does the same. It shows every checked service, down ones first, with latency, 24-hour uptime, how long an outage has lasted and why, and certificates about to expire. Filter by down/up or by name; click one for its details page.
 - `/`: focus the filter

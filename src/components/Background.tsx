@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ClientSettings } from "@/lib/config/sanitize";
-import { linearGradientCss, themeLook } from "@/lib/theme";
+import { linearGradientCss, resolveTheme } from "@/lib/theme";
 import { AutoAccent } from "./AutoAccent";
 
 const blobLayout: CSSProperties[] = [
@@ -12,7 +12,7 @@ const blobLayout: CSSProperties[] = [
 export function Background({ settings }: { settings: ClientSettings }) {
   const { image, blur, brightness } = settings.background;
   // The theme brings the gradient (a custom theme may have its own).
-  const { gradient: preset, wash } = themeLook(settings.theme, settings.customThemes);
+  const { gradient: preset, wash } = resolveTheme(settings.theme, settings.mode, settings.customThemes);
 
   return (
     <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden">

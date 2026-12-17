@@ -25,6 +25,7 @@ import { scoreItem } from "@/lib/fuzzy";
 import { listTabs } from "@/lib/tabs";
 import { modes } from "@/lib/config/schema";
 import { builtInThemes } from "@/lib/theme";
+import { modeLabels } from "../settings/LookPickers";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
 import type { ClientAuth } from "@/lib/auth";
 import type { ServiceAction } from "@/integrations/types";
@@ -235,7 +236,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       // A theme brings its accent too.
       for (const [name, label] of themeNames)
         items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette, { accent: "theme" }));
-      for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(m === "dark" ? "Dark" : m === "light" ? "Light" : "System") }), "mode", m, Palette));
+      for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(modeLabels[m]) }), "mode", m, Palette));
       for (const [label, g] of [["off", 0], ["subtle", 50], ["strong", 100]] as const)
         items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), "glow", g, Palette));
     }

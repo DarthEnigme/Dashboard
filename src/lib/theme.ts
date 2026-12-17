@@ -24,32 +24,8 @@ function linear(...colors: (string | [string, number])[]): Gradient {
 export const linearGradientCss = (g: Gradient, angle = 180) =>
   `linear-gradient(${angle}deg, ${(g.stops ?? []).map(([c, p]) => `${c} ${p}%`).join(", ")})`;
 
-/** Background gradients of the built-in themes (custom themes carry their own). */
-export const gradientColors: Record<string, Gradient> = {
-  aurora: { base: "#090a18", blobs: ["#7c3aed", "#06b6d4", "#10b981"] },
-  // Matcha Latte Panel's background: matcha greens and a latte cream on a near-black green.
-  matcha: { base: "#07100b", blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
-  "violet-daybreak": linear("#1B0D5A", "#4E27B2", "#C469CC", "#F19D9C", "#B22F68"),
-  "peach-sunrise": linear("#C637A0", "#FB81A2", "#FFDAB0", "#F79D67", "#C6382A"),
-  "star-river": linear("#091131", "#2C2C84", "#ACA0E5", "#3B4895", "#091741"),
-  stratosphere: linear(["#6F96F0", 0], ["#628DEC", 33], ["#626ACE", 67], ["#4854B7", 100]),
-  "cloud-line": linear(["#B7E3FB", 0], ["#ABE0FD", 33], ["#B7CAFA", 67], ["#E4C3EA", 100]),
-  cruising: linear(["#64C5FC", 0], ["#59BEFD", 33], ["#4B9EF4", 67], ["#3A86EB", 100]),
-  "bamboo-light": linear("#015036", "#539859", "#DDE793", "#78BE50", "#04463F"),
-  "lagoon-morning": linear("#256BCE", "#6CCCED", "#CBFAF0", "#39CDC2", "#004C8D"),
-};
-
-export interface LookPreset {
-  id: string;
-  label: string;
-  theme: string;
-  /** "theme" follows the theme's own accent. */
-  accent: string;
-  glow: string | number;
-}
-
-/** One-click looks in the settings: a theme with the accent and glow that belong to it. */
-export const lookPresets: LookPreset[] = [{ id: "matcha-latte", label: "Matcha Latte", theme: "matcha", accent: "theme", glow: "subtle" }];
+/** The background of a custom theme without a gradient of its own (glows on a deep blue). */
+export const CUSTOM_FALLBACK_GRADIENT: Gradient = { base: "#090a18", blobs: ["#7c3aed", "#06b6d4", "#10b981"] };
 
 /**
  * A colour palette from a few colours: the page, the card surface, text, accent and status colours.
@@ -81,8 +57,7 @@ export type Mode = (typeof modes)[number];
 export interface BuiltInTheme {
   label: string;
   style: CardStyle;
-  /** A gradientColors key. */
-  gradient: string;
+  gradient: Gradient;
   dark: ThemeColors;
   light: ThemeColors;
   /**
@@ -105,7 +80,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "violet-daybreak": {
     label: "Violet Daybreak",
     style: "liquid",
-    gradient: "violet-daybreak",
+    gradient: linear("#1B0D5A", "#4E27B2", "#C469CC", "#F19D9C", "#B22F68"),
     dark: { page: "#1b0d5a", surface: "#1a1048", fg: "#f6f1ff", accent: "#c367cb", ...DARK_STATUS, surfaceOpacity: 0.8 },
     light: { page: "#f6f1ff", surface: "#fbf8ff", fg: "#24104f", accent: "#7b3fd0", ...LIGHT_STATUS, surfaceOpacity: 0.88 },
     wash: { light: 0.53 },
@@ -113,7 +88,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "peach-sunrise": {
     label: "Peach Sunrise",
     style: "glass",
-    gradient: "peach-sunrise",
+    gradient: linear("#C637A0", "#FB81A2", "#FFDAB0", "#F79D67", "#C6382A"),
     dark: { page: "#2a0f24", surface: "#2a0f24", fg: "#fff1ea", accent: "#f1620d", ...DARK_STATUS, surfaceOpacity: 0.84 },
     light: { page: "#fff3ea", surface: "#fff6ef", fg: "#3b1230", accent: "#b4302a", ...LIGHT_STATUS, surfaceOpacity: 0.88 },
     wash: { dark: 0.59 },
@@ -121,7 +96,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "star-river": {
     label: "Star River",
     style: "neon",
-    gradient: "star-river",
+    gradient: linear("#091131", "#2C2C84", "#ACA0E5", "#3B4895", "#091741"),
     dark: { page: "#091131", surface: "#0e1540", fg: "#eef0ff", accent: "#8c7bdb", ...DARK_STATUS, surfaceOpacity: 0.8 },
     light: { page: "#eef0ff", surface: "#f6f6ff", fg: "#141a4a", accent: "#4b44b8", ...LIGHT_STATUS, surfaceOpacity: 0.92 },
     wash: { light: 0.55 },
@@ -129,7 +104,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   stratosphere: {
     label: "Stratosphere",
     style: "liquid",
-    gradient: "stratosphere",
+    gradient: linear(["#6F96F0", 0], ["#628DEC", 33], ["#626ACE", 67], ["#4854B7", 100]),
     dark: { page: "#1e2766", surface: "#1a2160", fg: "#f3f6ff", accent: "#628dec", ...DARK_STATUS, surfaceOpacity: 0.78 },
     light: { page: "#eef2ff", surface: "#f5f8ff", fg: "#141d5a", accent: "#3949b8", ...LIGHT_STATUS, surfaceOpacity: 0.93 },
     wash: { light: 0.35 },
@@ -137,7 +112,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "cloud-line": {
     label: "Cloud Line",
     style: "aero",
-    gradient: "cloud-line",
+    gradient: linear(["#B7E3FB", 0], ["#ABE0FD", 33], ["#B7CAFA", 67], ["#E4C3EA", 100]),
     dark: { page: "#141c3a", surface: "#141c3a", fg: "#f1f5ff", accent: "#6c87ff", ...DARK_STATUS, surfaceOpacity: 0.85 },
     light: { page: "#eef6fd", surface: "#ffffff", fg: "#17213f", accent: "#4a5fc9", ...LIGHT_STATUS, surfaceOpacity: 0.7 },
     wash: { dark: 0.6 },
@@ -145,7 +120,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   cruising: {
     label: "Cruising",
     style: "aero",
-    gradient: "cruising",
+    gradient: linear(["#64C5FC", 0], ["#59BEFD", 33], ["#4B9EF4", 67], ["#3A86EB", 100]),
     dark: { page: "#0a1f3d", surface: "#0a1f3d", fg: "#eef7ff", accent: "#2f93f2", ...DARK_STATUS, surfaceOpacity: 0.85 },
     light: { page: "#eef6ff", surface: "#f5faff", fg: "#0b2342", accent: "#1c63c4", ...LIGHT_STATUS, surfaceOpacity: 0.88 },
     wash: { dark: 0.51 },
@@ -153,7 +128,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "bamboo-light": {
     label: "Bamboo Light",
     style: "glass",
-    gradient: "bamboo-light",
+    gradient: linear("#015036", "#539859", "#DDE793", "#78BE50", "#04463F"),
     dark: { page: "#04332a", surface: "#072a1f", fg: "#f2f8ec", accent: "#5a9a3a", ...DARK_STATUS, surfaceOpacity: 0.86 },
     light: { page: "#f1f7e8", surface: "#f8fbf0", fg: "#10291b", accent: "#2f7d3a", ...LIGHT_STATUS, surfaceOpacity: 0.96 },
     wash: { light: 0.47 },
@@ -161,7 +136,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   "lagoon-morning": {
     label: "Lagoon Morning",
     style: "liquid",
-    gradient: "lagoon-morning",
+    gradient: linear("#256BCE", "#6CCCED", "#CBFAF0", "#39CDC2", "#004C8D"),
     dark: { page: "#03213d", surface: "#03213d", fg: "#effbff", accent: "#289a91", ...DARK_STATUS, surfaceOpacity: 0.86 },
     light: { page: "#eaf8f7", surface: "#ffffff", fg: "#041f36", accent: "#0b7480", ...LIGHT_STATUS, surfaceOpacity: 0.84 },
     wash: { light: 0.39 },
@@ -170,7 +145,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   matcha: {
     label: "Matcha Latte",
     style: "glass",
-    gradient: "matcha",
+    gradient: { base: "#07100b", blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
     dark: { page: "#07100b", surface: "#101a14", fg: "#eef3ee", accent: "#7cc48a", ...DARK_STATUS, surfaceOpacity: 0.55 },
     light: { page: "#eef2ea", surface: "#fafcf8", fg: "#12201a", accent: "#2f7a43", ok: "#059669", warn: "#b45309", err: "#e11d48", surfaceOpacity: 0.6 },
   },
@@ -179,16 +154,8 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
 export const DEFAULT_THEME = "violet-daybreak";
 export const DEFAULT_ACCENT = "#8b5cf6";
 
-/** A built-in theme's palette in one mode (system reads as dark, the server's guess). */
-export function builtInPalette(id: string, mode: Mode = "dark"): PaletteTheme | undefined {
-  const t = builtInThemes[id];
-  if (!t) return undefined;
-  const base = mode === "light" ? "light" : "dark";
-  return { label: t.label, base, colors: t[base] };
-}
-
 /**
- * Looks removed in 0.10, and what they read as now: the old Dark, Light and System themes became
+ * Themes removed in 0.9.1, and what they read as now: the old Dark, Light and System themes became
  * modes of the default theme, and every other removed theme becomes it in its own mode.
  */
 const LEGACY_THEMES: Record<string, { theme: string; mode: Mode }> = {
@@ -211,18 +178,20 @@ const LEGACY_THEMES: Record<string, { theme: string; mode: Mode }> = {
   "matcha-light": { theme: "matcha", mode: "light" },
 };
 
-/**
- * Read an older look (settings.yaml or a profile): a removed theme name becomes a theme and a mode;
- * a mode already set wins. With `modesOnly` (profiles), the old Dark/Light/System only set the mode
- * and leave the theme to the global one, as those were a choice of brightness.
- */
-export function migrateLook<T extends { theme?: unknown; mode?: unknown }>(look: T, modesOnly = false): T {
+/** Read an older settings.yaml look: a removed theme becomes a theme and a mode (a mode already set wins). */
+export function migrateLook<T extends { theme?: unknown; mode?: unknown }>(look: T): T {
   const old = typeof look.theme === "string" ? LEGACY_THEMES[look.theme] : undefined;
-  if (!old) return look;
-  const out = { ...look, mode: look.mode ?? old.mode };
-  if (modesOnly && ["dark", "light", "system"].includes(look.theme as string)) delete out.theme;
-  else out.theme = old.theme;
-  return out;
+  return old ? { ...look, theme: old.theme, mode: look.mode ?? old.mode } : look;
+}
+
+/**
+ * Read an older profile look. The old Dark, Light and System were a choice of brightness, so there they
+ * only set the mode and leave the theme to the global one; other removed themes read as in settings.yaml.
+ */
+export function migratePrefsLook<T extends { theme?: unknown; mode?: unknown }>(look: T): T {
+  if (!(modes as readonly unknown[]).includes(look.theme)) return migrateLook(look);
+  const { theme, ...rest } = look;
+  return { ...rest, mode: look.mode ?? theme } as T;
 }
 
 /** A theme made in Settings → Appearance (stored in settings.yaml under customThemes). */
@@ -242,18 +211,8 @@ export const CUSTOM_PREFIX = "custom:";
 const customOf = (theme: string, custom: CustomTheme[]) =>
   theme.startsWith(CUSTOM_PREFIX) ? custom.find((t) => t.id === theme.slice(CUSTOM_PREFIX.length)) : undefined;
 
-/**
- * What a theme brings besides its colours: its card style and its background gradient. A custom
- * theme without its own gradient gets the default one; an unknown theme reads as the default.
- */
-export function themeLook(theme: string, custom: CustomTheme[] = []): { style: CardStyle; gradient: Gradient; wash: { dark: number; light: number } } {
-  if (theme.startsWith(CUSTOM_PREFIX)) {
-    const c = customOf(theme, custom);
-    return { style: c?.style ?? "glass", gradient: c?.gradient ?? gradientColors.aurora, wash: { dark: 0, light: 0 } };
-  }
-  const t = builtInThemes[theme] ?? builtInThemes[DEFAULT_THEME];
-  return { style: t.style, gradient: gradientColors[t.gradient], wash: { dark: t.wash?.dark ?? 0, light: t.wash?.light ?? 0 } };
-}
+/** Whether a theme setting names a built-in theme or a custom theme that still exists. */
+export const themeExists = (theme: string, custom: CustomTheme[] = []) => Object.hasOwn(builtInThemes, theme) || !!customOf(theme, custom);
 
 const mix = (color: string, pct: number, other = "transparent") => `color-mix(in srgb, ${color} ${Math.round(pct * 10) / 10}%, ${other})`;
 
@@ -287,21 +246,44 @@ export function themeVars(p: PaletteTheme, withAccent = false): Record<string, s
   return vars;
 }
 
+/** Everything a theme setting brings in a mode: what the page, the background and the icons draw. */
 export interface ResolvedTheme {
   /** data-theme: dark, light, or system (the CSS then follows the device). */
   theme: "dark" | "light" | "system";
   palette: PaletteTheme;
   /** For system: the palette used when the device is in light mode. */
   lightPalette?: PaletteTheme;
+  style: CardStyle;
+  gradient: Gradient;
+  /** How much of the page colour covers the gradient in each mode (0–1). */
+  wash: { dark: number; light: number };
 }
 
-/** The data-theme attribute and palette(s) for a theme in a mode. */
+/**
+ * The one place a theme setting is read. A custom theme has a single palette whatever the mode, glass
+ * cards unless it picks a style, and a fallback gradient; a missing custom theme or an unknown name
+ * reads as the default theme, all of it.
+ */
 export function resolveTheme(theme: string, mode: Mode = "dark", custom: CustomTheme[] = []): ResolvedTheme {
   const c = customOf(theme, custom);
-  if (c) return { theme: c.base, palette: c };
-  const id = builtInThemes[theme] ? theme : DEFAULT_THEME;
-  if (mode === "system") return { theme: "system", palette: builtInPalette(id, "dark")!, lightPalette: builtInPalette(id, "light")! };
-  return { theme: mode, palette: builtInPalette(id, mode)! };
+  if (c) return { theme: c.base, palette: c, style: c.style ?? "glass", gradient: c.gradient ?? CUSTOM_FALLBACK_GRADIENT, wash: { dark: 0, light: 0 } };
+  const id = Object.hasOwn(builtInThemes, theme) ? theme : DEFAULT_THEME;
+  const t = builtInThemes[id];
+  const palette = (base: "dark" | "light"): PaletteTheme => ({ label: t.label, base, colors: t[base] });
+  const look = { style: t.style, gradient: t.gradient, wash: { dark: t.wash?.dark ?? 0, light: t.wash?.light ?? 0 } };
+  if (mode === "system") return { theme: "system", palette: palette("dark"), lightPalette: palette("light"), ...look };
+  return { theme: mode, palette: palette(mode), ...look };
+}
+
+/**
+ * The accent colour an accent setting gives (for the server render, the app icon and previews): the
+ * theme's own for "theme" (system: the dark one), the gradient's for "auto" (the browser refines it
+ * from a wallpaper), or the colour itself.
+ */
+export function accentOf(accent: string, r: ResolvedTheme): string {
+  if (accent === "theme") return r.palette.colors.accent ?? DEFAULT_ACCENT;
+  if (accent === "auto") return r.gradient.blobs[0] ?? DEFAULT_ACCENT;
+  return accent;
 }
 
 const block = (sel: string, vars: Record<string, string>) => `${sel}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}`;
@@ -311,16 +293,10 @@ const block = (sel: string, vars: Record<string, string>) => `${sel}{${Object.en
  * in system mode the light palette takes over when the device is light. With `withAccent` (accent:
  * theme) the palette's accent comes along, in each mode.
  */
-export function paletteCss(r: ResolvedTheme | undefined, withAccent = false): string {
-  if (!r) return "";
+export function paletteCss(r: ResolvedTheme, withAccent = false): string {
   let css = block(":root[data-palette]", themeVars(r.palette, withAccent));
   if (r.lightPalette) css += `@media (prefers-color-scheme: light){${block(":root[data-palette]", themeVars(r.lightPalette, withAccent))}}`;
   return css + ":root[data-palette] .bg-preset{background:var(--page)}";
-}
-
-/** The accent a theme brings in a mode (system: the dark one). */
-export function themeAccent(theme: string, mode: Mode = "dark", custom: CustomTheme[] = []): string {
-  return resolveTheme(theme, mode, custom).palette.colors.accent ?? DEFAULT_ACCENT;
 }
 
 /** WCAG contrast ratio between two hex colours (1–21); NaN when either isn't a hex colour. */
@@ -351,16 +327,6 @@ export function glowAmount(glow: string | number | undefined): number {
 export function glowAttr(glow: string | number | undefined): "none" | "subtle" | "strong" {
   const n = glowAmount(glow);
   return n === 0 ? "none" : n >= 75 ? "strong" : "subtle";
-}
-
-/**
- * The accent colour for the server render and the app icon: the theme's own for "theme", the
- * gradient's for "auto" (refined in the browser when there is a wallpaper), or the colour itself.
- */
-export function serverAccent(accent: string, theme: string, custom: CustomTheme[] = [], mode: Mode = "dark"): string {
-  if (accent === "theme") return themeAccent(theme, mode, custom);
-  if (accent !== "auto") return accent;
-  return themeLook(theme, custom).gradient.blobs[0] ?? DEFAULT_ACCENT;
 }
 
 /**

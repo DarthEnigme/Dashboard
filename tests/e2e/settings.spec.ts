@@ -38,15 +38,25 @@ test.describe.serial("settings page", () => {
     await expect(page.locator("html[data-palette]")).toBeAttached();
   });
 
-  test("the Matcha Latte look sets the theme, accent and glow together", async ({ page }) => {
+  test("the Matcha Latte theme brings its card style and accent; discard undoes it", async ({ page }) => {
     setSetting("theme", "dark");
     await page.goto("/settings#appearance");
-    await page.getByRole("button", { name: "Matcha Latte" }).click();
-    await expect(page.locator('html[data-palette][data-style="glass"][data-glow="subtle"]')).toBeAttached();
+    await page.locator('[data-theme-option="matcha"]').click();
+    await expect(page.locator('html[data-palette][data-style="glass"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim())).toBe("#7cc48a");
-    await expect(page.getByRole("button", { name: "Matcha Latte" })).toHaveAttribute("aria-pressed", "true");
     await shot(page, "62-settings-look-matcha", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
+  });
+
+  test("leaving without saving puts the page's own look back", async ({ page }) => {
+    setSetting("theme", "dark");
+    await page.goto("/settings#appearance");
+    await page.locator('[data-theme-option="cruising"]').click();
+    await expect(page.locator('html[data-style="aero"]')).toBeAttached();
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
   });
 

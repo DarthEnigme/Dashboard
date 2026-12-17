@@ -1,7 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { builtInThemes, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, themeLook, type CustomTheme, type Gradient, type Mode, type ThemeColors } from "@/lib/theme";
+import { useCallback, useEffect, useRef, type CSSProperties } from "react";
+import { accentOf, builtInThemes, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -10,32 +10,90 @@ import { useT } from "@/i18n/client";
  * each user's own Appearance dialog.
  */
 
-export function setFont(root: HTMLElement, family: string | undefined) {
+function setFont(root: HTMLElement, family: string | undefined) {
   if (family) root.style.setProperty("--font-choice", family);
   else root.style.removeProperty("--font-choice");
 }
 
-export function setGlow(root: HTMLElement, glow: string | number | undefined) {
+function setGlow(root: HTMLElement, glow: string | number | undefined) {
   root.dataset.glow = glowAttr(glow);
   root.style.setProperty("--glow", String(glowAmount(glow) / 100));
 }
 
-/**
- * A theme on the page: its colours in the mode, light or dark base, the card style it comes with, and
- * the accent (accent "theme" takes the palette's own, in each mode; "auto" is left to AutoAccent).
- */
-export function applyTheme(root: HTMLElement, theme: string, mode: Mode, custom: CustomTheme[] = [], accent?: string) {
-  const r = resolveTheme(theme, mode, custom);
-  root.dataset.theme = r.theme;
-  root.dataset.style = themeLook(theme, custom).style;
-  root.dataset.palette = "";
-  const style = document.getElementById("page-palette");
-  if (style) style.textContent = paletteCss(r, accent === "theme");
-  if (accent === "theme") root.style.removeProperty("--accent");
-  else if (accent && /^#[0-9a-f]{3,8}$/i.test(accent)) root.style.setProperty("--accent", accent);
+/** What a live preview draws on the page. */
+export interface PreviewLook {
+  theme: string;
+  mode: Mode;
+  custom: CustomTheme[];
+  /** theme, auto or a colour. */
+  accent: string;
+  glow: string | number | undefined;
+  /** A CSS font family (fontFamily()); none keeps the device's font. */
+  font: string | undefined;
+  /** The wallpaper shown, if any: with accent "auto", AutoAccent takes the accent from it. */
+  wallpaper?: string;
 }
 
-const modeLabels: Record<Mode, string> = { dark: msg("Dark"), light: msg("Light"), system: msg("System") };
+/**
+ * Draw a look on the page as the server would: the theme's colours in the mode, its card style, the
+ * accent, glow and font. Accent "theme" comes from the palette stylesheet (so system mode can switch it
+ * with the device); "auto" over a wallpaper is left to AutoAccent.
+ */
+function applyLook(root: HTMLElement, look: PreviewLook) {
+  const r = resolveTheme(look.theme, look.mode, look.custom);
+  const themeAccent = look.accent === "theme";
+  root.dataset.theme = r.theme;
+  root.dataset.style = r.style;
+  root.dataset.palette = "";
+  const sheet = document.getElementById("page-palette");
+  if (sheet) sheet.textContent = paletteCss(r, themeAccent);
+  if (themeAccent) root.style.removeProperty("--accent");
+  else if (look.accent !== "auto" || !look.wallpaper) root.style.setProperty("--accent", accentOf(look.accent, r));
+  setGlow(root, look.glow);
+  setFont(root, look.font);
+}
+
+const PREVIEW_VARS = ["--accent", "--glow", "--font-choice"];
+
+/** Remember the page's look as it is now; the returned function puts it back. */
+function snapshotLook(root: HTMLElement): () => void {
+  const { theme, palette, style, glow } = root.dataset;
+  const vars = PREVIEW_VARS.map((v) => [v, root.style.getPropertyValue(v)] as const);
+  const css = document.getElementById("page-palette")?.textContent ?? "";
+  return () => {
+    for (const [key, value] of Object.entries({ theme, palette, style, glow })) {
+      if (value === undefined) delete root.dataset[key];
+      else root.dataset[key] = value;
+    }
+    for (const [v, value] of vars) {
+      if (value) root.style.setProperty(v, value);
+      else root.style.removeProperty(v);
+    }
+    const sheet = document.getElementById("page-palette");
+    if (sheet) sheet.textContent = css;
+  };
+}
+
+/**
+ * Preview a look on the page while a settings screen is open, and put the page's own look back when it
+ * closes. Call the returned `keep` once the look is saved: closing then leaves it as it is.
+ */
+export function useLookPreview(look: PreviewLook | undefined): () => void {
+  const restore = useRef<() => void>(undefined);
+  useEffect(() => {
+    restore.current = snapshotLook(document.documentElement);
+    return () => restore.current?.();
+  }, []);
+  const key = look && JSON.stringify(look);
+  useEffect(() => {
+    if (look) applyLook(document.documentElement, look);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useCallback(() => {
+    restore.current = snapshotLook(document.documentElement);
+  }, []);
+}
+
+export const modeLabels: Record<Mode, string> = { dark: msg("Dark"), light: msg("Light"), system: msg("System") };
 
 const styleNotes: Record<(typeof stylePresets)[number], string> = {
   glass: msg("Frosted glass"),
@@ -77,37 +135,32 @@ export const gradientSwatch = (g: Gradient): CSSProperties => ({
  */
 export function ThemePicker({ value, mode, custom, onChange }: { value: string; mode: string; custom: CustomTheme[]; onChange: (v: string) => void }) {
   const t = useT();
-  const side = mode === "light" ? "light" : "dark";
-  const options: { id: string; label: string; base: "dark" | "light"; colors: ThemeColors; isCustom?: boolean }[] = [
-    ...Object.entries(builtInThemes).map(([id, th]) => ({ id, label: th.label, base: side, colors: th[side] }) as const),
-    ...custom.map((c) => ({ id: `${CUSTOM_PREFIX}${c.id}`, label: c.label, base: c.base, colors: c.colors, isCustom: true })),
-  ];
+  const ids = [...Object.keys(builtInThemes), ...custom.map((c) => `${CUSTOM_PREFIX}${c.id}`)];
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-xs font-medium text-muted">{t("Theme")}</legend>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {options.map((o) => {
-          const look = themeLook(o.id, custom);
-          const note = [t(styleNotes[look.style])];
-          if (o.isCustom) note.unshift(t("Custom"), o.base === "light" ? t("Light") : t("Dark"));
+        {ids.map((id) => {
+          const { palette, style, gradient } = resolveTheme(id, mode === "light" ? "light" : "dark", custom);
+          const c = palette.colors;
+          const note = [t(styleNotes[style])];
+          // A custom theme has one palette whatever the mode: say which.
+          if (id.startsWith(CUSTOM_PREFIX)) note.unshift(t("Custom"), palette.base === "light" ? t("Light") : t("Dark"));
           return (
-            <label key={o.id} className="cursor-pointer" data-theme-option={o.id}>
-              <input type="radio" name="theme" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} className="peer sr-only" />
+            <label key={id} className="cursor-pointer" data-theme-option={id}>
+              <input type="radio" name="theme" value={id} checked={value === id} onChange={() => onChange(id)} className="peer sr-only" />
               <div className="overflow-hidden rounded-2xl ring-1 ring-line transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(look.gradient)}>
+                <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(gradient)}>
                   {/* Light themes draw their glows over the bright page; a true gradient is shown as is. */}
-                  {o.base === "light" && !look.gradient.stops && <span className="absolute inset-0" style={{ background: o.colors.page, opacity: 0.55 }} />}
-                  <span
-                    className="relative flex h-9 w-full items-center gap-1.5 rounded-lg px-2"
-                    style={{ background: o.colors.surface, color: o.colors.fg, opacity: 0.95 }}
-                  >
-                    {[o.colors.accent, o.colors.ok, o.colors.err].map((c, i) => (
-                      <span key={i} className="h-2 w-5 rounded-sm" style={{ background: c ?? "transparent" }} />
+                  {palette.base === "light" && !gradient.stops && <span className="absolute inset-0" style={{ background: c.page, opacity: 0.55 }} />}
+                  <span className="relative flex h-9 w-full items-center gap-1.5 rounded-lg px-2" style={{ background: c.surface, color: c.fg, opacity: 0.95 }}>
+                    {[c.accent, c.ok, c.err].map((color, i) => (
+                      <span key={i} className="h-2 w-5 rounded-sm" style={{ background: color ?? "transparent" }} />
                     ))}
                   </span>
                 </div>
-                <div className="px-2.5 py-2" style={{ background: o.colors.page, color: o.colors.fg }}>
-                  <span className="block truncate text-sm font-semibold">{o.label}</span>
+                <div className="px-2.5 py-2" style={{ background: c.page, color: c.fg }}>
+                  <span className="block truncate text-sm font-semibold">{palette.label}</span>
                   <span className="block truncate text-[11px] opacity-70">{note.join(" · ")}</span>
                 </div>
               </div>

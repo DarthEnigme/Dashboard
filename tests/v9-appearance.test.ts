@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { settingsSchema } from "@/lib/config/schema";
+import { migrateSettings, settingsSchema } from "@/lib/config/schema";
 import { changedFields, validateSettings } from "@/components/settings/validate";
 import { parseThemeImport } from "@/components/settings/ThemeEditor";
 import {
+  accentOf,
   contrastRatio,
+  CUSTOM_FALLBACK_GRADIENT,
   glowAmount,
   glowAttr,
   builtInThemes,
-  gradientColors,
-  lookPresets,
   paletteCss,
   resolveTheme,
-  serverAccent,
-  themeLook,
+  themeExists,
   themeVars,
   type CustomTheme,
 } from "@/lib/theme";
@@ -52,10 +51,6 @@ describe("hover glow", () => {
 });
 
 describe("themes", () => {
-  it("every look points at a real theme", () => {
-    for (const l of lookPresets) expect(settingsSchema.safeParse({ theme: l.theme }).success, l.id).toBe(true);
-  });
-
   it("validates theme names", () => {
     expect(settingsSchema.parse({ theme: "matcha" }).theme).toBe("matcha");
     expect(settingsSchema.parse({ theme: "stratosphere", mode: "light" })).toMatchObject({ theme: "stratosphere", mode: "light" });
@@ -80,26 +75,42 @@ describe("themes", () => {
     expect(read({ theme: "light", mode: "system" })).toEqual(["violet-daybreak", "system"]);
   });
 
-  it("follows the theme's accent by default, and reads the old default accent as that", () => {
+  it("follows the theme's accent by default, and reads the old default accent as that in older files", () => {
     expect(settingsSchema.parse({}).accent).toBe("theme");
     expect(settingsSchema.parse({ accent: "#8b5cf6" }).accent).toBe("theme");
     expect(settingsSchema.parse({ accent: "#8B5CF6" }).accent).toBe("theme");
+    // A file with a mode is from 0.9.1 on: there #8b5cf6 is a colour someone picked.
+    expect(settingsSchema.parse({ accent: "#8b5cf6", mode: "dark" }).accent).toBe("#8b5cf6");
     expect(settingsSchema.parse({ accent: "#123456" }).accent).toBe("#123456");
     expect(settingsSchema.parse({ accent: "auto" }).accent).toBe("auto");
     expect(settingsSchema.safeParse({ accent: "purple" }).success).toBe(false);
   });
 
+  it("writes an older file in the new form", () => {
+    const old = { title: "Home", theme: "nord", accent: "#8b5cf6", style: "soft", background: { gradient: "sunset", blur: 4 } };
+    expect(migrateSettings(old)).toEqual({ title: "Home", theme: "violet-daybreak", mode: "dark", accent: "theme", background: { blur: 4 } });
+    // A current file is left as it is, and reads the same again.
+    const now = { theme: "cruising", mode: "light", accent: "#8b5cf6" };
+    expect(migrateSettings(now)).toEqual(now);
+    expect(migrateSettings(migrateSettings(old))).toEqual(migrateSettings(old));
+  });
+
   it("a theme brings its card style and gradient", () => {
-    expect(themeLook("violet-daybreak")).toMatchObject({ style: "liquid", gradient: gradientColors["violet-daybreak"] });
-    expect(themeLook("matcha")).toMatchObject({ style: "glass", gradient: gradientColors.matcha });
-    expect(themeLook("custom:mint-paper", [mint])).toMatchObject({ style: "liquid", gradient: mint.gradient });
-    // Older custom themes, without a style or gradient; ones that are gone and unknown names.
+    expect(resolveTheme("violet-daybreak")).toMatchObject({ style: "liquid", gradient: builtInThemes["violet-daybreak"].gradient });
+    expect(resolveTheme("matcha")).toMatchObject({ style: "glass", gradient: builtInThemes.matcha.gradient });
+    expect(resolveTheme("custom:mint-paper", "dark", [mint])).toMatchObject({ style: "liquid", gradient: mint.gradient });
+    // Older custom themes, without a style or gradient.
     const plain: CustomTheme = { id: "plain", label: "Plain", base: "dark", colors: mint.colors };
-    expect(themeLook("custom:plain", [plain])).toMatchObject({ style: "glass", gradient: gradientColors.aurora });
-    expect(themeLook("custom:gone", [mint])).toMatchObject({ style: "glass", gradient: gradientColors.aurora });
-    expect(themeLook("nord")).toEqual(themeLook("violet-daybreak"));
+    expect(resolveTheme("custom:plain", "dark", [plain])).toMatchObject({ style: "glass", gradient: CUSTOM_FALLBACK_GRADIENT });
     // Custom themes are drawn as they are, in any mode.
-    expect(themeLook("custom:mint-paper", [mint]).wash).toEqual({ dark: 0, light: 0 });
+    expect(resolveTheme("custom:mint-paper", "light", [mint]).wash).toEqual({ dark: 0, light: 0 });
+  });
+
+  it("a custom theme that is gone, or an unknown name, reads wholly as the default theme", () => {
+    for (const name of ["custom:gone", "nord", "toString"]) expect(resolveTheme(name, "light", [mint]), name).toEqual(resolveTheme("violet-daybreak", "light"));
+    expect(themeExists("custom:mint-paper", [mint])).toBe(true);
+    expect(themeExists("custom:gone", [mint])).toBe(false);
+    expect(themeExists("toString")).toBe(false);
   });
 
   it("validates custom themes", () => {
@@ -112,14 +123,14 @@ describe("themes", () => {
 
   it("resolves a theme in a mode; custom themes keep their own base", () => {
     const vd = builtInThemes["violet-daybreak"];
-    expect(resolveTheme("violet-daybreak", "dark")).toEqual({ theme: "dark", palette: { label: "Violet Daybreak", base: "dark", colors: vd.dark } });
-    expect(resolveTheme("violet-daybreak", "light")).toEqual({ theme: "light", palette: { label: "Violet Daybreak", base: "light", colors: vd.light } });
+    expect(resolveTheme("violet-daybreak", "dark")).toMatchObject({ theme: "dark", palette: { label: "Violet Daybreak", base: "dark", colors: vd.dark } });
+    expect(resolveTheme("violet-daybreak", "light")).toMatchObject({ theme: "light", palette: { label: "Violet Daybreak", base: "light", colors: vd.light } });
+    expect(resolveTheme("violet-daybreak", "light").lightPalette).toBeUndefined();
     // System: both palettes, the CSS picks one with the device.
     const sys = resolveTheme("violet-daybreak", "system");
     expect(sys.theme).toBe("system");
     expect([sys.palette.colors, sys.lightPalette?.colors]).toEqual([vd.dark, vd.light]);
-    expect(resolveTheme("custom:mint-paper", "dark", [mint])).toEqual({ theme: "light", palette: mint });
-    expect(resolveTheme("custom:gone", "light", [mint]).palette.label).toBe("Violet Daybreak");
+    expect(resolveTheme("custom:mint-paper", "dark", [mint])).toMatchObject({ theme: "light", palette: mint });
     expect(resolveTheme("nope", "dark").palette.colors).toBe(vd.dark);
   });
 
@@ -131,7 +142,7 @@ describe("themes", () => {
     expect(v["--ok"]).toBeUndefined();
     expect(v["--accent"]).toBeUndefined();
     expect(themeVars(mint, true)["--accent"]).toBe("#10b981");
-    const css = paletteCss({ theme: "light", palette: mint });
+    const css = paletteCss(resolveTheme("custom:mint-paper", "light", [mint]));
     expect(css).toContain(":root[data-palette]{--page:#e8f5ee;");
     expect(css).not.toContain("--accent");
     // System mode: the light palette (and its accent) when the device is light.
@@ -140,17 +151,17 @@ describe("themes", () => {
     expect(sys).toContain(`@media (prefers-color-scheme: light){:root[data-palette]{--page:${builtInThemes.cruising.light.page};`);
     expect(sys).toContain(`--accent:${builtInThemes.cruising.dark.accent}`);
     expect(sys).toContain(`--accent:${builtInThemes.cruising.light.accent}`);
-    expect(paletteCss(undefined)).toBe("");
   });
 
   it("the theme's gradient feeds the auto accent", () => {
-    expect(serverAccent("auto", "custom:mint-paper", [mint])).toBe("#10b981");
-    expect(serverAccent("auto", "matcha")).toBe(gradientColors.matcha.blobs[0]);
-    expect(serverAccent("#123456", "matcha")).toBe("#123456");
+    const accent = (a: string, theme: string, mode: "dark" | "light" = "dark") => accentOf(a, resolveTheme(theme, mode, [mint]));
+    expect(accent("auto", "custom:mint-paper")).toBe("#10b981");
+    expect(accent("auto", "matcha")).toBe(builtInThemes.matcha.gradient.blobs[0]);
+    expect(accent("#123456", "matcha")).toBe("#123456");
     // accent: theme takes the theme's own, in the mode.
-    expect(serverAccent("theme", "cruising", [], "light")).toBe(builtInThemes.cruising.light.accent);
-    expect(serverAccent("theme", "cruising", [], "dark")).toBe(builtInThemes.cruising.dark.accent);
-    expect(serverAccent("theme", "custom:mint-paper", [mint])).toBe("#10b981");
+    expect(accent("theme", "cruising", "light")).toBe(builtInThemes.cruising.light.accent);
+    expect(accent("theme", "cruising", "dark")).toBe(builtInThemes.cruising.dark.accent);
+    expect(accent("theme", "custom:mint-paper")).toBe("#10b981");
   });
 
   it("computes WCAG contrast", () => {

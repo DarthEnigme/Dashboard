@@ -7,7 +7,7 @@ import { listTabs, tabForPath, tabOf } from "@/lib/tabs";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { MASK, servicesFileSchema, settingsSchema } from "@/lib/config/schema";
 import { defaultFiles } from "@/lib/config/defaults";
-import { accentFromPixels, serverAccent } from "@/lib/theme";
+import { accentFromPixels, accentOf, resolveTheme } from "@/lib/theme";
 import { pickDisks } from "@/info/resources";
 import { parseOpenMeteo } from "@/info/weather";
 import { parseCoinGecko } from "@/info/markets";
@@ -154,8 +154,8 @@ describe("secrets in v2 config", () => {
 
 describe("theme", () => {
   it("auto accent falls back to the theme's gradient colour on the server", () => {
-    expect(serverAccent("#123456", "violet-daybreak")).toBe("#123456");
-    expect(serverAccent("auto", "violet-daybreak")).toBe("#4E27B2");
+    expect(accentOf("#123456", resolveTheme("violet-daybreak"))).toBe("#123456");
+    expect(accentOf("auto", resolveTheme("violet-daybreak"))).toBe("#4E27B2");
   });
 
   it("finds a vivid hue and ignores greys", () => {

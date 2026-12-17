@@ -85,7 +85,7 @@ test.describe.serial("appearance", () => {
 
   test("built-in colour themes: Matcha Latte", async ({ page }) => {
     await page.goto("/settings#appearance");
-    await page.getByRole("button", { name: "Matcha Latte" }).click();
+    await page.locator('[data-theme-option="matcha"]').click();
     await expect(page.locator('html[data-palette][data-theme="dark"][data-style="glass"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
     await shot(page, "71-look-matcha", { fullPage: false });
@@ -123,6 +123,8 @@ test.describe.serial("appearance", () => {
   test("system mode follows the device, accent included", async ({ page }) => {
     setSetting("theme", "cruising");
     setSetting("mode", "system");
+    // With a mode in the file, #8b5cf6 would be a picked colour: follow the theme's.
+    setSetting("accent", "theme");
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#eef6ff");
@@ -144,6 +146,18 @@ test.describe.serial("appearance", () => {
     setSetting("background", "{}");
   });
 
+});
+
+test("closing your appearance without saving puts the page's look back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await page.getByRole("menuitem", { name: "Appearance" }).click();
+  await page.locator('[data-theme-option="cruising"]').click();
+  await expect(page.locator('html[data-style="aero"]')).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Your appearance" })).toHaveCount(0);
+  await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
 });
 
 test("each user picks their own look, without touching the global one", async ({ page }) => {

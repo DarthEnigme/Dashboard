@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { RotateCcw, Trash2, Upload } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
@@ -9,7 +9,7 @@ import type { Settings, UserPrefs } from "@/lib/config/schema";
 import type { CustomTheme } from "@/lib/theme";
 import { Dialog } from "../edit/Dialog";
 import { inputClass, uploadFile } from "../edit/FieldInput";
-import { applyTheme, ModePicker, setFont, setGlow, ThemePicker } from "../settings/LookPickers";
+import { ModePicker, ThemePicker, useLookPreview } from "../settings/LookPickers";
 import { glowAmount } from "@/lib/theme";
 import { useT } from "@/i18n/client";
 
@@ -30,7 +30,6 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const saved = useRef(false);
   useEffect(() => {
     if (data && !draft) setDraft(data.prefs);
   }, [data, draft]);
@@ -48,35 +47,10 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
     blur: p.background?.blur ?? d.background.blur,
   };
 
-  // Live preview on the page; put back the look it had when this closes without saving.
-  useEffect(() => {
-    const root = document.documentElement;
-    const before = {
-      theme: root.dataset.theme,
-      palette: root.dataset.palette,
-      style: root.dataset.style,
-      glow: root.dataset.glow,
-      vars: ["--accent", "--glow", "--font-choice"].map((v) => [v, root.style.getPropertyValue(v)] as const),
-      css: document.getElementById("page-palette")?.textContent ?? "",
-    };
-    return () => {
-      if (saved.current) return;
-      Object.assign(root.dataset, { theme: before.theme, style: before.style, glow: before.glow });
-      if (before.palette !== undefined) root.dataset.palette = before.palette;
-      else delete root.dataset.palette;
-      for (const [v, value] of before.vars) if (value) root.style.setProperty(v, value);
-      else root.style.removeProperty(v);
-      const style = document.getElementById("page-palette");
-      if (style) style.textContent = before.css;
-    };
-  }, []);
-  useEffect(() => {
-    if (!look || !d || !draft) return;
-    const root = document.documentElement;
-    applyTheme(root, look.theme, look.mode, d.customThemes, look.accent);
-    setGlow(root, look.glow);
-    setFont(root, fontFamily(look.font));
-  }, [look?.theme, look?.mode, look?.glow, look?.accent, look?.font, d, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live preview on the page; the look it had comes back when this closes without saving.
+  const keepLook = useLookPreview(
+    draft && look && d && { theme: look.theme, mode: look.mode, custom: d.customThemes, accent: look.accent, glow: look.glow, font: fontFamily(look.font), wallpaper: p.background?.image ?? d.background.image },
+  );
 
   const set = (patch: UserPrefs) => setDraft({ ...p, ...patch });
   const setBg = (patch: Bg) => setDraft({ ...p, background: { ...p.background, ...patch } });
@@ -107,7 +81,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
   };
 
   const finish = () => {
-    saved.current = true;
+    keepLook();
     // The page's look and wallpaper are drawn on the server: load it again.
     window.location.reload();
   };

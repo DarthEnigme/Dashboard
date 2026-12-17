@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema } from "@/lib/config/schema";
-import { builtInThemes, contrastRatio, DEFAULT_THEME, gradientColors, linearGradientCss, lookPresets, serverAccent, stylePresets, themeLook } from "@/lib/theme";
+import { accentOf, builtInThemes, contrastRatio, DEFAULT_THEME, linearGradientCss, resolveTheme, stylePresets } from "@/lib/theme";
 import { fontFamily, fontIds, fonts } from "@/lib/fonts";
 import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
@@ -58,7 +58,7 @@ describe("built-in themes", () => {
         expect(contrastRatio(c.surface, mode === "dark" ? "#000000" : "#ffffff"), `${id} ${mode} surface`).toBeLessThan(3);
       }
       expect(stylePresets, id).toContain(th.style);
-      expect(gradientColors[th.gradient], id).toBeDefined();
+      expect(th.gradient.blobs, id).toHaveLength(3);
       expect(settingsSchema.safeParse({ theme: id }).success, id).toBe(true);
     }
     expect(DEFAULT_THEME).toBe("violet-daybreak");
@@ -76,11 +76,10 @@ describe("built-in themes", () => {
       "lagoon-morning": ["#256BCE 0%", "#6CCCED 25%", "#CBFAF0 50%", "#39CDC2 75%", "#004C8D 100%"],
     };
     for (const [id, stops] of Object.entries(expected)) {
-      expect(builtInThemes[id]?.gradient, id).toBe(id);
-      const look = themeLook(id);
+      const look = resolveTheme(id);
       expect(linearGradientCss(look.gradient), id).toBe(`linear-gradient(180deg, ${stops.join(", ")})`);
       // The auto accent comes from the gradient.
-      expect(serverAccent("auto", id)).toBe(look.gradient.blobs[0]);
+      expect(accentOf("auto", look)).toBe(look.gradient.blobs[0]);
     }
   });
 
@@ -89,7 +88,7 @@ describe("built-in themes", () => {
     const hex = (c: number[]) => `#${c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("")}`;
     const mix = (a: string, b: string, t: number) => hex(rgb(a).map((x, i) => x * t + rgb(b)[i] * (1 - t)));
     for (const [id, th] of Object.entries(builtInThemes)) {
-      const stops = gradientColors[th.gradient].stops;
+      const stops = th.gradient.stops;
       if (!stops) continue;
       for (const mode of ["dark", "light"] as const) {
         const c = th[mode];
@@ -112,9 +111,9 @@ describe("built-in themes", () => {
     const hex = (c: number[]) => `#${c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("")}`;
     const mix = (a: string, b: string, t: number) => hex(rgb(a).map((x, i) => x * t + rgb(b)[i] * (1 - t)));
     for (const [id, th] of Object.entries(builtInThemes)) {
-      const stops = gradientColors[th.gradient].stops;
+      const stops = th.gradient.stops;
       if (!stops) continue;
-      const { wash } = themeLook(id);
+      const { wash } = resolveTheme(id);
       // Exactly one mode shows the gradient as designed.
       expect([wash.dark, wash.light].filter((w) => w === 0), id).toHaveLength(1);
       for (const mode of ["dark", "light"] as const) {
@@ -124,10 +123,6 @@ describe("built-in themes", () => {
           expect(contrastRatio(c.fg, mix(c.page, stop.toLowerCase(), wash[mode])), `${id} ${mode} text over ${stop}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-  });
-
-  it("keeps only the Matcha Latte look; it follows the theme's accent", () => {
-    expect(lookPresets).toEqual([{ id: "matcha-latte", label: "Matcha Latte", theme: "matcha", accent: "theme", glow: "subtle" }]);
   });
 });
 

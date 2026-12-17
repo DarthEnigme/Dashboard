@@ -2,6 +2,7 @@ import { cache } from "react";
 import { viewer } from "./auth";
 import { getPrefs } from "./auth/users";
 import type { Settings, UserPrefs } from "./config/schema";
+import { themeExists } from "./theme";
 
 type Look = Pick<Settings, "language" | "theme" | "mode" | "accent" | "glow" | "font" | "background" | "customThemes">;
 
@@ -10,8 +11,8 @@ export function withPrefs<S extends Look>(settings: S, prefs: UserPrefs | undefi
   if (!prefs || !Object.keys(prefs).length) return settings;
   const { background, ...rest } = prefs;
   // A theme naming a custom theme that is gone falls back to the global one.
-  const theme = rest.theme?.startsWith("custom:") && !settings.customThemes.some((t) => `custom:${t.id}` === rest.theme) ? undefined : rest.theme;
-  const out = { ...settings, ...rest, theme: theme ?? settings.theme };
+  const theme = rest.theme && themeExists(rest.theme, settings.customThemes) ? rest.theme : settings.theme;
+  const out = { ...settings, ...rest, theme };
   if (background) out.background = { ...settings.background, ...background, image: background.image ?? settings.background.image };
   return out;
 }

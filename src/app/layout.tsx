@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { loadConfig } from "@/lib/config/load";
-import { glowAmount, glowAttr, paletteCss, resolveTheme, serverAccent, themeLook } from "@/lib/theme";
+import { accentOf, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
 import { buildInfo } from "@/lib/version";
 import { fontFamily } from "@/lib/fonts";
 import { getLocale } from "@/i18n/server";
@@ -36,7 +36,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings = await personal(loadConfig().settings);
   const locale = await getLocale();
   const look = resolveTheme(settings.theme, settings.mode, settings.customThemes);
-  const { style } = themeLook(settings.theme, settings.customThemes);
   // accent: theme comes from the palette stylesheet (so it can change with the device in system mode).
   const themeAccent = settings.accent === "theme";
   return (
@@ -44,11 +43,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang={locale}
       data-theme={look.theme}
       data-palette=""
-      data-style={style}
+      data-style={look.style}
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}
-      style={{ "--accent": themeAccent ? undefined : serverAccent(settings.accent, settings.theme, settings.customThemes), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
+      style={{ "--accent": themeAccent ? undefined : accentOf(settings.accent, look), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
     >
       <body>
         {/* The theme's colours in its mode (and its accent); the settings preview rewrites it in place. */}

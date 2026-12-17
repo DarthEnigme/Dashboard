@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 import { loadConfig } from "@/lib/config/load";
-import { themeLook } from "@/lib/theme";
+import { resolveTheme } from "@/lib/theme";
 import { iconVersion } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
 export default function manifest(): MetadataRoute.Manifest {
   const { settings } = loadConfig();
-  const bg = themeLook(settings.theme, settings.customThemes).gradient.base;
+  // The page colour in the theme's mode (system: the dark one), behind the splash screen and title bar.
+  const bg = resolveTheme(settings.theme, settings.mode, settings.customThemes).palette.colors.page;
   const v = iconVersion(settings);
   return {
     name: settings.title,

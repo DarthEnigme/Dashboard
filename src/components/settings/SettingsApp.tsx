@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Search, X } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
-import type { Settings } from "@/lib/config/schema";
+import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
 import { fontFamily } from "@/lib/fonts";
-import { CUSTOM_PREFIX, DEFAULT_THEME, lookPresets, themeLook, type CustomTheme, type LookPreset, type Mode } from "@/lib/theme";
+import { CUSTOM_PREFIX, DEFAULT_THEME, type CustomTheme } from "@/lib/theme";
 import type { FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
@@ -28,7 +28,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { BackupsPanel } from "./BackupsPanel";
 import { ModulePicker, MODULES_URL } from "./ModulePicker";
 import { TokensPanel } from "./TokensPanel";
-import { applyTheme, gradientSwatch, ModePicker, setFont, setGlow, ThemePicker } from "./LookPickers";
+import { ModePicker, ThemePicker, useLookPreview } from "./LookPickers";
 import { changedFields, validateSettings } from "./validate";
 import { useT } from "@/i18n/client";
 
@@ -40,13 +40,16 @@ function clientSettings(s: Settings): ClientSettings {
   return rest;
 }
 
+/** The file as it reads now: an older look (theme: dark, the old default accent…) shows, and is saved, in the new form. */
+const current = (s: Obj) => migrateSettings(s) as Obj;
+
 const matches = (f: FieldSpec, q: string) => [f.label, f.key, f.help ?? ""].some((t) => t.toLowerCase().includes(q));
 
 export function SettingsApp({ initial, fallback, version }: { initial: Obj; fallback: ClientSettings; version?: string }) {
   const t = useT();
   const router = useRouter();
-  const [saved, setSaved] = useState<Obj>(initial);
-  const [draft, setDraft] = useState<Obj>(initial);
+  const [saved, setSaved] = useState<Obj>(() => current(initial));
+  const [draft, setDraft] = useState<Obj>(saved);
   // Remount the inputs after loading from disk: list and YAML inputs keep their own text.
   const [generation, setGeneration] = useState(0);
   const [active, setActive] = useState(sections[0].id);
@@ -81,39 +84,16 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
 
-  // Live preview of the theme (colours in the mode, card style, gradient, accent) on the page itself; the saved
-  // look is restored when leaving. data-theme/data-style/data-palette and the palette stylesheet come from it.
-  type Saved = { theme: string; mode: Mode; custom: CustomTheme[]; accent: string; accentInline: string; glow?: string | number; font: string };
-  const restore = useRef<Saved>(undefined);
-  useEffect(() => {
-    const root = document.documentElement;
-    restore.current = {
-      theme: fallback.theme,
-      mode: fallback.mode,
-      custom: fallback.customThemes,
-      accent: fallback.accent,
-      // "auto" is computed from the wallpaper in the browser: keep what it found.
-      accentInline: root.style.getPropertyValue("--accent"),
-      glow: Math.round(Number(root.style.getPropertyValue("--glow") || 0.5) * 100),
-      font: root.style.getPropertyValue("--font-choice"),
-    };
-    return () => {
-      const r = restore.current!;
-      applyTheme(root, r.theme, r.mode, r.custom, r.accent);
-      if (r.accent === "auto" && r.accentInline) root.style.setProperty("--accent", r.accentInline);
-      setGlow(root, r.glow);
-      setFont(root, r.font);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const customKey = JSON.stringify(preview.customThemes);
-  useEffect(() => {
-    const root = document.documentElement;
-    applyTheme(root, preview.theme, preview.mode, preview.customThemes, preview.accent);
-    setGlow(root, preview.glow);
-    setFont(root, fontFamily(preview.font));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview.theme, preview.mode, customKey, preview.glow, preview.accent, preview.font]);
+  // Live preview of the look on the page itself; the saved look comes back when leaving.
+  const keepLook = useLookPreview({
+    theme: preview.theme,
+    mode: preview.mode,
+    custom: preview.customThemes,
+    accent: preview.accent,
+    glow: preview.glow,
+    font: fontFamily(preview.font),
+    wallpaper: preview.background.image,
+  });
 
   useEffect(() => {
     if (!dirty) return;
@@ -131,8 +111,9 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   const reload = useCallback(async () => {
     try {
       const raw = await fetcher<{ settings: Obj }>("/api/config?raw=1");
-      setSaved(raw.settings);
-      setDraft(raw.settings);
+      const s = current(raw.settings);
+      setSaved(s);
+      setDraft(s);
       setGeneration((g) => g + 1);
     } catch (e) {
       setToast({ message: (e as Error).message, error: true });
@@ -143,30 +124,11 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     if (errorCount) return;
     setBusy(true);
     try {
-      // Card style and gradient come with the theme since 0.10: drop the old keys from the file, and
-      // write an older look (theme: dark, the old default accent…) as what it reads as now.
-      let data = setPath(setPath(draft, "style", undefined), "background.gradient", undefined);
-      if (parsed) {
-        const oldTheme = getPath(draft, "theme") !== undefined && getPath(draft, "theme") !== parsed.theme;
-        if (oldTheme) data = setPath(setPath(data, "theme", parsed.theme), "mode", parsed.mode);
-        if (getPath(draft, "accent") !== undefined && getPath(draft, "accent") !== parsed.accent) data = setPath(data, "accent", parsed.accent);
-      }
-      await sendJson("/api/config", "PUT", { file: "settings", data });
-      setSaved(data);
-      setDraft(data);
+      await sendJson("/api/config", "PUT", { file: "settings", data: draft });
+      setSaved(draft);
+      keepLook();
       // Turning an app off or on changes what is waiting to be deleted.
       void mutate(MODULES_URL);
-      if (restore.current) {
-        restore.current = {
-          theme: preview.theme,
-          mode: preview.mode,
-          custom: preview.customThemes,
-          accent: preview.accent,
-          accentInline: restore.current.accentInline,
-          glow: preview.glow,
-          font: fontFamily(preview.font) ?? "",
-        };
-      }
       setToast({ message: t("Settings saved") });
       router.refresh();
     } catch (e) {
@@ -201,7 +163,6 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     return (
       <div key={`${generation}-${f.key}`} className="flex flex-col gap-1.5" data-field={f.key}>
         {f.key === "theme" ? (
-          // The parsed value: an older file's theme (dark, nord…) shows as what it reads as now.
           // A theme brings its accent: picking one puts the accent back to "theme".
           <ThemePicker
             value={preview.theme ?? DEFAULT_THEME}
@@ -310,19 +271,6 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                   </h2>
                   <p className="text-sm text-muted">{t(section.description)}</p>
                 </header>
-                {!q && section.extra === "looks" && (
-                  <LookPicker
-                    draft={draft}
-                    custom={preview.customThemes}
-                    onApply={(look) =>
-                      setDraft((cur) => {
-                        let next = setPath(cur, "theme", look.theme);
-                        next = setPath(next, "accent", look.accent);
-                        return setPath(next, "glow", look.glow);
-                      })
-                    }
-                  />
-                )}
                 {fields.length > 0 && (
                   <div className="grid max-w-2xl gap-5">
                     {fields.map((f) => {
@@ -449,40 +397,3 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   );
 }
 
-/** One-click looks: a theme with its accent and glow (still only a draft until saved). */
-function LookPicker({ draft, custom, onApply }: { draft: Obj; custom: CustomTheme[]; onApply: (look: LookPreset) => void }) {
-  const t = useT();
-  const glow = (getPath(draft, "glow") as string | number | undefined) ?? "subtle";
-  const looks: LookPreset[] = [
-    ...lookPresets,
-    // Custom themes keep the current glow.
-    ...custom.map((t) => ({
-      id: `${CUSTOM_PREFIX}${t.id}`,
-      label: t.label,
-      glow,
-      theme: `${CUSTOM_PREFIX}${t.id}`,
-      accent: "theme",
-    })),
-  ];
-  const current = (l: LookPreset) => getPath(draft, "accent") === l.accent && getPath(draft, "theme") === l.theme;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted">{t("Looks")}</span>
-      <div className="flex flex-wrap gap-2">
-        {looks.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            data-look={l.id}
-            aria-pressed={current(l)}
-            onClick={() => onApply(l)}
-            className="flex items-center gap-2 rounded-full bg-track py-1 pr-4 pl-1 text-sm transition hover:bg-hover aria-pressed:ring-2 aria-pressed:ring-accent"
-          >
-            <span aria-hidden className="h-7 w-7 rounded-full ring-1 ring-line" style={gradientSwatch(themeLook(l.theme, custom).gradient)} />
-            {l.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}

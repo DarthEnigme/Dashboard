@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, Copy, Download, FileUp, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
-import { builtInPalette, builtInThemes, contrastRatio, CUSTOM_PREFIX, DEFAULT_THEME, gradientColors, stylePresets, type CardStyle, type CustomTheme, type ThemeColors } from "@/lib/theme";
+import { builtInThemes, contrastRatio, CUSTOM_PREFIX, DEFAULT_THEME, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type ThemeColors } from "@/lib/theme";
 import { StylePicker } from "./LookPickers";
 import { inputBase, inputClass } from "../edit/FieldInput";
 import { useT } from "@/i18n/client";
@@ -82,17 +82,15 @@ export function ThemeEditor({
 
   const create = () => {
     const [themeId, mode] = from.split(":");
-    const seed = builtInPalette(themeId, mode === "light" ? "light" : "dark") ?? builtInPalette(DEFAULT_THEME)!;
-    const built = builtInThemes[themeId] ?? builtInThemes[DEFAULT_THEME];
+    const { palette: seed, style, gradient: g } = resolveTheme(themeId, mode === "light" ? "light" : "dark");
     const id = uniqueId(`my-${slug(seed.label)}`, ids);
     // The built-in theme's card style and gradient (exact stops included) come along, so the copy starts out the same.
-    const g = gradientColors[built.gradient];
     const t: CustomTheme = {
       id,
       label: `My ${seed.label}`,
       base: seed.base,
       colors: { ...seed.colors },
-      style: built.style,
+      style,
       gradient: { base: g.base, blobs: [...g.blobs], ...(g.stops ? { stops: g.stops.map(([c, p]): [string, number] => [c, p]) } : {}) },
     };
     onChange([...themes, t]);

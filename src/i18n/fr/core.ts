@@ -369,7 +369,6 @@ export const core: Record<string, string> = {
   "Loading…": "Chargement…",
   "local build": "version locale",
   Logo: "Logo",
-  Looks: "Ambiances",
   "Lost your phone? Enter one of your recovery codes instead.": "Téléphone perdu ? Saisissez plutôt l’un de vos codes de récupération.",
 
   // ---------- M ----------
