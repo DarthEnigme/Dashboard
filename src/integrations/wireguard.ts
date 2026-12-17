@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
+import { connect, type Session } from "./client";
 import { httpSettings, selfSigned } from "./common";
 
 /** `url`: wg-easy's web UI. */
@@ -60,21 +60,17 @@ export function parseWireguard(clients: WgClient[], onlineMinutes = 3, now = Dat
 
 /** wg-easy 15: Basic auth on /api/client. wg-easy 14: a session cookie from /api/session, then /api/wireguard/client. */
 async function clients(cfg: Cfg): Promise<WgClient[]> {
-  const base = trimSlash(cfg.url);
-  if (cfg.username) {
-    const auth = `Basic ${Buffer.from(`${cfg.username}:${cfg.password}`).toString("base64")}`;
-    return httpJson<WgClient[]>(`${base}/api/client`, { headers: { Authorization: auth }, insecure: cfg.insecure });
-  }
-  const login = await http(`${base}/api/session`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: cfg.password }),
-    insecure: cfg.insecure,
-  });
-  await login.body?.cancel();
-  if (!login.ok) throw new Error(login.status === 401 ? "Wrong wg-easy password" : `HTTP ${login.status} from wg-easy`);
-  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-  return httpJson<WgClient[]>(`${base}/api/wireguard/client`, { headers: { Cookie: cookie }, insecure: cfg.insecure });
+  if (cfg.username) return connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } }).json<WgClient[]>("/api/client");
+  const session: Session = {
+    key: cfg.password,
+    async login(c) {
+      const res = await c.fetch("/api/session", { method: "POST", json: { password: cfg.password } });
+      await res.body?.cancel();
+      if (!res.ok) throw new Error(res.status === 401 ? "Wrong wg-easy password" : `HTTP ${res.status} from wg-easy`);
+      return { headers: { Cookie: res.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ") } };
+    },
+  };
+  return connect(cfg, { session }).json<WgClient[]>("/api/wireguard/client");
 }
 
 /** WireGuard through wg-easy: connected peers, traffic, and when each peer was last seen. */

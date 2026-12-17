@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { count, httpSettings, urlField, selfSigned, keyField, loginFields } from "./common";
 
 // The media stack: Jellyfin/Emby, Plex, Tautulli, the *arr apps, Overseerr/Jellyseerr and the
@@ -60,12 +60,8 @@ export const jellyfin: Integration<typeof jellyfinSchema> = {
   ],
   schema: jellyfinSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { "X-Emby-Token": cfg.key } };
-    const [sessions, counts] = await Promise.all([
-      httpJson<JellyfinSession[]>(`${b}/Sessions?activeWithinSeconds=600`, opts),
-      httpJson<JellyfinCounts>(`${b}/Items/Counts`, opts),
-    ]);
+    const c = connect(cfg, { auth: { kind: "header", name: "X-Emby-Token", value: cfg.key } });
+    const [sessions, counts] = await Promise.all([c.json<JellyfinSession[]>("/Sessions?activeWithinSeconds=600"), c.json<JellyfinCounts>("/Items/Counts")]);
     return parseJellyfin(sessions, counts);
   },
 };
@@ -115,9 +111,8 @@ export const plex: Integration<typeof plexSchema> = {
   ],
   schema: plexSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { "X-Plex-Token": cfg.key, Accept: "application/json" } };
-    const [s, libs] = await Promise.all([httpJson<PlexSessions>(`${b}/status/sessions`, opts), httpJson<PlexLibraries>(`${b}/library/sections`, opts)]);
+    const c = connect(cfg, { auth: { kind: "header", name: "X-Plex-Token", value: cfg.key } });
+    const [s, libs] = await Promise.all([c.json<PlexSessions>("/status/sessions"), c.json<PlexLibraries>("/library/sections")]);
     return parsePlex(s, libs);
   },
 };
@@ -163,9 +158,8 @@ export const tautulli: Integration<typeof tautulliSchema> = {
   ],
   schema: tautulliSchema,
   async fetch(cfg) {
-    const r = await httpJson<{ response: { result: string; data: TautulliActivity; message?: string } }>(
-      `${trimSlash(cfg.url)}/api/v2?apikey=${encodeURIComponent(cfg.key)}&cmd=get_activity`,
-      { insecure: cfg.insecure },
+    const r = await connect(cfg).json<{ response: { result: string; data: TautulliActivity; message?: string } }>(
+      `/api/v2?apikey=${encodeURIComponent(cfg.key)}&cmd=get_activity`,
     );
     if (r.response.result !== "success") throw new Error(r.response.message ?? "Tautulli error");
     return parseTautulli(r.response.data);
@@ -218,16 +212,16 @@ export const arr: Integration<typeof arrSchema> = {
   ],
   schema: arrSchema,
   async fetch(cfg) {
-    const b = `${trimSlash(cfg.url)}/api/${arrApi(cfg.app)}`;
-    const opts = { insecure: cfg.insecure, headers: { "X-Api-Key": cfg.key } };
-    const health = await httpJson<ArrHealth[]>(`${b}/health`, opts);
+    const c = connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
+    const api = `/api/${arrApi(cfg.app)}`;
+    const health = await c.json<ArrHealth[]>(`${api}/health`);
     if (cfg.app === "prowlarr") {
-      const [indexers, status] = await Promise.all([httpJson<unknown[]>(`${b}/indexer`, opts), httpJson<unknown[]>(`${b}/indexerstatus`, opts).catch(() => [])]);
+      const [indexers, status] = await Promise.all([c.json<unknown[]>(`${api}/indexer`), c.json<unknown[]>(`${api}/indexerstatus`).catch(() => [])]);
       return parseArr(cfg.app, health, undefined, undefined, { total: indexers.length, failing: status.length });
     }
     const [queue, missing] = await Promise.all([
-      httpJson<{ totalRecords: number }>(`${b}/queue?pageSize=1`, opts).then((r) => r.totalRecords),
-      httpJson<{ totalRecords: number }>(`${b}/wanted/missing?pageSize=1`, opts)
+      c.json<{ totalRecords: number }>(`${api}/queue?pageSize=1`).then((r) => r.totalRecords),
+      c.json<{ totalRecords: number }>(`${api}/wanted/missing?pageSize=1`)
         .then((r) => r.totalRecords)
         .catch(() => undefined),
     ]);
@@ -270,7 +264,7 @@ export const overseerr: Integration<typeof seerrSchema> = {
   ],
   schema: seerrSchema,
   async fetch(cfg) {
-    return parseSeerr(await httpJson<SeerrCounts>(`${trimSlash(cfg.url)}/api/v1/request/count`, { insecure: cfg.insecure, headers: { "X-Api-Key": cfg.key } }));
+    return parseSeerr(await connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } }).json<SeerrCounts>("/api/v1/request/count"));
   },
 };
 
@@ -296,7 +290,6 @@ export function parseQbittorrent(t: QbtTransfer, torrents: { state: string }[]):
 }
 
 const qbtSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional() });
-const qbtCookies = new Map<string, string>();
 export const qbittorrent: Integration<typeof qbtSchema> = {
   type: "qbittorrent",
   label: msg("qBittorrent"),
@@ -314,32 +307,26 @@ export const qbittorrent: Integration<typeof qbtSchema> = {
   ],
   schema: qbtSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const login = async () => {
-      const res = await http(`${b}/api/v2/auth/login`, {
-        method: "POST",
-        insecure: cfg.insecure,
-        headers: { "Content-Type": "application/x-www-form-urlencoded", Referer: b },
-        body: new URLSearchParams({ username: cfg.username ?? "", password: cfg.password ?? "" }).toString(),
-      });
-      const text = await res.text();
-      if (!res.ok || text.trim() === "Fails.") throw new Error("qBittorrent rejected the login");
-      const sid = res.headers.get("set-cookie")?.match(/SID=[^;]+/)?.[0] ?? "";
-      qbtCookies.set(b, sid);
-      return sid;
-    };
-    const get = async <T>(path: string): Promise<T> => {
-      let cookie = qbtCookies.get(b) ?? (cfg.username ? await login() : "");
-      let res = await http(`${b}${path}`, { insecure: cfg.insecure, headers: cookie ? { Cookie: cookie } : {} });
-      if (res.status === 403 && cfg.username) {
-        await res.body?.cancel();
-        cookie = await login();
-        res = await http(`${b}${path}`, { insecure: cfg.insecure, headers: { Cookie: cookie } });
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status} from qBittorrent`);
-      return (await res.json()) as T;
-    };
-    const [t, torrents] = await Promise.all([get<QbtTransfer>("/api/v2/transfer/info"), get<{ state: string }[]>("/api/v2/torrents/info")]);
+    // Without a username the Web UI is open (bypassed for the local network): no login.
+    const c = connect(cfg, {
+      session: cfg.username
+        ? {
+            key: `${cfg.username}|${cfg.password ?? ""}`,
+            async login(plain) {
+              const res = await plain.fetch("/api/v2/auth/login", {
+                method: "POST",
+                headers: { Referer: plain.url("") },
+                form: { username: cfg.username ?? "", password: cfg.password ?? "" },
+              });
+              const text = await res.text();
+              if (!res.ok || text.trim() === "Fails.") throw new Error("qBittorrent rejected the login");
+              return { headers: { Cookie: res.headers.get("set-cookie")?.match(/SID=[^;]+/)?.[0] ?? "" } };
+            },
+            expired: (res) => res.status === 403,
+          }
+        : undefined,
+    });
+    const [t, torrents] = await Promise.all([c.json<QbtTransfer>("/api/v2/transfer/info"), c.json<{ state: string }[]>("/api/v2/torrents/info")]);
     return parseQbittorrent(t, torrents);
   },
 };
@@ -362,7 +349,6 @@ export const parseTransmission = (s: TransmissionStats): WidgetField[] => [
 ];
 
 const transmissionSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional(), rpcPath: z.string().default("/transmission/rpc") });
-const transmissionIds = new Map<string, string>();
 export const transmission: Integration<typeof transmissionSchema> = {
   type: "transmission",
   label: msg("Transmission"),
@@ -381,24 +367,21 @@ export const transmission: Integration<typeof transmissionSchema> = {
   ],
   schema: transmissionSchema,
   async fetch(cfg) {
-    const endpoint = `${trimSlash(cfg.url)}${cfg.rpcPath}`;
-    const auth: Record<string, string> = cfg.username ? { Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}` } : {};
-    const call = () =>
-      http(endpoint, {
-        method: "POST",
-        insecure: cfg.insecure,
-        headers: { ...auth, "Content-Type": "application/json", "X-Transmission-Session-Id": transmissionIds.get(endpoint) ?? "" },
-        body: JSON.stringify({ method: "session-stats" }),
-      });
-    let res = await call();
-    // CSRF handshake: the first call answers 409 with the session id to use.
-    if (res.status === 409) {
-      transmissionIds.set(endpoint, res.headers.get("x-transmission-session-id") ?? "");
-      await res.body?.cancel();
-      res = await call();
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status} from Transmission`);
-    const body = (await res.json()) as { result: string; arguments: TransmissionStats };
+    const stats = { method: "POST", json: { method: "session-stats" } };
+    const c = connect(cfg, {
+      auth: { kind: "basic", username: cfg.username, password: cfg.password },
+      // CSRF handshake: a call without the session id answers 409 with the id to use.
+      session: {
+        key: cfg.rpcPath,
+        async login(plain) {
+          const res = await plain.fetch(cfg.rpcPath, stats);
+          await res.body?.cancel();
+          return { headers: { "X-Transmission-Session-Id": res.headers.get("x-transmission-session-id") ?? "" } };
+        },
+        expired: (res) => res.status === 409,
+      },
+    });
+    const body = await c.json<{ result: string; arguments: TransmissionStats }>(cfg.rpcPath, stats);
     if (body.result !== "success") throw new Error(body.result);
     return parseTransmission(body.arguments);
   },
@@ -440,7 +423,7 @@ export const sabnzbd: Integration<typeof sabSchema> = {
   ],
   schema: sabSchema,
   async fetch(cfg) {
-    const r = await httpJson<{ queue: SabQueue }>(`${trimSlash(cfg.url)}/api?mode=queue&output=json&limit=1&apikey=${encodeURIComponent(cfg.key)}`, { insecure: cfg.insecure });
+    const r = await connect(cfg).json<{ queue: SabQueue }>(`/api?mode=queue&output=json&limit=1&apikey=${encodeURIComponent(cfg.key)}`);
     return parseSabnzbd(r.queue);
   },
 };

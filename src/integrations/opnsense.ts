@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { applianceSettings, urlField, selfSigned } from "./common";
 
 const schema = applianceSettings.extend({
@@ -62,12 +62,11 @@ export const opnsense: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const base = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password}`).toString("base64")}` } };
+    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
     const [activity, traffic, firmware] = await Promise.all([
-      httpJson<OpnActivity>(`${base}/api/diagnostics/activity/getActivity`, opts),
-      httpJson<OpnTraffic>(`${base}/api/diagnostics/traffic/interface`, opts),
-      httpJson<OpnFirmware>(`${base}/api/core/firmware/status`, opts).catch(() => undefined),
+      c.json<OpnActivity>("/api/diagnostics/activity/getActivity"),
+      c.json<OpnTraffic>("/api/diagnostics/traffic/interface"),
+      c.json<OpnFirmware>("/api/core/firmware/status").catch(() => undefined),
     ]);
     return parseOpnsense(activity, traffic, firmware, cfg.wan);
   },

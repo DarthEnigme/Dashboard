@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, selfSigned, keyField } from "./common";
 
 const schema = httpSettings.extend({
@@ -23,12 +23,10 @@ export interface PelicanResources {
 }
 
 const client = (cfg: Cfg) => {
-  const headers = { Authorization: `Bearer ${cfg.key}`, Accept: "application/json" };
-  const url = (path: string) => `${trimSlash(cfg.url)}/api/client${path}`;
+  const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key }, headers: { Accept: "application/json" } });
   return {
-    get: <T,>(path: string) => httpJson<T>(url(path), { headers, insecure: cfg.insecure }),
-    post: (path: string, body: unknown) =>
-      http(url(path), { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body), insecure: cfg.insecure }),
+    get: <T,>(path: string) => c.json<T>(`/api/client${path}`),
+    post: (path: string, body: unknown) => c.fetch(`/api/client${path}`, { method: "POST", json: body }),
   };
 };
 

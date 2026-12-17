@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult, WidgetSpark } from "./types";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 export const promQuerySchema = z.object({
@@ -108,11 +108,12 @@ export function parsePrometheus(
 }
 
 export function promClient(cfg: { url: string; username?: string; password?: string; token?: string; headers?: Record<string, string>; insecure?: boolean }) {
-  const headers: Record<string, string> = { ...cfg.headers };
-  if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-  else if (cfg.username) headers.Authorization = `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}`;
+  const c = connect(cfg, {
+    headers: cfg.headers,
+    auth: cfg.token ? { kind: "bearer", token: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password },
+  });
   const get = async <T,>(path: string, params: Record<string, string>) => {
-    const res = await httpJson<PromResponse<T>>(`${trimSlash(cfg.url)}/api/v1/${path}?${new URLSearchParams(params)}`, { headers, insecure: cfg.insecure });
+    const res = await c.json<PromResponse<T>>(`/api/v1/${path}?${new URLSearchParams(params)}`);
     if (res.status !== "success") throw new Error(res.error ?? "Prometheus query failed");
     return res.data;
   };

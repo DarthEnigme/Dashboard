@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const formats = ["text", "number", "percent", "bytes", "duration"] as const;
@@ -88,11 +88,11 @@ export const customapi: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const data = await httpJson<unknown>(cfg.url, {
+    // The URL is used as written (an API may need its trailing slash).
+    const data = await connect(cfg).json<unknown>(cfg.url, {
       method: cfg.method,
       headers: { ...(cfg.body ? { "Content-Type": "application/json" } : {}), ...cfg.headers },
       body: cfg.method === "POST" ? cfg.body : undefined,
-      insecure: cfg.insecure,
     });
     return parseCustom(data, cfg.mappings);
   },

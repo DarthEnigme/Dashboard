@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
 const schema = httpSettings.extend({
@@ -36,10 +36,7 @@ export const portainer: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const containers = await httpJson<{ State: string }[]>(
-      `${trimSlash(cfg.url)}/api/endpoints/${cfg.env}/docker/containers/json?all=1`,
-      { insecure: cfg.insecure, headers: { "X-API-Key": cfg.key } },
-    );
-    return parsePortainer(containers);
+    const c = connect(cfg, { auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
+    return parsePortainer(await c.json<{ State: string }[]>(`/api/endpoints/${cfg.env}/docker/containers/json?all=1`));
   },
 };

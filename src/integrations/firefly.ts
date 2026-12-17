@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -53,10 +53,7 @@ export const firefly: Integration<typeof schema> = {
     const start = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
     const end = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 0));
     const q = new URLSearchParams({ start: ymd(start), end: ymd(end) });
-    const summary = await httpJson<FireflySummary>(`${trimSlash(cfg.url)}/api/v1/summary/basic?${q}`, {
-      insecure: cfg.insecure,
-      headers: { Authorization: `Bearer ${cfg.token}` },
-    });
-    return parseFirefly(summary, cfg.currency);
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+    return parseFirefly(await c.json<FireflySummary>(`/api/v1/summary/basic?${q}`), cfg.currency);
   },
 };

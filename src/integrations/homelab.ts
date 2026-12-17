@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { duration } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
 // Frigate (NVR), Scrutiny (disk S.M.A.R.T.), Gotify and ntfy (notifications).
@@ -47,12 +47,12 @@ export const frigate: Integration<typeof httpSettings> = {
   fields: [urlField("http://frigate:5000"), selfSigned()],
   schema: httpSettings,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
+    const c = connect(cfg);
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const [stats, events] = await Promise.all([
-      httpJson<FrigateStats>(`${b}/api/stats`, { insecure: cfg.insecure }),
-      httpJson<unknown[]>(`${b}/api/events?after=${Math.floor(midnight.getTime() / 1000)}&limit=500`, { insecure: cfg.insecure }).catch(() => undefined),
+      c.json<FrigateStats>("/api/stats"),
+      c.json<unknown[]>(`/api/events?after=${Math.floor(midnight.getTime() / 1000)}&limit=500`).catch(() => undefined),
     ]);
     return parseFrigate(stats, events?.length);
   },
@@ -101,7 +101,7 @@ export const scrutiny: Integration<typeof httpSettings> = {
   fields: [urlField("http://scrutiny:8080"), selfSigned()],
   schema: httpSettings,
   async fetch(cfg) {
-    return parseScrutiny(await httpJson<ScrutinySummary>(`${trimSlash(cfg.url)}/api/summary`, { insecure: cfg.insecure }));
+    return parseScrutiny(await connect(cfg).json<ScrutinySummary>("/api/summary"));
   },
 };
 
@@ -145,12 +145,11 @@ export const gotify: Integration<typeof gotifySchema> = {
   ],
   schema: gotifySchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { "X-Gotify-Key": cfg.key } };
+    const c = connect(cfg, { auth: { kind: "header", name: "X-Gotify-Key", value: cfg.key } });
     const [apps, clients, msgs] = await Promise.all([
-      httpJson<unknown[]>(`${b}/application`, opts),
-      httpJson<unknown[]>(`${b}/client`, opts).catch(() => []),
-      httpJson<{ messages: GotifyMessage[]; paging: { size: number; next?: string } }>(`${b}/message?limit=10`, opts),
+      c.json<unknown[]>("/application"),
+      c.json<unknown[]>("/client").catch(() => []),
+      c.json<{ messages: GotifyMessage[]; paging: { size: number; next?: string } }>("/message?limit=10"),
     ]);
     return parseGotify(apps, clients, msgs.messages, !!msgs.paging.next);
   },
@@ -182,6 +181,6 @@ export const ntfy: Integration<typeof httpSettings> = {
   fields: [urlField("https://ntfy.sh"), selfSigned()],
   schema: httpSettings,
   async fetch(cfg) {
-    return parseNtfy(await httpJson<NtfyStats>(`${trimSlash(cfg.url)}/v1/stats`, { insecure: cfg.insecure }));
+    return parseNtfy(await connect(cfg).json<NtfyStats>("/v1/stats"));
   },
 };

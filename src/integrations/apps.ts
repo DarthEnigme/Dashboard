@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { count, httpSettings, urlField, selfSigned, keyField } from "./common";
 
 // Self-hosted apps with a small stats API: Immich, Nextcloud, Gitea/Forgejo, Speedtest Tracker,
@@ -43,7 +43,7 @@ export const immich: Integration<typeof immichSchema> = {
   ],
   schema: immichSchema,
   async fetch(cfg) {
-    return parseImmich(await httpJson<ImmichStats>(`${trimSlash(cfg.url)}/api/server/statistics`, { insecure: cfg.insecure, headers: { "x-api-key": cfg.key } }));
+    return parseImmich(await connect(cfg, { auth: { kind: "header", name: "x-api-key", value: cfg.key } }).json<ImmichStats>("/api/server/statistics"));
   },
 };
 
@@ -92,10 +92,11 @@ export const nextcloud: Integration<typeof nextcloudSchema> = {
   ],
   schema: nextcloudSchema,
   async fetch(cfg) {
-    const headers: Record<string, string> = { "OCS-APIRequest": "true" };
-    if (cfg.token) headers["NC-Token"] = cfg.token;
-    else if (cfg.username) headers.Authorization = `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}`;
-    return parseNextcloud(await httpJson<NextcloudInfo>(`${trimSlash(cfg.url)}/ocs/v2.php/apps/serverinfo/api/v1/info?format=json&skipApps=true&skipUpdate=true`, { insecure: cfg.insecure, headers }));
+    const c = connect(cfg, {
+      headers: { "OCS-APIRequest": "true" },
+      auth: cfg.token ? { kind: "header", name: "NC-Token", value: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password },
+    });
+    return parseNextcloud(await c.json<NextcloudInfo>("/ocs/v2.php/apps/serverinfo/api/v1/info?format=json&skipApps=true&skipUpdate=true"));
   },
 };
 
@@ -129,21 +130,19 @@ export const gitea: Integration<typeof giteaSchema> = {
   ],
   schema: giteaSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const headers = { Authorization: `token ${cfg.key}`, Accept: "application/json" };
+    const c = connect(cfg, { auth: { kind: "bearer", scheme: "token", token: cfg.key }, headers: { Accept: "application/json" } });
     // List endpoints report their size in X-Total-Count.
     const total = async (path: string) => {
-      const res = await http(`${b}/api/v1${path}`, { insecure: cfg.insecure, headers });
+      const res = await c.ok(`/api/v1${path}`);
       await res.body?.cancel();
-      if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(b).host}`);
       return Number(res.headers.get("x-total-count") ?? 0);
     };
     const [repos, issues, pulls, notif, version] = await Promise.all([
       total("/repos/search?limit=1"),
       total("/repos/issues/search?state=open&type=issues&limit=1"),
       total("/repos/issues/search?state=open&type=pulls&limit=1"),
-      httpJson<{ new: number }>(`${b}/api/v1/notifications/new`, { insecure: cfg.insecure, headers }).catch(() => ({ new: 0 })),
-      httpJson<{ version: string }>(`${b}/api/v1/version`, { insecure: cfg.insecure, headers }).catch(() => undefined),
+      c.json<{ new: number }>("/api/v1/notifications/new").catch(() => ({ new: 0 })),
+      c.json<{ version: string }>("/api/v1/version").catch(() => undefined),
     ]);
     return parseGitea(repos, notif.new, issues, pulls, version?.version);
   },
@@ -195,11 +194,8 @@ export const speedtest: Integration<typeof speedtestSchema> = {
   ],
   schema: speedtestSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const r =
-      cfg.version === 1
-        ? await httpJson<{ data: SpeedtestResult }>(`${b}/api/v1/results/latest`, { insecure: cfg.insecure, headers: cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {} })
-        : await httpJson<{ data: SpeedtestResult }>(`${b}/api/speedtest/latest`, { insecure: cfg.insecure });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.version === 1 ? cfg.key : undefined } });
+    const r = await c.json<{ data: SpeedtestResult }>(cfg.version === 1 ? "/api/v1/results/latest" : "/api/speedtest/latest");
     return parseSpeedtest(r.data, Date.now());
   },
 };
@@ -236,7 +232,7 @@ export const paperless: Integration<typeof paperlessSchema> = {
   ],
   schema: paperlessSchema,
   async fetch(cfg) {
-    return parsePaperless(await httpJson<PaperlessStats>(`${trimSlash(cfg.url)}/api/statistics/`, { insecure: cfg.insecure, headers: { Authorization: `Token ${cfg.key}` } }));
+    return parsePaperless(await connect(cfg, { auth: { kind: "bearer", scheme: "Token", token: cfg.key } }).json<PaperlessStats>("/api/statistics/"));
   },
 };
 
@@ -290,27 +286,26 @@ export const authentik: Integration<typeof authentikSchema> = {
   ],
   schema: authentikSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.key}` } };
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
     const since = new Date(Date.now() - 86_400_000).toISOString();
-    const count = (path: string) => httpJson<{ pagination: { count: number } }>(`${b}/api/v3${path}`, opts).then((r) => r.pagination.count);
+    const total = (path: string) => c.json<{ pagination: { count: number } }>(`/api/v3${path}`).then((r) => r.pagination.count);
     // Version and outposts need more rights than the counts: without them the tile shows the rest.
     const optional = <T,>(p: Promise<T>) => p.catch(() => undefined);
     const outposts = async (): Promise<AuthentikOutpost[]> => {
-      const list = await httpJson<{ results: { pk: string; name: string }[] }>(`${b}/api/v3/outposts/instances/?page_size=50`, opts);
+      const list = await c.json<{ results: { pk: string; name: string }[] }>("/api/v3/outposts/instances/?page_size=50");
       return Promise.all(
         list.results.map(async (o) => {
-          const health = await optional(httpJson<{ last_seen?: string }[]>(`${b}/api/v3/outposts/instances/${encodeURIComponent(o.pk)}/health/`, opts));
+          const health = await optional(c.json<{ last_seen?: string }[]>(`/api/v3/outposts/instances/${encodeURIComponent(o.pk)}/health/`));
           const seen = (health ?? []).map((h) => Date.parse(h.last_seen ?? "")).filter((t) => !Number.isNaN(t));
           return { name: o.name, lastSeen: seen.length ? Math.max(...seen) : null };
         }),
       );
     };
     const [users, logins, failed, version, posts] = await Promise.all([
-      count("/core/users/?page_size=1&is_active=true"),
-      count(`/events/events/?action=login&page_size=1&created__gte=${encodeURIComponent(since)}`),
-      count(`/events/events/?action=login_failed&page_size=1&created__gte=${encodeURIComponent(since)}`),
-      optional(httpJson<{ version_current?: string }>(`${b}/api/v3/admin/version/`, opts)),
+      total("/core/users/?page_size=1&is_active=true"),
+      total(`/events/events/?action=login&page_size=1&created__gte=${encodeURIComponent(since)}`),
+      total(`/events/events/?action=login_failed&page_size=1&created__gte=${encodeURIComponent(since)}`),
+      optional(c.json<{ version_current?: string }>("/api/v3/admin/version/")),
       optional(outposts()),
     ]);
     return parseAuthentik(users, logins, failed, { version: version?.version_current, outposts: posts });
@@ -370,24 +365,20 @@ export const vaultwarden: Integration<typeof vaultwardenSchema> = {
   ],
   schema: vaultwardenSchema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
+    const c = connect(cfg);
     const started = Date.now();
-    const alive = await http(`${b}/alive`, { insecure: cfg.insecure }).catch(() => undefined);
+    const alive = await c.fetch("/alive").catch(() => undefined);
+    await alive?.body?.cancel();
     const latencyMs = Date.now() - started;
     if (!alive?.ok) return parseVaultwarden({ up: false, latencyMs });
-    const version = await httpJson<string>(`${b}/api/version`, { insecure: cfg.insecure }).catch(() => undefined);
+    const version = await c.json<string>("/api/version").catch(() => undefined);
     let users: VaultwardenUser[] | undefined;
     if (cfg.adminToken) {
       // The admin page signs in with a form post and a cookie; without it the tile shows the rest.
-      const login = await http(`${b}/admin`, {
-        method: "POST",
-        insecure: cfg.insecure,
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token: cfg.adminToken }).toString(),
-        redirect: "manual",
-      }).catch(() => undefined);
+      const login = await c.fetch("/admin", { method: "POST", form: { token: cfg.adminToken }, redirect: "manual" }).catch(() => undefined);
+      await login?.body?.cancel();
       const cookie = login?.headers.get("set-cookie")?.split(";")[0];
-      if (cookie) users = await httpJson<VaultwardenUser[]>(`${b}/admin/users`, { insecure: cfg.insecure, headers: { Cookie: cookie } }).catch(() => undefined);
+      if (cookie) users = await c.json<VaultwardenUser[]>("/admin/users", { headers: { Cookie: cookie } }).catch(() => undefined);
     }
     return parseVaultwarden({ up: true, latencyMs, version: typeof version === "string" ? version : undefined, users });
   },

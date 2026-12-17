@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, SeriesSet, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -182,8 +182,8 @@ export function proxmoxActions(resources: PveResource[], node?: string): Service
     });
 }
 
-const auth = (cfg: Config) => ({ Authorization: `PVEAPIToken=${cfg.username}=${cfg.password}` });
-const api = <T>(cfg: Config, path: string) => httpJson<{ data: T }>(`${trimSlash(cfg.url)}/api2/json${path}`, { insecure: cfg.insecure, headers: auth(cfg) }).then((r) => r.data);
+const pve = (cfg: Config) => connect(cfg, { auth: { kind: "header", name: "Authorization", value: `PVEAPIToken=${cfg.username}=${cfg.password}` } });
+const api = <T>(cfg: Config, path: string) => pve(cfg).json<{ data: T }>(`/api2/json${path}`).then((r) => r.data);
 
 /** Backup files on every backup storage (shared ones once), guests outside backup jobs, failed vzdump tasks. */
 async function backupInfo(cfg: Config, resources: PveResource[]) {
@@ -288,17 +288,12 @@ export const proxmox: Integration<typeof schema> = {
     async run(cfg, action, target) {
       const m = TARGET.exec(target ?? "");
       if (!m || ![...POWER, "snapshot"].includes(action)) throw new Error("Invalid action");
-      const base = `${trimSlash(cfg.url)}/api2/json/nodes/${m[1]}/${m[2]}/${m[3]}`;
+      const guest = `/api2/json/nodes/${m[1]}/${m[2]}/${m[3]}`;
       const snapname = `page-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
       const res =
         action === "snapshot"
-          ? await http(`${base}/snapshot`, {
-              method: "POST",
-              insecure: cfg.insecure,
-              headers: { ...auth(cfg), "Content-Type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({ snapname, description: "Taken from Dashboard" }).toString(),
-            })
-          : await http(`${base}/status/${action}`, { method: "POST", insecure: cfg.insecure, headers: auth(cfg) });
+          ? await pve(cfg).fetch(`${guest}/snapshot`, { method: "POST", form: { snapname, description: "Taken from Dashboard" } })
+          : await pve(cfg).fetch(`${guest}/status/${action}`, { method: "POST" });
       const body = await res.text();
       if (res.status === 403) throw new Error(`The API token lacks the ${action === "snapshot" ? "VM.Snapshot" : "VM.PowerMgmt"} permission`);
       if (!res.ok) throw new Error(`Proxmox: HTTP ${res.status} ${body.slice(0, 120)}`);

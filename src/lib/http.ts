@@ -42,10 +42,67 @@ export async function http(url: string, { insecure, timeoutMs = 8000, maxBytes =
   return new Response(body as unknown as BodyInit, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
+/** Why a request failed, worded for the person who has to fix it. */
+export type HttpErrorKind = "auth" | "tls" | "unreachable" | "status" | "format";
+
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly kind: HttpErrorKind,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+const TLS_CODES = new Set([
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "CERT_HAS_EXPIRED",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+const NETWORK_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
+
+/** A request that got no answer (refused, unknown host, timeout, untrusted certificate) as an HttpError; anything else as it was. */
+export function requestError(e: unknown, host: string): unknown {
+  const err = e as { name?: string; code?: string; cause?: { code?: string } };
+  const code = err.cause?.code ?? err.code;
+  if (code && TLS_CODES.has(code)) return new HttpError(`The certificate of ${host} isn't trusted (${code}): turn on "Allow self-signed TLS" if that's expected`, "tls");
+  if (err.name === "TimeoutError") return new HttpError(`${host} did not answer in time`, "unreachable");
+  if (code && NETWORK_CODES.has(code)) return new HttpError(`Cannot reach ${host} (${code})`, "unreachable");
+  return e;
+}
+
+/** An answer outside 2xx. Keeps "HTTP <status>" in the message (callers match on it). */
+export function statusError(status: number, host: string): HttpError {
+  if (status === 401) return new HttpError(`${host} rejected the credentials (HTTP 401): check the key or password`, "auth", status);
+  if (status === 403) return new HttpError(`${host} refused access (HTTP 403): check the key and its permissions`, "auth", status);
+  return new HttpError(`HTTP ${status} from ${host}`, "status", status);
+}
+
+/** The body as JSON; a body that isn't JSON is an HttpError. */
+export async function readJson<T>(res: Response, host: string): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new HttpError(`${host} sent a response that isn't JSON (wrong URL?)`, "format");
+    throw e;
+  }
+}
+
+/** GET (or `opts.method`) a JSON API; failures are HttpErrors a person can act on. */
 export async function httpJson<T>(url: string, opts: HttpOptions = {}): Promise<T> {
-  const res = await http(url, { ...opts, headers: { Accept: "application/json", ...(opts.headers as Record<string, string>) } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
-  return (await res.json()) as T;
+  const host = new URL(url).host;
+  const res = await http(url, { ...opts, headers: { Accept: "application/json", ...(opts.headers as Record<string, string>) } }).catch((e) => {
+    throw requestError(e, host);
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw statusError(res.status, host);
+  }
+  return readJson<T>(res, host);
 }
 
 export const trimSlash = (u: string) => u.replace(/\/+$/, "");

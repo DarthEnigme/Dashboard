@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult, WidgetSpark } from "./types";
 import { getPath } from "./customapi";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const metricSchema = z.object({
@@ -111,16 +111,17 @@ export const metric: Integration<typeof schema> = {
   schema,
   async fetch(cfg) {
     if (cfg.source === "json") {
-      return parseJsonMetrics(await httpJson<unknown>(cfg.url, { headers: cfg.headers, insecure: cfg.insecure }), cfg.metrics);
+      // The URL is used as written (an API may need its trailing slash).
+      return parseJsonMetrics(await connect(cfg).json<unknown>(cfg.url, { headers: cfg.headers }), cfg.metrics);
     }
+    const influx = connect(cfg, { auth: { kind: "bearer", scheme: "Token", token: cfg.token } });
     const results = await Promise.all(
       cfg.metrics.map(async (m) => {
         if (!m.query) return [];
-        const res = await http(`${trimSlash(cfg.url)}/api/v2/query?${new URLSearchParams({ org: cfg.org ?? "" })}`, {
+        const res = await influx.fetch(`/api/v2/query?${new URLSearchParams({ org: cfg.org ?? "" })}`, {
           method: "POST",
-          headers: { Authorization: `Token ${cfg.token ?? ""}`, Accept: "application/csv", "Content-Type": "application/vnd.flux", ...cfg.headers },
+          headers: { Accept: "application/csv", "Content-Type": "application/vnd.flux", ...cfg.headers },
           body: m.query,
-          insecure: cfg.insecure,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status} from InfluxDB: ${(await res.text()).slice(0, 120)}`);
         return influxValues(await res.text());

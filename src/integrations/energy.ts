@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 /**
@@ -111,18 +111,17 @@ export const homeassistantEnergy: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const b = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.token}` }, timeoutMs: 15_000 };
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token }, timeoutMs: 15_000 });
     const ids = METERS.map((m) => cfg.entities[m]).filter((x): x is string => !!x);
     if (!ids.length && !cfg.entities.power.length) throw new Error("Name at least one energy sensor under entities (consumption, solar, gridImport, gridExport)");
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const q = new URLSearchParams({ filter_entity_id: ids.join(","), end_time: new Date().toISOString() });
     // minimal_response and no_attributes are flags without a value.
-    const history = ids.length ? await httpJson<HaPoint[][]>(`${b}/api/history/period/${encodeURIComponent(midnight.toISOString())}?${q}&minimal_response&no_attributes`, opts) : [];
+    const history = ids.length ? await c.json<HaPoint[][]>(`/api/history/period/${encodeURIComponent(midnight.toISOString())}?${q}&minimal_response&no_attributes`) : [];
     const power = await Promise.all(
       cfg.entities.power.map(async (id) => {
-        const s = await httpJson<{ state: string; attributes?: { friendly_name?: string } }>(`${b}/api/states/${encodeURIComponent(id)}`, opts).catch(() => undefined);
+        const s = await c.json<{ state: string; attributes?: { friendly_name?: string } }>(`/api/states/${encodeURIComponent(id)}`).catch(() => undefined);
         const watts = Number(s?.state);
         return Number.isFinite(watts) ? { name: s?.attributes?.friendly_name ?? id, watts } : null;
       }),

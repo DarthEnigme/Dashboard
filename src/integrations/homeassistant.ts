@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const entity = z.union([z.string(), z.object({ entity: z.string(), label: z.string().optional() })]);
@@ -135,12 +135,7 @@ export const homeassistant: Integration<typeof schema> = {
     async run(cfg, action, target) {
       const d = target ? domainOf(target) : "";
       if (!target || !SERVICES[d]?.includes(action)) throw new Error(`Can't ${action} ${target ?? "that"}`);
-      const res = await http(`${trimSlash(cfg.url)}/api/services/${d}/${action}`, {
-        method: "POST",
-        insecure: cfg.insecure,
-        headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ entity_id: target }),
-      });
+      const res = await ha(cfg).fetch(`/api/services/${d}/${action}`, { method: "POST", json: { entity_id: target } });
       await res.body?.cancel();
       if (!res.ok) throw new Error(`Home Assistant answered HTTP ${res.status}`);
       return `${target}: ${ACTION_LABEL[action]?.toLowerCase() ?? "done"}`;
@@ -148,6 +143,5 @@ export const homeassistant: Integration<typeof schema> = {
   },
 };
 
-function states(cfg: Cfg) {
-  return httpJson<HaState[]>(`${trimSlash(cfg.url)}/api/states`, { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.token}` } });
-}
+const ha = (cfg: Cfg) => connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+const states = (cfg: Cfg) => ha(cfg).json<HaState[]>("/api/states");

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration } from "./types";
 import { actionDone, containerActions, containerTarget, parseContainers, type ContainerSummary } from "./containers";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
 const schema = httpSettings.extend({
@@ -37,11 +37,11 @@ export function fromArcane(c: ArcaneContainer): ContainerSummary {
 }
 
 const client = (cfg: Cfg) => {
-  const base = `${trimSlash(cfg.url)}/api/environments/${encodeURIComponent(cfg.env)}`;
-  const headers = { "X-Api-Key": cfg.key };
+  const c = connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
+  const env = `/api/environments/${encodeURIComponent(cfg.env)}`;
   return {
-    get: <T,>(path: string) => httpJson<ArcaneList<T>>(`${base}/${path}`, { headers, insecure: cfg.insecure }).then((r) => r.data),
-    post: (path: string) => http(`${base}/${path}`, { method: "POST", headers, insecure: cfg.insecure, timeoutMs: 60_000 }),
+    get: <T,>(path: string) => c.json<ArcaneList<T>>(`${env}/${path}`).then((r) => r.data),
+    post: (path: string) => c.fetch(`${env}/${path}`, { method: "POST", timeoutMs: 60_000 }),
   };
 };
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, loginFields } from "./common";
 
 const schema = httpSettings.extend({
@@ -44,7 +44,7 @@ export const adguard: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const auth = cfg.username ? { Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}` } : undefined;
-    return parseAdGuard(await httpJson<AdGuardStats>(`${trimSlash(cfg.url)}/control/stats`, { headers: auth, insecure: cfg.insecure }));
+    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+    return parseAdGuard(await c.json<AdGuardStats>("/control/stats"));
   },
 };

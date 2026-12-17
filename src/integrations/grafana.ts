@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
+import { trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -89,11 +90,9 @@ export const grafana: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const headers: Record<string, string> = {};
-    if (cfg.token) headers.Authorization = `Bearer ${cfg.token}`;
-    else if (cfg.username) headers.Authorization = `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}`;
-    const get = <T,>(path: string) => httpJson<T>(`${trimSlash(cfg.url)}${path}`, { headers, insecure: cfg.insecure });
-    const authed = !!headers.Authorization;
+    const c = connect(cfg, { auth: cfg.token ? { kind: "bearer", token: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password } });
+    const get = <T,>(path: string) => c.json<T>(path);
+    const authed = !!(cfg.token || cfg.username);
     const [health, alerts, dashboards] = await Promise.all([
       get<{ database?: string; version?: string }>("/api/health"),
       // Alerts and search need a token; without one only health is shown.

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { keyField } from "./common";
 
 const schema = z.object({
@@ -69,9 +69,8 @@ export const tailscale: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const { devices } = await httpJson<{ devices: TsDevice[] }>(`${trimSlash(cfg.url)}/api/v2/tailnet/${encodeURIComponent(cfg.tailnet)}/devices?fields=all`, {
-      headers: { Authorization: `Bearer ${cfg.key}` },
-    });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+    const { devices } = await c.json<{ devices: TsDevice[] }>(`/api/v2/tailnet/${encodeURIComponent(cfg.tailnet)}/devices?fields=all`);
     return parseTailscale(devices, Date.now(), cfg.expiryDays);
   },
 };

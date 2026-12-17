@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, loginFields } from "./common";
 
 export const glancesConnection = {
@@ -83,9 +83,8 @@ export function shortUptime(s: string): string {
 }
 
 function glancesClient(cfg: { url: string; version: number; username?: string; password?: string; insecure?: boolean }) {
-  const headers: Record<string, string> = {};
-  if (cfg.username) headers.Authorization = `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}`;
-  return <T,>(path: string) => httpJson<T>(`${trimSlash(cfg.url)}/api/${cfg.version}/${path}`, { headers, insecure: cfg.insecure });
+  const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+  return <T,>(path: string) => c.json<T>(`/api/${cfg.version}/${path}`);
 }
 
 export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<typeof schema>, "chart" | "disks"> & { chart?: boolean })): Promise<GlancesData> {

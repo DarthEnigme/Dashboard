@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -70,8 +70,8 @@ export const netdata: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const headers: Record<string, string> = cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {};
-    const get = <T,>(path: string) => httpJson<T>(`${trimSlash(cfg.url)}/api/v1/${path}`, { headers, insecure: cfg.insecure });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+    const get = <T,>(path: string) => c.json<T>(`/api/v1/${path}`);
     const data = (chart: string, points: number) =>
       get<NetdataSeries>(`data?chart=${chart}&after=-${points * 10}&points=${points}&group=average&format=json`);
     const [cpu, ram, load, alarms] = await Promise.all([

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration } from "./types";
 import { actionDone, containerActions, containerTarget, parseContainers, type ContainerSummary } from "./containers";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -16,11 +16,11 @@ type Cfg = z.infer<typeof schema>;
 export type DockhandContainer = Pick<ContainerSummary, "id" | "name" | "state" | "status"> & { image?: string };
 
 const client = (cfg: Cfg) => {
-  const headers: Record<string, string> = cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {};
-  const url = (path: string) => `${trimSlash(cfg.url)}/api/${path}${path.includes("?") ? "&" : "?"}env=${cfg.env}`;
+  const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+  const path = (p: string) => `/api/${p}${p.includes("?") ? "&" : "?"}env=${cfg.env}`;
   return {
-    get: <T,>(path: string) => httpJson<T>(url(path), { headers, insecure: cfg.insecure }),
-    post: (path: string) => http(url(path), { method: "POST", headers, insecure: cfg.insecure, timeoutMs: 60_000 }),
+    get: <T,>(p: string) => c.json<T>(path(p)),
+    post: (p: string) => c.fetch(path(p), { method: "POST", timeoutMs: 60_000 }),
   };
 };
 

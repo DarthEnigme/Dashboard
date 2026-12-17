@@ -1,8 +1,8 @@
 import { z } from "zod";
 import ical from "node-ical";
-import { http, httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings } from "./common";
 
 const source = z.discriminatedUnion("type", [
@@ -124,13 +124,12 @@ export const calendar: Integration<typeof schema> = {
     const lists = await Promise.all(
       cfg.sources.map(async (s): Promise<CalendarItem[]> => {
         if (s.type === "ical") {
-          const res = await http(s.url.replace(/^webcal:/, "https:"), { insecure: s.insecure });
-          if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(s.url).host}`);
-          return icsItems(await res.text(), from, to);
+          const url = s.url.replace(/^webcal:/, "https:");
+          return icsItems(await connect({ url, insecure: s.insecure }).text(url), from, to);
         }
-        const opts = { insecure: s.insecure, headers: { "X-Api-Key": s.key } };
-        if (s.type === "sonarr") return sonarrItems(await httpJson(`${trimSlash(s.url)}/api/v3/calendar?${range}&includeSeries=true`, opts));
-        return radarrItems(await httpJson(`${trimSlash(s.url)}/api/v3/calendar?${range}`, opts), from, to);
+        const c = connect(s, { auth: { kind: "header", name: "X-Api-Key", value: s.key } });
+        if (s.type === "sonarr") return sonarrItems(await c.json(`/api/v3/calendar?${range}&includeSeries=true`));
+        return radarrItems(await c.json(`/api/v3/calendar?${range}`), from, to);
       }),
     );
     return calendarResult(lists.flat(), now, cfg.timezone);

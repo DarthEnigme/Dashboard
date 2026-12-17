@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { loadStatus } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { applianceSettings, urlField, selfSigned, keyField } from "./common";
 
 const schema = applianceSettings.extend({
@@ -59,11 +59,10 @@ export const pfsense: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const base = trimSlash(cfg.url);
-    const opts = { insecure: cfg.insecure, headers: { "X-API-Key": cfg.key } };
+    const c = connect(cfg, { auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
     const [system, gateways] = await Promise.all([
-      httpJson<{ data: PfSystem }>(`${base}/api/v2/status/system`, opts),
-      httpJson<{ data: PfGateway[] }>(`${base}/api/v2/status/gateways`, opts).catch(() => ({ data: [] as PfGateway[] })),
+      c.json<{ data: PfSystem }>("/api/v2/status/system"),
+      c.json<{ data: PfGateway[] }>("/api/v2/status/gateways").catch(() => ({ data: [] as PfGateway[] })),
     ]);
     return parsePfsense(system.data, gateways.data);
   },

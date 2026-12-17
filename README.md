@@ -474,7 +474,7 @@ Without `mappings`, the widget shows the first few top-level values of the respo
 
 ### Adding an integration
 
-1. Create `src/integrations/<name>.ts` exporting one `Integration` definition (see `src/integrations/types.ts`): its metadata (`label`, `category`, `description`, `icon`, `aliases`, `docs`, `detect`, `stability`), its editor `fields` (mark keys and passwords `secret: true`: that is what masks them for the editor), a zod `schema` (extend `httpSettings` from `common.ts` for `url` and `insecure`), and `fetch(config)` returning `{ fields, list? }`. Optionally add `actions` (`list` and `run`) for admin buttons.
+1. Create `src/integrations/<name>.ts` exporting one `Integration` definition (see `src/integrations/types.ts`): its metadata (`label`, `category`, `description`, `icon`, `aliases`, `docs`, `detect`, `stability`), its editor `fields` (mark keys and passwords `secret: true`: that is what masks them for the editor), a zod `schema` (extend `httpSettings` from `common.ts` for `url` and `insecure`), and `fetch(config)` returning `{ fields, list? }`. Talk to the service through `connect(config, { auth })` from `client.ts` (API-key header, bearer, basic or a login session; it renews an expired session once and explains failures). Optionally add `actions` (`list` and `run`) for admin buttons.
 2. List it in `src/integrations/index.ts`, and run `npm run readme:integrations` to update the table above.
 3. Add its label and description to `src/i18n/fr/integrations.ts`.
 4. Add a fixture and a parser test, and a route in `scripts/mock-server.mjs` for the end-to-end tests.

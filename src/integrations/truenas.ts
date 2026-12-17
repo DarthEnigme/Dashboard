@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, keyField } from "./common";
 
 const schema = httpSettings.extend({
@@ -61,8 +61,8 @@ export const truenas: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const get = <T,>(path: string) =>
-      httpJson<T>(`${trimSlash(cfg.url)}/api/v2.0/${path}`, { insecure: cfg.insecure, headers: { Authorization: `Bearer ${cfg.key}` } });
+    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+    const get = <T,>(path: string) => c.json<T>(`/api/v2.0/${path}`);
     const [pools, alerts, info] = await Promise.all([
       get<TruenasPool[]>("pool"),
       get<TruenasAlert[]>("alert/list"),

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, selfSigned } from "./common";
 
 /** `url`: the Traefik API, e.g. http://traefik:8080 (api.insecure) or the dashboard's router. */
@@ -63,11 +63,10 @@ export const traefik: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const base = trimSlash(cfg.url);
-    const headers: Record<string, string> = cfg.username ? { Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password ?? ""}`).toString("base64")}` } : {};
+    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
     const [overview, routers] = await Promise.all([
-      httpJson<TraefikOverview>(`${base}/api/overview`, { insecure: cfg.insecure, headers }),
-      httpJson<TraefikRouter[]>(`${base}/api/http/routers?per_page=200`, { insecure: cfg.insecure, headers }).catch(() => []),
+      c.json<TraefikOverview>("/api/overview"),
+      c.json<TraefikRouter[]>("/api/http/routers?per_page=200").catch(() => []),
     ]);
     return parseTraefik(overview, routers);
   },

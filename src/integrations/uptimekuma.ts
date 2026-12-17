@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -67,12 +67,12 @@ export const uptimekuma: Integration<typeof schema> = {
   ],
   schema,
   async fetch(cfg) {
-    const base = `${trimSlash(cfg.url)}/api/status-page`;
+    const c = connect(cfg);
     const slug = encodeURIComponent(cfg.slug);
     const [beats, page] = await Promise.all([
-      httpJson<KumaHeartbeats>(`${base}/heartbeat/${slug}`, { insecure: cfg.insecure }),
+      c.json<KumaHeartbeats>(`/api/status-page/heartbeat/${slug}`),
       // Only needed for monitor names; the widget still works without it.
-      httpJson<KumaStatusPage>(`${base}/${slug}`, { insecure: cfg.insecure }).catch(() => undefined),
+      c.json<KumaStatusPage>(`/api/status-page/${slug}`).catch(() => undefined),
     ]);
     return parseUptimeKuma(beats, page);
   },

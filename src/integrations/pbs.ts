@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetField, WidgetResult } from "./types";
 import { bytes, duration, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
 
 const schema = httpSettings.extend({
@@ -86,7 +86,9 @@ export function parsePbs(usage: PbsUsage[], groups: { store: string; groups: Pbs
 }
 
 const api = <T>(cfg: Config, path: string) =>
-  httpJson<{ data: T }>(`${trimSlash(cfg.url)}/api2/json${path}`, { insecure: cfg.insecure, headers: { Authorization: `PBSAPIToken=${cfg.username}:${cfg.password}` } }).then((r) => r.data);
+  connect(cfg, { auth: { kind: "header", name: "Authorization", value: `PBSAPIToken=${cfg.username}:${cfg.password}` } })
+    .json<{ data: T }>(`/api2/json${path}`)
+    .then((r) => r.data);
 
 export const pbs: Integration<typeof schema> = {
   type: "pbs",

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { httpJson, trimSlash } from "@/lib/http";
 import type { Integration, WidgetResult } from "./types";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
+import { connect } from "./client";
 import { httpSettings, selfSigned, keyField } from "./common";
 
 /** `url`: WGDashboard's address, with its path prefix if it has one (APP_PREFIX). */
@@ -99,7 +99,7 @@ export function parseWgDashboard(configs: WgdConfiguration[], peers: Record<stri
 }
 
 async function api<T>(cfg: Cfg, path: string): Promise<T> {
-  const r = await httpJson<Envelope<T>>(`${trimSlash(cfg.url)}/api/${path}`, { headers: { "wg-dashboard-apikey": cfg.key }, insecure: cfg.insecure });
+  const r = await connect(cfg, { auth: { kind: "header", name: "wg-dashboard-apikey", value: cfg.key } }).json<Envelope<T>>(`/api/${path}`);
   // A wrong key or a disabled API can answer 200 with status false.
   if (!r || r.status === false) throw new Error(r?.message || "WGDashboard refused the request: check the API key");
   return r.data;
