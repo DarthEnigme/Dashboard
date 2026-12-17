@@ -21,7 +21,7 @@ export function FinanceCharts({ charts, size }: { charts: WidgetCharts; size: Ti
   const months = charts.bars?.slice(size === "tall" ? -6 : -12) ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-drop="2" className="flex flex-col gap-4">
       {sankey && <Sankey flow={charts.flow!} currency={cur} height={size === "wide" ? 150 : 200} />}
       {showDonut && charts.donut && (
         <Donut

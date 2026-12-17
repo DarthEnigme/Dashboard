@@ -45,7 +45,7 @@ export function History({ id, detailed, interval }: { id: string; detailed?: boo
           />
         ))}
       </div>
-      <div className="flex justify-between text-[10px] text-muted">
+      <div data-drop="1" className="flex justify-between text-[10px] text-muted">
         <span>24h</span>
         <span className="tabular-nums">{fmt(data?.uptime)} {t("uptime")}</span>
         <span>{t("now")}</span>
@@ -70,8 +70,8 @@ function LatencyLine({ buckets }: { buckets: Bucket[] }) {
   const area = `${line} L${x(points.at(-1)!.i)},${h} L${x(points[0].i)},${h} Z`;
   const avg = Math.round(points.reduce((a, p) => a + p.v, 0) / points.length);
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="h-12 w-full overflow-visible" aria-hidden>
+    <div data-drop="2" data-chart="" className="relative">
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block h-12 w-full overflow-visible" aria-hidden>
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="var(--accent)" stopOpacity="0.35" />
@@ -81,7 +81,7 @@ function LatencyLine({ buckets }: { buckets: Bucket[] }) {
         <path d={area} fill={`url(#${gradientId})`} />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
-      <span className="absolute top-0 right-0 text-[10px] text-muted tabular-nums">{t("avg")}{" "}{avg} {t("ms")}</span>
+      <span data-drop="1" className="absolute top-0 right-0 text-[10px] text-muted tabular-nums">{t("avg")}{" "}{avg} {t("ms")}</span>
     </div>
   );
 }

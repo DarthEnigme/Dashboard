@@ -101,7 +101,7 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
         </p>
       )}
       {list.length > 0 && (
-        <ul className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto text-sm">
+        <ul data-fit-list="" className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto text-sm">
           {list.map((row, i) => {
             // On the service page, rows with their own charts expand to show them.
             const expandable = size === "detail" && !!row.target;
@@ -155,7 +155,7 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
           </section>
         ))}
       {size !== "small" && data?.sparks && data.sparks.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-2">
+        <div data-drop="2" className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-2">
           {data.sparks.slice(0, size === "wide" ? 2 : undefined).map((s) => (
             <Sparkline key={s.label} spark={s} />
           ))}

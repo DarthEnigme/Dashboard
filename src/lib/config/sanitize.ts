@@ -7,7 +7,7 @@ import {
   type BookmarkGroup,
   type ConfigFile,
   type Settings,
-  type TileSize,
+  type TileSizeConfig,
   type Visibility,
 } from "./schema";
 import { isPlaceholder } from "./env";
@@ -20,7 +20,7 @@ export interface ClientService {
   icon?: string;
   description?: string;
   ping: boolean;
-  size?: TileSize;
+  size?: TileSizeConfig;
   widget?: string; // integration type only
   /** The integration offers admin actions (shown to admins only). */
   actions?: boolean;

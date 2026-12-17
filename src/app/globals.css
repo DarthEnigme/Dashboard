@@ -626,29 +626,195 @@ body {
   }
 }
 
-/* Service grid: fluid by default, fixed column count from config on wide screens */
-.svc-grid {
+/*
+ * Service grid (components/tiles): 12 columns, 6 on tablets, 2 or 1 on phones. Once packed by script
+ * the rows are 8px and each tile spans as many as its height needs, so short tiles stack next to tall ones.
+ * Spans come from --w-lg/md/sm on each slot; the gap below a tile is part of its row span.
+ */
+.tile-grid {
+  --grid-cols: 12;
+  position: relative;
   display: grid;
-  gap: 0.875rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  gap: 1rem;
   grid-auto-flow: row dense;
 }
-
-/* Bento tile sizes; single column on phones */
-@media (min-width: 640px) {
-  .tile-wide,
-  .tile-large {
-    grid-column: span 2;
+.tile-grid[data-packed] {
+  grid-auto-rows: 8px;
+  row-gap: 0;
+}
+.tile-slot {
+  position: relative;
+  grid-column: span var(--w-lg, 3);
+  align-self: start;
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .tile-grid {
+    --grid-cols: 6;
   }
-  .tile-tall,
-  .tile-large {
-    grid-row: span 2;
+  .tile-slot {
+    grid-column: span var(--w-md, 2);
   }
 }
-@media (min-width: 1024px) {
-  .svc-grid[data-cols] {
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+@media (max-width: 639px) {
+  .tile-grid {
+    --grid-cols: 2;
   }
+  .tile-slot {
+    grid-column: span var(--w-sm, 1);
+  }
+}
+@media (max-width: 479px) {
+  .tile-grid {
+    --grid-cols: 1;
+  }
+  .tile-slot {
+    grid-column: span 1;
+  }
+}
+
+/* Content fitted to a fixed height (tiles/fit.ts): charts grow with the tile, dropped parts are hidden. */
+.tile-slot > [data-tile-card] > * {
+  flex-shrink: 0;
+}
+.tile-slot[data-fixed] [data-grow] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.tile-slot[data-fixed] [data-grow] > * {
+  flex: 1 0 auto;
+}
+.tile-slot[data-fixed] [data-chart] {
+  flex: 1 0 48px;
+}
+.tile-slot[data-fixed] [data-chart] > svg {
+  height: 100%;
+}
+.tile-slot[data-fixed] [data-fit-list] {
+  flex: none;
+  overflow: visible;
+}
+[data-tile-card] [data-hide] {
+  display: none !important;
+}
+[data-fit-list][data-more]::after {
+  content: attr(data-more);
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+[data-tile-card][data-clipped] {
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+/* Resizing tiles in the editor: an outline per tile, column guides, a corner handle. */
+.tile-grid[data-editing]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    color-mix(in oklab, var(--fg) 4%, transparent) 0 var(--colw),
+    transparent var(--colw) calc(var(--colw) + 1rem)
+  );
+}
+.tile-grid[data-editing] > .tile-slot > [data-tile-card] {
+  outline: 1px dashed color-mix(in oklab, var(--accent) 55%, transparent);
+  outline-offset: 3px;
+}
+/* While dragged, the card floats at the pointer and the slot it will drop into shows as a dashed cell. */
+.tile-slot[data-resizing] {
+  z-index: 5;
+}
+.tile-slot[data-resizing]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 1rem;
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 70%, transparent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  pointer-events: none;
+}
+.tile-grid[data-editing] > .tile-slot[data-resizing] > [data-tile-card] {
+  position: absolute;
+  z-index: 1;
+  outline-style: solid;
+  outline-color: var(--accent);
+  transition: none;
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.6);
+}
+body[data-tile-resizing] {
+  cursor: nwse-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tile-handle {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+  cursor: nwse-resize;
+  touch-action: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+.tile-handle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.tile-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  color: var(--fg);
+}
+@media (hover: hover) {
+  .tile-handle:hover {
+    color: var(--fg);
+    background: var(--hover);
+  }
+}
+.tile-size-tag {
+  position: absolute;
+  right: 36px;
+  bottom: 9px;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.tile-slot[data-resizing] .tile-size-tag,
+.tile-handle:focus-visible + .tile-size-tag {
+  opacity: 1;
+}
+.tile-slot[data-resizing] > .tile-handle,
+.tile-slot[data-resizing] > .tile-size-tag {
+  z-index: 6;
 }
 
 /* Keeps dark brand icons (GitHub, Apple…) visible on dark cards */

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import type { ClientGroup, ClientSettings } from "@/lib/config/sanitize";
 import { ServiceCard } from "./ServiceCard";
+import { TileGrid } from "./tiles/TileGrid";
+import { baseCols, resolveTile } from "@/lib/config/tileSize";
 
 const storageKey = (name: string) => `page:collapsed:${name}`;
 
@@ -40,7 +42,8 @@ interface Props {
 export function ServiceGroup({ group: g, settings, index, forceOpen, tabLabel, canAct }: Props) {
   const [collapsed, toggle] = useCollapsed(g.name, !!g.collapsed);
   const open = forceOpen || !collapsed;
-  const cols = g.columns ?? settings.columns;
+  const base = baseCols(g.columns ?? settings.columns);
+  const items = useMemo(() => g.services.map((s) => ({ id: s.id, name: s.name, layout: resolveTile(s.size, base), service: s })), [g.services, base]);
 
   return (
     <motion.section
@@ -70,11 +73,11 @@ export function ServiceGroup({ group: g, settings, index, forceOpen, tabLabel, c
             exit={{ height: 0, opacity: 0, overflow: "hidden" }}
             transition={{ duration: 0.25 }}
           >
-            <div className="svc-grid" data-cols={cols ? "" : undefined} style={{ "--cols": cols } as CSSProperties}>
-              {g.services.map((s) => (
-                <ServiceCard key={s.id} service={s} settings={settings} canAct={canAct} />
-              ))}
-            </div>
+            <TileGrid
+              items={items}
+              base={base}
+              render={(item, layout) => <ServiceCard service={item.service} settings={settings} tile={layout} base={base} canAct={canAct} />}
+            />
           </motion.div>
         )}
       </AnimatePresence>
