@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       group: d.group,
       name: d.service.name,
       icon: d.service.icon,
-      container: d.service.widget?.type === "docker" ? (d.service.widget.container as string | undefined) : undefined,
+      container: d.container,
       image: d.image,
       defaultWidget: d.defaultWidget,
     })),

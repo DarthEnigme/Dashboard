@@ -34,7 +34,8 @@ const pushRecent = (type: string) => {
 
 /** One row: an integration (type "" is "None"), with why it was suggested. */
 type Option = { section: string; type: string; info?: IntegrationInfo; reason?: Reason };
-type Section = { id: string; title?: string; options: Option[] };
+/** A group of options: its name (English key), shown as a heading unless `heading` is false. */
+type Section = { id: string; name: string; heading: boolean; options: Option[] };
 
 function reasonText(r: Reason, t: T): string {
   switch (r.kind) {
@@ -56,15 +57,15 @@ function reasonText(r: Reason, t: T): string {
 function sectionsFor(query: string, list: IntegrationInfo[], suggested: Suggestion[], recent: string[], value: string, t: T): Section[] {
   const get = (type: string) => list.find((i) => i.type === type);
   const row = (section: string) => (info: IntegrationInfo): Option => ({ section, type: info.type, info });
-  if (query.trim()) return [{ id: "results", options: search(query, list, t).map(row("results")) }];
+  if (query.trim()) return [{ id: "results", name: msg("Results"), heading: false, options: search(query, list, t).map(row("results")) }];
   // Suggestions are for choosing: the current integration isn't one (its own icon and name would put it first).
   const picks = suggested.filter((s) => s.type !== value).slice(0, 3).flatMap((s) => (get(s.type) ? [{ section: "suggested", type: s.type, info: get(s.type), reason: s.reason }] : []));
   const recents = recent.filter((r) => !picks.some((p) => p.type === r)).flatMap((r) => (get(r) ? [row("recent")(get(r)!)] : []));
   return [
-    { id: "suggested", title: msg("Suggested"), options: picks },
-    { id: "recent", title: msg("Recently used"), options: recents },
-    { id: "none", options: [{ section: "none", type: "" }] },
-    ...byCategory(list).map((g) => ({ id: g.category, title: categoryLabels[g.category], options: g.items.map(row(g.category)) })),
+    { id: "suggested", name: msg("Suggested"), heading: true, options: picks },
+    { id: "recent", name: msg("Recently used"), heading: true, options: recents },
+    { id: "none", name: msg("None"), heading: false, options: [{ section: "none", type: "" }] },
+    ...byCategory(list).map((g) => ({ id: g.category, name: categoryLabels[g.category], heading: true, options: g.items.map(row(g.category)) })),
   ].filter((s) => s.options.length);
 }
 
@@ -187,10 +188,10 @@ export function IntegrationPicker({ value, onChange, catalog, suggested }: Props
             <p className="px-3 py-4 text-center text-sm text-muted">{t("No integration matches “{query}”. Try a product name or a category.", { query })}</p>
           )}
           {sections.map((s) => (
-            <div key={s.id} role="group" aria-labelledby={s.title ? `${id}-g-${s.id}` : undefined} aria-label={s.title ? undefined : s.id === "none" ? t("None") : t("Results")}>
-              {s.title && (
-                <div id={`${id}-g-${s.id}`} role="presentation" className="px-2.5 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                  {t(s.title)}
+            <div key={s.id} role="group" aria-label={t(s.name)}>
+              {s.heading && (
+                <div aria-hidden className="px-2.5 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                  {t(s.name)}
                 </div>
               )}
               {s.options.map((o) => {

@@ -12,8 +12,8 @@ export type Discovered = {
   group: string;
   name: string;
   icon?: string;
-  /** The container a default docker widget watches. */
-  container?: string;
+  /** The container's name. */
+  container: string;
   image?: string;
   /** No dashboard.widget.type label: the tile is the default docker widget. */
   defaultWidget?: boolean;
@@ -31,7 +31,7 @@ export function DiscoveredPanel({ discovered }: { discovered: Discovered[] }) {
         if (!d.defaultWidget || !d.image) return [];
         // Only an image match: the container's name alone is too weak a hint to propose labels.
         const best = suggest(d, integrations.list, { images: [d.image] }).find((s) => s.reason.kind === "image");
-        const info = best && best.type !== "docker" ? integrations.get(best.type) : undefined;
+        const info = best && integrations.get(best.type);
         return info ? [{ d, info }] : [];
       })
     : [];

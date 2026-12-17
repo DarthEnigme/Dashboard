@@ -6,6 +6,8 @@ export interface DiscoveredService {
   group: string;
   tab?: string;
   service: Service;
+  /** The container's name. */
+  container: string;
   /** The container's image, e.g. "lscr.io/linuxserver/sonarr:latest" (the editor suggests an integration from it). */
   image?: string;
   /** No dashboard.widget.type label: the tile is the default docker widget. */
@@ -62,7 +64,7 @@ export function servicesFromContainers(containers: ContainerInfo[], host?: strin
         : { type: "docker", container, ...(host ? { host } : {}) },
       source: "docker",
     };
-    out.push({ group: labels.group || "Docker", tab: labels.tab, service, image: c.Image, defaultWidget: !widget.type });
+    out.push({ group: labels.group || "Docker", tab: labels.tab, service, container, image: c.Image, defaultWidget: !widget.type });
   }
   return out;
 }

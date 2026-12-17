@@ -19,9 +19,6 @@ import { FieldInput, inputClass, type FormValue } from "./FieldInput";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n";
 
-export type { RawService };
-
-
 const base: FieldSpec[] = [
   { key: "name", label: msg("Name"), required: true },
   { key: "href", label: msg("Link"), placeholder: "https://service.local" },

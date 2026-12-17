@@ -30,36 +30,36 @@ interface Props {
 /** "Test connection": runs the integration once with the unsaved settings and shows what the tile would. */
 export function TestConnection({ widget, saved, name, onInvalid }: Props) {
   const t = useT();
-  const [state, setState] = useState<{ busy: true } | { outcome: TestOutcome } | { problem: string }>();
+  const [state, setState] = useState<{ kind: "idle" | "busy" } | { kind: "done"; outcome: TestOutcome } | { kind: "problem"; text: string }>({ kind: "idle" });
+  const busy = state.kind === "busy";
 
   const run = async () => {
-    setState({ busy: true });
+    setState({ kind: "busy" });
     try {
       const reply = await testIntegration({ widget, saved, name });
       onInvalid(reply.errors ?? {});
-      if (reply.errors) setState({ problem: t("Fix the highlighted settings first.") });
-      else if (reply.outcome) setState({ outcome: reply.outcome });
+      setState(reply.outcome ? { kind: "done", outcome: reply.outcome } : { kind: "problem", text: t("Fix the highlighted settings first.") });
     } catch (e) {
-      setState({ problem: (e as Error).message });
+      setState({ kind: "problem", text: (e as Error).message });
     }
   };
 
   // The answer shows below the button, often past the dialog's fold.
   const answer = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state && !("busy" in state)) answer.current?.scrollIntoView({ block: "nearest" });
+    if (state.kind === "done" || state.kind === "problem") answer.current?.scrollIntoView({ block: "nearest" });
   }, [state]);
 
-  const outcome = state && "outcome" in state ? state.outcome : undefined;
+  const outcome = state.kind === "done" ? state.outcome : undefined;
   return (
     <div className="flex flex-col gap-2">
       <button
         type="button"
         onClick={() => void run()}
-        disabled={state && "busy" in state}
+        disabled={busy}
         className="flex w-fit items-center gap-1.5 rounded-full bg-track px-3.5 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-60"
       >
-        {state && "busy" in state ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}
         {t("Test connection")}
       </button>
       <div ref={answer} role="status" aria-live="polite" className="flex flex-col gap-2 empty:hidden">
@@ -98,7 +98,7 @@ export function TestConnection({ widget, saved, name, onInvalid }: Props) {
             </span>
           </div>
         )}
-        {state && "problem" in state && <p className="text-sm text-[var(--err)]">{state.problem}</p>}
+        {state.kind === "problem" && <p className="text-sm text-[var(--err)]">{state.text}</p>}
       </div>
     </div>
   );

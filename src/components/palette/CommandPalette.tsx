@@ -263,13 +263,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, auth, pathname, isAdmin, target, onDashboard, integrations]);
 
-  // "Add <integration>…" for editors: "add sonarr" lists those first, a bare "sonarr" after the rest.
-  const addItems = useMemo(() => {
-    const q = query.trim();
-    if (!auth?.canEdit || !integrations || !q) return { first: [], last: [] };
-    const asked = q.match(ADD_PREFIX);
-    const found = search(asked ? q.slice(asked[0].length) : q, integrations.list, t).slice(0, asked ? 8 : 3);
-    const items = found.map<PaletteItem>((i) => ({
+  // "Add <integration>…" for editors, from the catalog's search: "add sonarr" asks for them (more
+  // of them, listed first), a bare "sonarr" offers a few after the other matches.
+  const wanted = query.trim().replace(ADD_PREFIX, "");
+  const asked = wanted !== query.trim();
+  const addItems = useMemo<PaletteItem[]>(() => {
+    if (!auth?.canEdit || !integrations || !query.trim()) return [];
+    return search(wanted, integrations.list, t).slice(0, asked ? 8 : 3).map((i) => ({
       id: `add:${i.type}`,
       title: t("Add {name}…", { name: t(i.label) }),
       subtitle: t(i.description),
@@ -280,7 +280,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         openEditor(i.type);
       },
     }));
-    return asked ? { first: items, last: [] } : { first: [], last: items };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, auth?.canEdit, integrations, onDashboard]);
 
@@ -318,8 +317,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       .sort((a, b) => b.s - a.s)
       .slice(0, 50)
       .map((x) => x.i);
-    return mode.kind === "root" ? [...addItems.first, ...matched, ...addItems.last] : matched;
-  }, [mode.kind, actionItems, rootItems, query, recent, addItems]);
+    if (mode.kind !== "root") return matched;
+    return asked ? [...addItems, ...matched] : [...matched, ...addItems];
+  }, [mode.kind, actionItems, rootItems, query, recent, addItems, asked]);
 
   useEffect(() => setActive(0), [query, mode]);
   useEffect(() => {
