@@ -4,7 +4,7 @@ import { getPrefs } from "./auth/users";
 import type { Settings, UserPrefs } from "./config/schema";
 import { themeExists } from "./theme";
 
-type Look = Pick<Settings, "language" | "theme" | "mode" | "accent" | "glow" | "font" | "background" | "customThemes">;
+type Look = Pick<Settings, "language" | "theme" | "mode" | "accent" | "cardStyle" | "glow" | "font" | "background" | "customThemes">;
 
 /** Lay a user's own look over the global settings; anything they left unset follows the global one. */
 export function withPrefs<S extends Look>(settings: S, prefs: UserPrefs | undefined): S {

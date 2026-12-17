@@ -23,7 +23,7 @@ import {
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { scoreItem } from "@/lib/fuzzy";
 import { listTabs } from "@/lib/tabs";
-import { modes } from "@/lib/config/schema";
+import { cardStyleSettings, modes } from "@/lib/config/schema";
 import { builtInThemes } from "@/lib/theme";
 import { modeLabels } from "../settings/LookPickers";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
@@ -237,6 +237,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       for (const [name, label] of themeNames)
         items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette, { accent: "theme" }));
       for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(modeLabels[m]) }), "mode", m, Palette));
+      // A card style stays when the theme changes; "theme" follows the theme's own.
+      for (const s of cardStyleSettings)
+        items.push(command(`cmd:card-style:${s}`, s === "theme" ? t("Card style: the theme's") : t("Card style: {name}", { name: s[0].toUpperCase() + s.slice(1) }), "cardStyle", s, Palette));
       for (const [label, g] of [["off", 0], ["subtle", 50], ["strong", 100]] as const)
         items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), "glow", g, Palette));
     }

@@ -28,7 +28,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { BackupsPanel } from "./BackupsPanel";
 import { ModulePicker, MODULES_URL } from "./ModulePicker";
 import { TokensPanel } from "./TokensPanel";
-import { ModePicker, ThemePicker, useLookPreview } from "./LookPickers";
+import { ModePicker, StylePicker, ThemePicker, useLookPreview } from "./LookPickers";
 import { changedFields, validateSettings } from "./validate";
 import { useT } from "@/i18n/client";
 
@@ -65,6 +65,8 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; error?: boolean }>();
   const [importing, setImporting] = useState(false);
+  // A sub-heading to scroll to (deep link).
+  const [scrollTarget, setScrollTarget] = useState<string>();
 
   const { errors, parsed } = useMemo(() => validateSettings(draft), [draft]);
   const changed = useMemo(() => changedFields(draft, saved), [draft, saved]);
@@ -85,12 +87,18 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
       const owner = sections.find((s) => Object.values(s.headings ?? {}).some((h) => h.id === id));
       if (!owner) return;
       setActive(owner.id);
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+      setScrollTarget(id);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
+  // Scroll once the section holding the heading is drawn (a frame later can still be too early).
+  useEffect(() => {
+    if (!scrollTarget) return;
+    document.getElementById(scrollTarget)?.scrollIntoView({ block: "start" });
+    setScrollTarget(undefined);
+  }, [scrollTarget, active]);
 
   // Live preview of the look on the page itself; the saved look comes back when leaving. An admin with
   // their own look keeps it on the page until they change the global one here.
@@ -101,6 +109,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
       mode: preview.mode,
       custom: preview.customThemes,
       accent: preview.accent,
+      cardStyle: preview.cardStyle,
       glow: preview.glow,
       font: fontFamily(preview.font),
       wallpaper: preview.background.image,
@@ -193,6 +202,17 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
               })
             }
           />
+        ) : f.key === "cardStyle" ? (
+          // Not reset by picking a theme: a style picked here stays across themes.
+          <>
+            <StylePicker
+              name="card-style"
+              value={preview.cardStyle}
+              themeStyle={resolveTheme(preview.theme, preview.mode, preview.customThemes).style}
+              onChange={onChange}
+            />
+            {f.help && <p className="text-xs text-muted/80">{t(f.help)}</p>}
+          </>
         ) : f.key === "mode" ? (
           <ModePicker value={preview.mode} onChange={onChange} />
         ) : f.key === "apps" ? (

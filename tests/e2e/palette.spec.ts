@@ -87,6 +87,13 @@ test.describe.serial("command palette", () => {
       await expect(page.locator('html[data-style="aero"]')).toBeAttached();
       // A theme brings its accent.
       expect(await prefs()).toMatchObject({ theme: "cruising", mode: "light", accent: "theme" });
+
+      // A card style of your own over the theme's.
+      await openPalette(page);
+      await box.fill("card style: neon");
+      await box.press("Enter");
+      await expect(page.locator('html[data-style="neon"]')).toBeAttached();
+      expect(await prefs()).toMatchObject({ theme: "cruising", cardStyle: "neon" });
     } finally {
       await page.request.patch("/api/profile/prefs", { data: { reset: true }, headers: origin });
     }

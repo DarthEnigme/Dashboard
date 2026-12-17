@@ -6,16 +6,15 @@ import { RotateCcw, Trash2, Upload } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { fontFamily, fontIds } from "@/lib/fonts";
 import type { Settings, UserPrefs } from "@/lib/config/schema";
-import type { CustomTheme } from "@/lib/theme";
+import { glowAmount, resolveTheme, type CustomTheme } from "@/lib/theme";
 import { Dialog } from "../edit/Dialog";
 import { inputClass, uploadFile } from "../edit/FieldInput";
-import { ModePicker, ThemePicker, useLookPreview } from "../settings/LookPickers";
-import { glowAmount } from "@/lib/theme";
+import { ModePicker, StylePicker, ThemePicker, useLookPreview } from "../settings/LookPickers";
 import { useT } from "@/i18n/client";
 
 const KEY = "/api/profile/prefs";
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
-type Defaults = Pick<Settings, "language" | "theme" | "mode" | "accent" | "glow" | "font" | "background"> & { customThemes: CustomTheme[] };
+type Defaults = Pick<Settings, "language" | "theme" | "mode" | "accent" | "cardStyle" | "glow" | "font" | "background"> &{ customThemes: CustomTheme[] };
 type Answer = { prefs: UserPrefs; defaults: Defaults };
 type Bg = NonNullable<UserPrefs["background"]>;
 
@@ -40,6 +39,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
     theme: p.theme ?? d.theme,
     mode: p.mode ?? d.mode,
     accent: p.accent ?? d.accent,
+    cardStyle: p.cardStyle ?? d.cardStyle,
     glow: p.glow ?? d.glow,
     font: p.font ?? d.font,
     language: p.language ?? d.language,
@@ -49,7 +49,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
 
   // Live preview on the page; the look it had comes back when this closes without saving.
   const keepLook = useLookPreview(
-    draft && look && d && { theme: look.theme, mode: look.mode, custom: d.customThemes, accent: look.accent, glow: look.glow, font: fontFamily(look.font), wallpaper: p.background?.image ?? d.background.image },
+    draft && look && d && { theme: look.theme, mode: look.mode, custom: d.customThemes, accent: look.accent, cardStyle: look.cardStyle, glow: look.glow, font: fontFamily(look.font), wallpaper: p.background?.image ?? d.background.image },
   );
 
   const set = (patch: UserPrefs) => setDraft({ ...p, ...patch });
@@ -94,6 +94,7 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
         theme: p.theme ?? null,
         mode: p.mode ?? null,
         accent: p.accent ?? null,
+        cardStyle: p.cardStyle ?? null,
         glow: p.glow ?? null,
         font: p.font ?? null,
         language: p.language ?? null,
@@ -127,6 +128,14 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
           <ModePicker value={look.mode} onChange={(v) => set({ mode: v })} />
           {/* A theme brings its accent. */}
           <ThemePicker value={look.theme} mode={look.mode} custom={d.customThemes} onChange={(v) => set({ theme: v, accent: "theme" })} />
+          {/* Not reset by picking a theme: a style picked here stays across themes. */}
+          <StylePicker
+            name="card-style"
+            value={look.cardStyle}
+            themeStyle={resolveTheme(look.theme, look.mode, d.customThemes).style}
+            onChange={(v) => set({ cardStyle: v as UserPrefs["cardStyle"] })}
+          />
+          <p className="-mt-2 text-xs text-muted/80">{t("“The theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.")}</p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <fieldset className="flex flex-col gap-1.5">

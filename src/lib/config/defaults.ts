@@ -6,6 +6,7 @@ theme: violet-daybreak  # violet-daybreak | peach-sunrise | star-river | stratos
                        # | cruising | bamboo-light | lagoon-morning | matcha (each brings its card style, gradient and accent)
 mode: dark             # dark | light | system (every theme has both)
 accent: theme          # theme (the theme's own), auto (from the wallpaper) or a colour like "#8b5cf6"
+cardStyle: theme       # theme (the theme's own) | glass | liquid | aero | neon (kept when the theme changes)
 background:
   # image: https://images.unsplash.com/photo-1506744038136-46273834b3fb
   blur: 0

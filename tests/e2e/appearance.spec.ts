@@ -104,7 +104,7 @@ test.describe.serial("appearance", () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
   });
 
-  test("the theme picker shows every theme, and no card style or gradient pickers", async ({ page }) => {
+  test("the theme picker shows every theme, one card style picker and no gradient picker", async ({ page }) => {
     await page.goto("/settings#appearance");
     const ids = ["violet-daybreak", "peach-sunrise", "star-river", "stratosphere", "cloud-line", "cruising", "bamboo-light", "lagoon-morning", "matcha"];
     for (const id of ids) await expect(page.locator(`[data-theme-option="${id}"]`)).toHaveCount(1);
@@ -112,9 +112,45 @@ test.describe.serial("appearance", () => {
     // The old config (theme: dark) reads as Violet Daybreak, dark.
     await expect(page.locator('[data-theme-option="violet-daybreak"] input')).toBeChecked();
     await expect(page.locator('[data-mode-option="dark"] input')).toBeChecked();
-    await expect(page.getByRole("group", { name: "Card style" })).toHaveCount(0);
+    // The card style override, set to the theme's own (Violet Daybreak brings Liquid).
+    await expect(page.getByRole("group", { name: "Card style" })).toHaveCount(1);
+    await expect(page.locator('[data-card-style-option="theme"]')).toContainText("The theme's (Liquid)");
+    await expect(page.locator('[data-card-style-option="theme"] input')).toBeChecked();
     await expect(page.getByRole("group", { name: "Gradient" })).toHaveCount(0);
     await shot(page, "70-theme-picker", { fullPage: false });
+  });
+
+  test("a theme can use another card style, kept when the theme changes", async ({ page }) => {
+    await page.goto("/settings#appearance");
+    await page.locator('[data-theme-option="cruising"]').click();
+    await expect(page.locator('html[data-style="aero"]')).toBeAttached();
+    await expect(page.locator('[data-card-style-option="theme"]')).toContainText("The theme's (Aero)");
+    // Override it: previewed at once.
+    await page.locator('[data-card-style-option="neon"]').click();
+    await expect(page.locator('html[data-theme="dark"][data-style="neon"]')).toBeAttached();
+    // Picking another theme keeps the override (unlike the accent).
+    await page.locator('[data-theme-option="matcha"]').click();
+    await expect(page.locator('html[data-style="neon"]')).toBeAttached();
+    await expect(page.locator('[data-card-style-option="neon"] input')).toBeChecked();
+    // Back to the theme's own, then the override again.
+    await page.locator('[data-card-style-option="theme"]').click();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
+    await page.locator('[data-card-style-option="neon"]').click();
+    await shot(page, "76-card-style-override", { fullPage: false });
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Settings saved")).toBeVisible();
+    const yaml = readConfig("settings");
+    expect(yaml).toMatch(/^theme: matcha$/m);
+    expect(yaml).toMatch(/^cardStyle: neon$/m);
+    expect(yaml).not.toMatch(/^style:/m);
+
+    await page.reload();
+    await expect(page.locator('html[data-palette][data-style="neon"]')).toBeAttached();
+    await page.goto("/");
+    await expect(page.locator('html[data-palette][data-style="neon"]')).toBeAttached();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
+    writeConfig("settings", original);
   });
 
   test("mode switches every theme between dark and light panes, previewed at once", async ({ page }) => {
@@ -224,4 +260,26 @@ test("each user picks their own look, without touching the global one", async ({
   expect(reset.ok()).toBe(true);
   await page.goto("/");
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
+});
+
+test("your own look can use another card style", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await page.getByRole("menuitem", { name: "Appearance" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('[data-theme-option="star-river"]').click();
+  await expect(page.locator('html[data-style="neon"]')).toBeAttached();
+  await dialog.locator('[data-card-style-option="aero"]').click();
+  await expect(page.locator('html[data-style="aero"]')).toBeAttached();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Your appearance" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator('html[data-palette][data-style="aero"]')).toBeAttached();
+  const mine = (await (await page.request.get("/api/profile/prefs")).json()) as { prefs: { theme?: string; cardStyle?: string }; defaults: { cardStyle: string } };
+  expect(mine.prefs).toMatchObject({ theme: "star-river", cardStyle: "aero" });
+  expect(mine.defaults.cardStyle).toBe("theme");
+  const reset = await page.request.patch("/api/profile/prefs", { data: { reset: true }, headers: { origin: new URL(page.url()).origin } });
+  expect(reset.ok()).toBe(true);
+  await page.goto("/");
+  await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
 });
