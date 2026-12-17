@@ -661,6 +661,18 @@ export const core: Record<string, string> = {
   "Three-letter code used for totals and charts.": "Code à trois lettres utilisé pour les totaux et graphiques.",
   Thunderstorm: "Orage",
   "Tile size": "Taille de la tuile",
+  // Tile sizes (editor view and resize handle)
+  "Tile sizes": "Tailles des tuiles",
+  "Resize {name}": "Redimensionner {name}",
+  "Reset sizes": "Réinitialiser les tailles",
+  "{cols} col × fit": "{cols} col. × ajustée",
+  "{cols} col × {height} px": "{cols} col. × {height} px",
+  "+{n} more": "+{n} de plus",
+  "Custom (from resizing)": "Personnalisée (redimensionnée)",
+  "Drag a tile's corner to resize it. Double-click the corner to fit the height to the content. With the keyboard: focus the corner, then use the arrow keys.":
+    "Faites glisser le coin d’une tuile pour la redimensionner. Double-cliquez sur le coin pour ajuster la hauteur au contenu. Au clavier : placez le focus sur le coin, puis utilisez les flèches.",
+  "Tiles fill the width on phones. Widen the window to resize them.":
+    "Sur téléphone, les tuiles occupent toute la largeur. Agrandissez la fenêtre pour les redimensionner.",
   "Time range": "Période",
   "Time range for {name}": "Période pour {name}",
   Title: "Titre",
@@ -733,7 +745,8 @@ export const core: Record<string, string> = {
   "Where the money came from and where it went": "D’où vient l’argent et où il est allé",
   Who: "Qui",
   "Who can see the dashboard and how people sign in.": "Qui peut voir le tableau de bord et comment se connecter.",
-  "wide = 2×1, tall = 1×2 with latency chart, large = 2×2 with detail list.": "wide = 2×1, tall = 1×2 avec graphique de latence, large = 2×2 avec liste détaillée.",
+  "wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner under Tile sizes in the editor.":
+    "wide = deux fois plus large, tall = avec graphique de latence et listes, large = les deux. Pour toute autre taille, faites glisser le coin de la tuile dans Tailles des tuiles, dans l’éditeur.",
   Widget: "Widget",
   "Widget refresh (seconds)": "Actualisation des widgets (secondes)",
   "You're on the latest version": "Vous avez la dernière version",

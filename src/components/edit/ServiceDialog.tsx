@@ -31,7 +31,7 @@ const sizeSpec: FieldSpec = {
   label: msg("Tile size"),
   kind: "select",
   options: [...tileSizes],
-  help: msg("wide = 2×1, tall = 1×2 with latency chart, large = 2×2 with detail list."),
+  help: msg("wide = twice the width, tall = with latency chart and lists, large = both. For any other size, drag the tile's corner under Tile sizes in the editor."),
 };
 
 const iconSpec: FieldSpec = {
@@ -141,6 +141,8 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
   const [busy, setBusy] = useState(false);
 
   const set = (k: string, v: unknown) => setS((cur) => ({ ...cur, [k]: v }));
+  // A size made by resizing ({ cols, height }) stays as it is unless a preset is picked.
+  const customSize = s.size && typeof s.size === "object" ? t("Custom (from resizing)") : undefined;
   const pingMode = s.ping === true ? "link" : typeof s.ping === "string" ? "custom" : typeof s.ping === "object" ? s.ping.type : "off";
   const checkSpec = typeof s.ping === "object" ? checkFields[s.ping.type] : undefined;
   const widgetType = s.widget?.type ?? "";
@@ -186,7 +188,11 @@ export function ServiceDialog({ title, initial, onClose, onSave }: Props) {
         </div>
       </div>
 
-      <FieldInput spec={sizeSpec} value={s.size} onChange={(v) => set("size", v)} />
+      <FieldInput
+        spec={customSize ? { ...sizeSpec, options: [customSize, ...tileSizes] } : sizeSpec}
+        value={customSize ?? s.size}
+        onChange={(v) => set("size", v === customSize ? s.size : v)}
+      />
       <FieldInput spec={visibleField} value={s.visible} onChange={(v) => set("visible", v)} />
 
       <div className="flex flex-col gap-1.5">

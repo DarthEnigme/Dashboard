@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, Check, Container, EyeOff, FileUp, History, LayoutGrid, Pencil, Plus, Puzzle, Settings2, Undo2, Users } from "lucide-react";
+import { Activity, Check, Container, EyeOff, FileUp, History, LayoutGrid, Pencil, Plus, Puzzle, Scaling, Settings2, Undo2, Users } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import type { Bookmark, ConfigFile } from "@/lib/config/schema";
+import type { ClientConfig } from "@/lib/config/sanitize";
+import { baseCols, resolveTile } from "@/lib/config/tileSize";
 import { infoFields } from "@/info/fields";
 import { integrationFields, type FieldSpec } from "@/integrations/fields";
 import { Icon } from "../Icon";
@@ -15,6 +17,8 @@ import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { ImportDialog } from "./ImportDialog";
+import { useSizeLabel } from "../tiles/TileGrid";
+import { TileSizesPanel } from "./TileSizesPanel";
 import { visibleField } from "./fields";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { LiveReload } from "../LiveReload";
@@ -92,13 +96,15 @@ const linkFields: FieldSpec[] = [
 
 type Toast = { message: string; error?: boolean; undoFile?: ConfigFile };
 
-export function Editor({ onExit }: { onExit: () => void }) {
+/** `config` is what the dashboard shows: the tile sizes view renders the real tiles from it. */
+export function Editor({ onExit, config }: { onExit: () => void; config?: ClientConfig }) {
   const t = useT();
   const router = useRouter();
+  const sizeLabel = useSizeLabel();
   const [raw, setRaw] = useState<Raw>();
   const [loadError, setLoadError] = useState<string>();
   const [toast, setToast] = useState<Toast>();
-  const [view, setView] = useState<"layout" | "users" | "history">("layout");
+  const [view, setView] = useState<"layout" | "tiles" | "users" | "history">("layout");
   const [importing, setImporting] = useState(false);
   const [dialog, setDialog] = useState<DialogState>();
   const rawRef = useRef(raw);
@@ -179,6 +185,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
           {(
             [
               ["layout", t("Layout"), <LayoutGrid key="l" className="h-4 w-4" />],
+              ...(config ? ([["tiles", t("Tile sizes"), <Scaling key="s" className="h-4 w-4" />]] as const) : []),
               ["users", t("Users"), <Users key="u" className="h-4 w-4" />],
               ["history", t("History"), <History key="h" className="h-4 w-4" />],
             ] as const
@@ -212,6 +219,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
         </button>
       </div>
 
+      {view === "tiles" && config && <TileSizesPanel groups={services} config={config} onSave={(next) => saveQuiet("services", next)} />}
       {view === "users" && <UsersPanel />}
       {view === "history" && (
         <HistoryPanel
@@ -269,7 +277,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
                 <SortableList
                   items={group.services}
                   layout="grid"
-                  className="svc-grid mt-3"
+                  className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3.5"
                   onReorder={(next) => saveQuiet("services", replaceAt(services, gi, { ...group, services: next }))}
                 >
                   {(s, si, sHandle) => (
@@ -281,6 +289,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
                         <div className="flex items-center gap-2 text-[11px] text-muted">
                           {s.ping ? <Activity className="h-3 w-3" aria-label={t("Status check on")} /> : null}
                           {typeof s.size === "string" && s.size !== "small" ? <span>{s.size}</span> : null}
+                          {s.size && typeof s.size === "object" ? <span>{sizeLabel(resolveTile(s.size, baseCols(group.columns ?? (raw.settings.columns as number | undefined))))}</span> : null}
                           {s.visible && s.visible !== "public" ? (
                             <span className="flex items-center gap-1" title={t("Visible to {who}", { who: String(s.visible) })}>
                               <EyeOff className="h-3 w-3" />
