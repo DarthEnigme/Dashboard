@@ -1,5 +1,5 @@
 import { Activity, Archive, ArrowUpCircle, Container, FileText, LayoutGrid, Palette, Plane, PiggyBank, RefreshCw, Settings2, Users, type LucideIcon } from "lucide-react";
-import { modes, themeIds } from "@/lib/config/schema";
+import { cardStyleSettings, modes, themeIds } from "@/lib/config/schema";
 import { GLOW_ALIASES } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 import type { FieldSpec } from "@/integrations/fields";
@@ -174,6 +174,14 @@ export const sections: Section[] = [
     fields: [
       { key: "mode", label: msg("Mode"), kind: "select", options: [...modes], placeholder: "dark", help: msg("Every theme has dark and light panes; system follows your device.") },
       { key: "theme", label: msg("Theme"), kind: "select", options: [...themeIds], required: true, help: msg("Each theme comes with its card style, background gradient and accent.") },
+      {
+        key: "cardStyle",
+        label: msg("Card style"),
+        kind: "select",
+        options: [...cardStyleSettings],
+        placeholder: "theme",
+        help: msg("“The theme's” follows the card style the theme brings. A style picked here stays when you pick another theme."),
+      },
       {
         key: "font",
         label: msg("Font"),

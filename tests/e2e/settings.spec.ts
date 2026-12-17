@@ -66,7 +66,7 @@ test.describe.serial("settings page", () => {
     await page.getByRole("button", { name: "New theme" }).click();
     // Started from Violet Daybreak: its card style came along.
     await expect(page.locator('html[data-palette][data-style="liquid"]')).toBeAttached();
-    await page.getByRole("radio", { name: /neon/i }).check({ force: true });
+    await page.locator("[data-custom-theme]").getByRole("radio", { name: /neon/i }).check({ force: true });
     await expect(page.locator('html[data-style="neon"]')).toBeAttached();
     await shot(page, "64-settings-custom-neon", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();

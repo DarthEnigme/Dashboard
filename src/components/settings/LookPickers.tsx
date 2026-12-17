@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type CSSProperties } from "react";
-import { accentOf, builtInThemes, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
+import { accentOf, builtInThemes, cardStyleOf, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -27,6 +27,8 @@ export interface PreviewLook {
   custom: CustomTheme[];
   /** theme, auto or a colour. */
   accent: string;
+  /** theme (the theme's own) or a card style. */
+  cardStyle: string;
   glow: string | number | undefined;
   /** A CSS font family (fontFamily()); none keeps the device's font. */
   font: string | undefined;
@@ -43,7 +45,7 @@ function applyLook(root: HTMLElement, look: PreviewLook) {
   const r = resolveTheme(look.theme, look.mode, look.custom);
   const themeAccent = look.accent === "theme";
   root.dataset.theme = r.theme;
-  root.dataset.style = r.style;
+  root.dataset.style = cardStyleOf(look.cardStyle, r);
   root.dataset.palette = "";
   const sheet = document.getElementById("page-palette");
   if (sheet) sheet.textContent = paletteCss(r, themeAccent);
@@ -172,22 +174,31 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
   );
 }
 
-/** The card style of a custom theme. Each option is drawn with its own style (data-style scopes the CSS variables). */
-export function StylePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+const styleName = (s: CardStyle) => s[0].toUpperCase() + s.slice(1);
+
+/**
+ * A card style. Each option is drawn with its own style (data-style scopes the CSS variables). With
+ * `themeStyle` (the cardStyle setting) it starts with "The theme's", drawn in the style the theme brings.
+ */
+export function StylePicker({ value, onChange, themeStyle, name = "style" }: { value: string; onChange: (v: string) => void; themeStyle?: CardStyle; name?: string }) {
   const t = useT();
+  const options = themeStyle ? (["theme", ...stylePresets] as const) : stylePresets;
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-xs font-medium text-muted">{t("Card style")}</legend>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stylePresets.map((s) => (
-          <label key={s} data-style={s} className="cursor-pointer">
-            <input type="radio" name="style" value={s} checked={value === s} onChange={() => onChange(s)} className="peer sr-only" />
-            <div className="glass flex h-20 flex-col justify-end rounded-2xl p-3 transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-              <span className="text-sm font-semibold capitalize">{s}</span>
-              <span className="text-xs text-muted">{t(styleNotes[s])}</span>
-            </div>
-          </label>
-        ))}
+      <div className={`grid grid-cols-2 gap-3 ${themeStyle ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"}`}>
+        {options.map((o) => {
+          const s: CardStyle = o === "theme" ? (themeStyle ?? "glass") : o;
+          return (
+            <label key={o} data-style={s} data-card-style-option={o} className="cursor-pointer">
+              <input type="radio" name={name} value={o} checked={value === o} onChange={() => onChange(o)} className="peer sr-only" />
+              <div className="glass flex h-20 flex-col justify-end rounded-2xl p-3 transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                <span className="text-sm font-semibold">{o === "theme" ? t("The theme's ({name})", { name: styleName(s) }) : styleName(s)}</span>
+                <span className="text-xs text-muted">{t(styleNotes[s])}</span>
+              </div>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );

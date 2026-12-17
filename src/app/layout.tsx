@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { loadConfig } from "@/lib/config/load";
-import { accentOf, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
+import { accentOf, cardStyleOf, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
 import { buildInfo } from "@/lib/version";
 import { fontFamily } from "@/lib/fonts";
 import { getLocale } from "@/i18n/server";
@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang={locale}
       data-theme={look.theme}
       data-palette=""
-      data-style={look.style}
+      data-style={cardStyleOf(settings.cardStyle, look)}
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}

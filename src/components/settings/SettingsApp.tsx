@@ -9,7 +9,7 @@ import { fetcher, sendJson } from "@/lib/fetcher";
 import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
 import { fontFamily } from "@/lib/fonts";
-import { CUSTOM_PREFIX, DEFAULT_THEME, type CustomTheme } from "@/lib/theme";
+import { CUSTOM_PREFIX, DEFAULT_THEME, resolveTheme, type CustomTheme } from "@/lib/theme";
 import type { FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
@@ -28,7 +28,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { BackupsPanel } from "./BackupsPanel";
 import { ModulePicker, MODULES_URL } from "./ModulePicker";
 import { TokensPanel } from "./TokensPanel";
-import { ModePicker, ThemePicker, useLookPreview } from "./LookPickers";
+import { ModePicker, StylePicker, ThemePicker, useLookPreview } from "./LookPickers";
 import { changedFields, validateSettings } from "./validate";
 import { useT } from "@/i18n/client";
 
@@ -57,6 +57,8 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; error?: boolean }>();
   const [importing, setImporting] = useState(false);
+  // A sub-heading to scroll to (deep link).
+  const [scrollTarget, setScrollTarget] = useState<string>();
 
   const { errors, parsed } = useMemo(() => validateSettings(draft), [draft]);
   const changed = useMemo(() => changedFields(draft, saved), [draft, saved]);
@@ -77,12 +79,18 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
       const owner = sections.find((s) => Object.values(s.headings ?? {}).some((h) => h.id === id));
       if (!owner) return;
       setActive(owner.id);
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+      setScrollTarget(id);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
+  // Scroll once the section holding the heading is drawn (a frame later can still be too early).
+  useEffect(() => {
+    if (!scrollTarget) return;
+    document.getElementById(scrollTarget)?.scrollIntoView({ block: "start" });
+    setScrollTarget(undefined);
+  }, [scrollTarget, active]);
 
   // Live preview of the look on the page itself; the saved look comes back when leaving.
   const keepLook = useLookPreview({
@@ -90,6 +98,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     mode: preview.mode,
     custom: preview.customThemes,
     accent: preview.accent,
+    cardStyle: preview.cardStyle,
     glow: preview.glow,
     font: fontFamily(preview.font),
     wallpaper: preview.background.image,
@@ -175,6 +184,17 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
               })
             }
           />
+        ) : f.key === "cardStyle" ? (
+          // Not reset by picking a theme: a style picked here stays across themes.
+          <>
+            <StylePicker
+              name="card-style"
+              value={preview.cardStyle}
+              themeStyle={resolveTheme(preview.theme, preview.mode, preview.customThemes).style}
+              onChange={onChange}
+            />
+            {f.help && <p className="text-xs text-muted/80">{t(f.help)}</p>}
+          </>
         ) : f.key === "mode" ? (
           <ModePicker value={preview.mode} onChange={onChange} />
         ) : f.key === "apps" ? (

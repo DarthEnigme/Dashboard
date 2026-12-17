@@ -9,10 +9,10 @@ z.config({
     return undefined;
   },
 });
-import { builtInThemes, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, migratePrefsLook, modes, stylePresets } from "@/lib/theme";
+import { builtInThemes, cardStyleSettings, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, migratePrefsLook, modes, stylePresets } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 
-export { modes, stylePresets };
+export { cardStyleSettings, modes, stylePresets };
 export const glowLevels = ["none", "subtle", "strong"] as const;
 /** The built-in themes (lib/theme.ts); custom themes are "custom:<id>". */
 export const themeIds = Object.keys(builtInThemes);
@@ -168,6 +168,8 @@ export const settingsSchema = z
     /** Every theme has dark and light panes; system follows the device. */
     mode: z.enum(modes).default("dark"),
     accent: accentSetting.default("theme"),
+    /** Card style: theme follows the theme's own; a style overrides it, whatever the theme. */
+    cardStyle: z.enum(cardStyleSettings).default("theme"),
     /** Edge light and accent glow on hovered cards: 0–100, or none (0) / subtle (50) / strong (100). */
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).default("subtle"),
     background: z
@@ -429,6 +431,7 @@ export const userPrefsSchema = z.preprocess(
     theme: themeSetting.optional(),
     mode: z.enum(modes).optional(),
     accent: accentSetting.optional(),
+    cardStyle: z.enum(cardStyleSettings).optional(),
     glow: z.union([z.enum(glowLevels), z.number().min(0).max(100)]).optional(),
     font: z.enum(fontIds).optional(),
     background: z

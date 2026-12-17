@@ -1,4 +1,4 @@
-/** Card styles. A theme picks one; custom themes choose theirs in the theme editor. */
+/** Card styles. A theme picks one (custom themes in the theme editor); the cardStyle setting can override it. */
 export const stylePresets = ["glass", "liquid", "aero", "neon"] as const;
 export type CardStyle = (typeof stylePresets)[number];
 
@@ -284,6 +284,15 @@ export function accentOf(accent: string, r: ResolvedTheme): string {
   if (accent === "theme") return r.palette.colors.accent ?? DEFAULT_ACCENT;
   if (accent === "auto") return r.gradient.blobs[0] ?? DEFAULT_ACCENT;
   return accent;
+}
+
+/** A card style setting: "theme" follows the theme's own style, or one of the styles. */
+export const cardStyleSettings = ["theme", ...stylePresets] as const;
+export type CardStyleSetting = (typeof cardStyleSettings)[number];
+
+/** The card style a cardStyle setting gives: the theme's own for "theme" (or anything unknown), else the style itself. */
+export function cardStyleOf(setting: string | undefined, r: ResolvedTheme): CardStyle {
+  return (stylePresets as readonly string[]).includes(setting ?? "") ? (setting as CardStyle) : r.style;
 }
 
 const block = (sel: string, vars: Record<string, string>) => `${sel}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}`;
