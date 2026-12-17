@@ -6,11 +6,17 @@ export interface DiscoveredService {
   group: string;
   tab?: string;
   service: Service;
+  /** The container's image, e.g. "lscr.io/linuxserver/sonarr:latest" (the editor suggests an integration from it). */
+  image?: string;
+  /** No dashboard.widget.type label: the tile is the default docker widget. */
+  defaultWidget: boolean;
 }
 
+/** A container as the Docker API lists it (/containers/json), the parts discovery reads. */
 export interface ContainerInfo {
   Names: string[];
   Labels: Record<string, string>;
+  Image?: string;
 }
 
 /** Label prefixes: dashboard.*, and page.*, their name before the rename (a container's dashboard.* label wins). */
@@ -56,7 +62,7 @@ export function servicesFromContainers(containers: ContainerInfo[], host?: strin
         : { type: "docker", container, ...(host ? { host } : {}) },
       source: "docker",
     };
-    out.push({ group: labels.group || "Docker", tab: labels.tab, service });
+    out.push({ group: labels.group || "Docker", tab: labels.tab, service, image: c.Image, defaultWidget: !widget.type });
   }
   return out;
 }

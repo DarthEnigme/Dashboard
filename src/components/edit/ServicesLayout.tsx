@@ -21,7 +21,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
-import { Container, EyeOff, GripVertical, Pencil, Plus, RotateCcw } from "lucide-react";
+import { EyeOff, GripVertical, Pencil, Plus, RotateCcw } from "lucide-react";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
 import { baseCols, resolveTile, toSizeConfig, type TileLayout } from "@/lib/config/tileSize";
 import { Icon } from "../Icon";
@@ -30,11 +30,11 @@ import { TileGrid, type TileItem } from "../tiles/TileGrid";
 import { playTiles, reducedMotion, snapshotTiles } from "../tiles/engine";
 import { dropPosition, findTile, keyStep, moveTile, sameArrangement, sideOf, withSize, withoutSizes, type Box, type Direction, type Over } from "../tiles/arrange";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
+import { DiscoveredPanel, type Discovered } from "./DiscoveredPanel";
 import { useT } from "@/i18n/client";
 
 type RawService = { _key: string; name: string; icon?: string; size?: unknown; visible?: unknown; [k: string]: unknown };
 type RawGroup = { _key: string; name: string; tab?: unknown; columns?: unknown; visible?: unknown; services: RawService[]; [k: string]: unknown };
-export type Discovered = { group: string; name: string; icon?: string };
 
 interface Props<G extends RawGroup> {
   /** services.yaml as the editor holds it. */
@@ -509,26 +509,5 @@ function TileTools(props: {
         <DeleteButton label={t("Delete service")} onConfirm={props.onDelete} />
       </div>
     </>
-  );
-}
-
-function DiscoveredPanel({ discovered }: { discovered: Discovered[] }) {
-  const t = useT();
-  return (
-    <div className="glass mt-6 rounded-2xl p-4">
-      <h3 className="flex items-center gap-2 font-semibold">
-        <Container className="h-4 w-4" /> {t("From Docker labels")}
-      </h3>
-      <p className="mb-3 text-xs text-muted">{t("Read-only here: change these with page.* labels on the containers.")}</p>
-      <div className="flex flex-wrap gap-2">
-        {discovered.map((d) => (
-          <span key={`${d.group}|${d.name}`} className="flex items-center gap-2 rounded-xl bg-chip px-2.5 py-1.5 text-sm">
-            <Icon icon={d.icon} name={d.name} size={18} />
-            {d.name}
-            <span className="text-xs text-muted">{d.group}</span>
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }

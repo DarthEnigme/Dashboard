@@ -162,6 +162,11 @@ export const integrations: Record<string, string> = {
   "Add a service group first": "Ajoutez d’abord un groupe de services",
   "Add {name}…": "Ajouter {name}…",
 
+  // Docker discovery
+  "From its image {image}. Add these to the container, fill in the values, and recreate it:":
+    "D’après son image {image}. Ajoutez ces labels au conteneur, complétez les valeurs, puis recréez-le :",
+  "{name} looks like {integration}: add labels to show its tile": "{name} ressemble à {integration} : ajoutez des labels pour afficher sa tuile",
+
   // Testing the connection
   "Can’t reach the service: check the URL and that it is running": "Service injoignable : vérifiez l’URL et qu’il est démarré",
   "Certificate not trusted: turn on “Allow self-signed TLS” if the service uses its own":

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getConfig } from "@/lib/config";
+import { discovered, getConfig } from "@/lib/config";
 import { readRaw } from "@/lib/config/load";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { writeConfig } from "@/lib/config/write";
@@ -18,10 +18,15 @@ export async function GET(req: Request) {
   const files = Object.keys(configFiles) as ConfigFile[];
   return NextResponse.json({
     ...Object.fromEntries(files.map((f) => [f, maskRaw(f, readRaw(f))])),
-    // Docker-discovered services are shown read-only in the editor.
-    discovered: config.services.flatMap((g) =>
-      g.services.filter((s) => s.source === "docker").map((s) => ({ group: g.name, name: s.name, icon: s.icon })),
-    ),
+    // Docker-discovered services are shown read-only in the editor; their images help it suggest integrations.
+    discovered: (await discovered()).services.map((d) => ({
+      group: d.group,
+      name: d.service.name,
+      icon: d.service.icon,
+      container: d.service.widget?.type === "docker" ? (d.service.widget.container as string | undefined) : undefined,
+      image: d.image,
+      defaultWidget: d.defaultWidget,
+    })),
   });
 }
 

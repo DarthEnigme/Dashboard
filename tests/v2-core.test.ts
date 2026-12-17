@@ -87,6 +87,17 @@ describe("docker discovery", () => {
     expect(found[1]).toMatchObject({ group: "Docker", service: { name: "Kuma", widget: { type: "uptimekuma", slug: "home", insecure: true } } });
   });
 
+  it("keeps each container's image, and whether its widget was left to the docker default", () => {
+    const found = servicesFromContainers([
+      { Names: ["/sonarr"], Image: "lscr.io/linuxserver/sonarr:latest", Labels: { "dashboard.group": "Media" } },
+      { ...containers[1], Image: "louislam/uptime-kuma:1" },
+    ]);
+    expect(found.map((d) => [d.image, d.defaultWidget])).toEqual([
+      ["lscr.io/linuxserver/sonarr:latest", true],
+      ["louislam/uptime-kuma:1", false],
+    ]);
+  });
+
   it("merges into existing groups or appends new ones", () => {
     const merged = mergeDiscovered(
       [{ name: "Media", services: [{ name: "Plex" }] }],

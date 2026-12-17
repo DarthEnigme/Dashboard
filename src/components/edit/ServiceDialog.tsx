@@ -9,7 +9,7 @@ import { IntegrationPicker } from "./IntegrationPicker";
 import { TestConnection } from "./TestConnection";
 import { testIntegration, type SavedService } from "./integrationTest";
 import { withIntegration, type RawService } from "./serviceForm";
-import type { Discovered } from "./ServicesLayout";
+import type { Discovered } from "./DiscoveredPanel";
 import { checkFields } from "@/lib/checkFields";
 import { tileSizes } from "@/lib/config/schema";
 import { visibleField } from "./fields";
