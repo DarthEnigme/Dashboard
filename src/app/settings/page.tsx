@@ -3,6 +3,7 @@ import { loadConfig, readRaw } from "@/lib/config/load";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { canEdit, clientAuth } from "@/lib/auth";
 import { configVersion } from "@/lib/config/watch";
+import { hasOwnLook, viewerPrefs, withPrefs } from "@/lib/userLook";
 import { SettingsApp } from "@/components/settings/SettingsApp";
 
 export const dynamic = "force-dynamic";
@@ -16,5 +17,9 @@ export default async function Settings() {
   }
   const version = configVersion();
   const initial = (maskRaw("settings", readRaw("settings")) ?? {}) as Record<string, unknown>;
-  return <SettingsApp initial={initial} fallback={sanitize(loadConfig()).settings} version={version} />;
+  const fallback = sanitize(loadConfig()).settings;
+  // The admin's own look, if they have one: the page keeps it until they edit the global look.
+  const prefs = await viewerPrefs();
+  const own = hasOwnLook(prefs) ? withPrefs(fallback, prefs) : undefined;
+  return <SettingsApp initial={initial} fallback={fallback} own={own} version={version} />;
 }

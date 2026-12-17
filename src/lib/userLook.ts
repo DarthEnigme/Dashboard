@@ -17,6 +17,17 @@ export function withPrefs<S extends Look>(settings: S, prefs: UserPrefs | undefi
   return out;
 }
 
+/** Keys of the prefs that change how the page looks (language doesn't). */
+const lookKeys = ["theme", "mode", "accent", "glow", "font", "background"] as const;
+
+/** Whether a user set any part of their own look, so their page can differ from the global one. */
+export function hasOwnLook(prefs: UserPrefs | undefined): boolean {
+  return lookKeys.some((k) => {
+    const v = prefs?.[k];
+    return v !== undefined && (typeof v !== "object" || Object.values(v).some((x) => x !== undefined));
+  });
+}
+
 /** The signed-in viewer's own look, once per request (empty when signed out). */
 export const viewerPrefs = cache(async (): Promise<UserPrefs> => {
   const v = await viewer();

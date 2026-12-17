@@ -4,12 +4,12 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
-import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Info, Search, X } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
 import { fontFamily } from "@/lib/fonts";
-import { CUSTOM_PREFIX, DEFAULT_THEME, type CustomTheme } from "@/lib/theme";
+import { CUSTOM_PREFIX, DEFAULT_THEME, resolveTheme, type CustomTheme } from "@/lib/theme";
 import type { FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
@@ -45,7 +45,15 @@ const current = (s: Obj) => migrateSettings(s) as Obj;
 
 const matches = (f: FieldSpec, q: string) => [f.label, f.key, f.help ?? ""].some((t) => t.toLowerCase().includes(q));
 
-export function SettingsApp({ initial, fallback, version }: { initial: Obj; fallback: ClientSettings; version?: string }) {
+const keysOf = (s: Section) => [...s.fields.map((f) => f.key), ...(s.extraKeys ?? [])];
+/** The fields of Settings → Appearance: the global look. */
+const lookKeys = keysOf(sections.find((s) => s.id === "appearance")!);
+
+/**
+ * `own` is the admin's own look (Account → Appearance) when they have one: the page keeps it until they
+ * change an Appearance field, and goes back to it after saving or discarding.
+ */
+export function SettingsApp({ initial, fallback, own, version }: { initial: Obj; fallback: ClientSettings; own?: ClientSettings; version?: string }) {
   const t = useT();
   const router = useRouter();
   const [saved, setSaved] = useState<Obj>(() => current(initial));
@@ -84,16 +92,25 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
 
-  // Live preview of the look on the page itself; the saved look comes back when leaving.
-  const keepLook = useLookPreview({
-    theme: preview.theme,
-    mode: preview.mode,
-    custom: preview.customThemes,
-    accent: preview.accent,
-    glow: preview.glow,
-    font: fontFamily(preview.font),
-    wallpaper: preview.background.image,
-  });
+  // Live preview of the look on the page itself; the saved look comes back when leaving. An admin with
+  // their own look keeps it on the page until they change the global one here.
+  const previewing = !own || lookKeys.some((k) => changed.includes(k));
+  const keepLook = useLookPreview(
+    {
+      theme: preview.theme,
+      mode: preview.mode,
+      custom: preview.customThemes,
+      accent: preview.accent,
+      glow: preview.glow,
+      font: fontFamily(preview.font),
+      wallpaper: preview.background.image,
+    },
+    previewing,
+  );
+  // A refresh after saving drew the admin's own look again, over the new global one: come back to that.
+  useEffect(() => {
+    if (own && !previewing) keepLook();
+  }, [own]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!dirty) return;
@@ -126,7 +143,9 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
     try {
       await sendJson("/api/config", "PUT", { file: "settings", data: draft });
       setSaved(draft);
-      keepLook();
+      // The saved look is now the page's own, unless the admin has theirs: the page goes back to it,
+      // and the refresh below draws it over the new global look.
+      if (!own) keepLook();
       // Turning an app off or on changes what is waiting to be deleted.
       void mutate(MODULES_URL);
       setToast({ message: t("Settings saved") });
@@ -153,7 +172,6 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
   const visible: { section: Section; fields: FieldSpec[] }[] = q
     ? sections.map((s) => ({ section: s, fields: allFields(s).filter((f) => matches(f, q)) })).filter((x) => x.fields.length)
     : sections.filter((s) => s.id === active).map((s) => ({ section: s, fields: s.fields }));
-  const keysOf = (s: Section) => [...s.fields.map((f) => f.key), ...(s.extraKeys ?? [])];
   const changedIn = (s: Section) => keysOf(s).filter((k) => changed.includes(k)).length;
   const errorsIn = (s: Section) => keysOf(s).filter((k) => errors[k]).length;
 
@@ -193,7 +211,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
 
   return (
     <>
-      <Background settings={preview} />
+      <Background settings={own && !previewing ? own : preview} />
       <LiveReload paused={dirty} onReload={() => void reload()} version={version} />
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 pb-28 sm:px-6 lg:py-12">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -271,6 +289,16 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                   </h2>
                   <p className="text-sm text-muted">{t(section.description)}</p>
                 </header>
+                {!q && section.id === "appearance" && own && (
+                  <p data-own-look className="flex max-w-2xl items-start gap-2 rounded-2xl bg-track px-4 py-3 text-sm">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                    <span>
+                      {t("You have your own look (Theme: {theme}). These settings change everyone else's; yours is under Account → Appearance.", {
+                        theme: resolveTheme(own.theme, own.mode, own.customThemes).palette.label,
+                      })}
+                    </span>
+                  </p>
+                )}
                 {fields.length > 0 && (
                   <div className="grid max-w-2xl gap-5">
                     {fields.map((f) => {

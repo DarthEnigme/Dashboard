@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import { expect, test } from "@playwright/test";
-import { readConfig, setSetting, shot } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { readConfig, setSetting, shot, writeConfig } from "./helpers";
 
 test.describe.serial("settings page", () => {
   test.afterAll(() => {
@@ -146,5 +146,112 @@ test.describe.serial("settings page", () => {
     const body = await res.body();
     expect(body.subarray(0, 2).toString()).toBe("PK");
     expect(body.includes(Buffer.from("settings.yaml"))).toBe(true);
+  });
+});
+
+test.describe.serial("settings page with your own look", () => {
+  const css = (page: Page, v: string) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), v);
+  // Wait for hydration: the live preview runs in effects.
+  const ready = (page: Page) => page.waitForFunction(() => Object.keys(document.querySelector("[data-field]") ?? {}).some((k) => k.startsWith("__react")));
+  const origin = (page: Page) => ({ origin: new URL(page.url()).origin });
+  let original = "";
+
+  test.beforeAll(() => {
+    original = readConfig("settings");
+    // The global look: Star River (dark, neon cards).
+    setSetting("theme", "star-river");
+  });
+  test.afterAll(async ({ browser }) => {
+    writeConfig("settings", original);
+    // Back to the dashboard's look, even if a test stopped halfway.
+    const base = test.info().project.use.baseURL!;
+    const ctx = await browser.newContext({ storageState: "test-results/.auth/admin.json" });
+    await ctx.request.patch(`${base}/api/profile/prefs`, { data: { reset: true }, headers: { origin: base } });
+    await ctx.close();
+  });
+
+  test("the theme picker shows the theme set in settings.yaml", async ({ page }) => {
+    await page.goto("/settings#appearance");
+    await ready(page);
+    await expect(page.locator('[data-theme-option="star-river"] input')).toBeChecked();
+    await expect(page.locator('html[data-theme="dark"][data-style="neon"]')).toBeAttached();
+    expect(await css(page, "--page")).toBe("#091131");
+    await expect(page.locator("[data-own-look]")).toHaveCount(0);
+  });
+
+  test("keeps your own look until you change the global one, and comes back to it", async ({ page }) => {
+    await page.goto("/");
+    expect((await page.request.patch("/api/profile/prefs", { data: { theme: "cruising", mode: "light" }, headers: origin(page) })).ok()).toBe(true);
+    await page.goto("/");
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+
+    await page.goto("/settings#appearance");
+    await ready(page);
+    // Still your look (Cruising, light), with the global theme selected and a word on why.
+    await expect(page.locator("[data-own-look]")).toContainText("Theme: Cruising");
+    await expect(page.locator('[data-theme-option="star-river"] input')).toBeChecked();
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    expect(await css(page, "--page")).toBe("#eef6ff");
+
+    // A change previews the global look being edited: Star River in light mode.
+    await page.locator('[data-mode-option="light"]').click();
+    await expect(page.locator('html[data-theme="light"][data-style="neon"]')).toBeAttached();
+    // Discard: your look again.
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+
+    // Leaving with a preview showing: your look again.
+    await page.locator('[data-theme-option="matcha"]').click();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    expect(await css(page, "--page")).toBe("#eef6ff");
+  });
+
+  test("saving the global look leaves your own on the page", async ({ page }) => {
+    await page.goto("/settings#appearance");
+    await ready(page);
+    await page.locator('[data-theme-option="matcha"]').click();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Settings saved");
+    expect(readConfig("settings")).toMatch(/^theme: matcha$/m);
+    // Back to your look, also once the refresh has drawn the page again.
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    await expect(page.locator('[data-theme-option="matcha"] input')).toBeChecked();
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    expect(await css(page, "--page")).toBe("#eef6ff");
+  });
+
+  test("your look follows a saved global change to what you left unset", async ({ page }) => {
+    setSetting("theme", "star-river");
+    setSetting("mode", "dark");
+    await page.goto("/");
+    // Only your theme: the mode stays the global one.
+    expect((await page.request.patch("/api/profile/prefs", { data: { theme: "cruising", mode: null }, headers: origin(page) })).ok()).toBe(true);
+    await page.goto("/settings#appearance");
+    await ready(page);
+    await expect(page.locator('html[data-theme="dark"][data-style="aero"]')).toBeAttached();
+    await page.locator('[data-mode-option="light"]').click();
+    await expect(page.locator('html[data-theme="light"][data-style="neon"]')).toBeAttached();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Settings saved");
+    // Cruising, now in the global light mode.
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    // An edit and a discard come back to that, not to the look the page opened with.
+    await page.locator('[data-theme-option="matcha"]').click();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('html[data-theme="light"][data-style="aero"]')).toBeAttached();
+    expect(await css(page, "--page")).toBe("#eef6ff");
   });
 });

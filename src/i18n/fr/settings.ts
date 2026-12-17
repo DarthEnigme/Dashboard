@@ -141,6 +141,8 @@ export const settings: Record<string, string> = {
   "Change wallpaper": "Changer de fond d’écran",
   "PNG, JPEG, WebP, GIF or AVIF up to 15 MB. Without one, your theme's gradient is used.": "PNG, JPEG, WebP, GIF ou AVIF jusqu’à 15 Mo. Sans image, le dégradé de votre thème est utilisé.",
   "Back to the dashboard's look": "Revenir à l’apparence du tableau de bord",
+  "You have your own look (Theme: {theme}). These settings change everyone else's; yours is under Account → Appearance.":
+    "Vous avez votre propre apparence (thème : {theme}). Ces réglages changent celle de tous les autres ; la vôtre est dans Compte → Apparence.",
   "All alerts are muted. Turn them back on": "Toutes les alertes sont coupées. Les réactiver",
   "Only notifications stop. Outages still show and count; for planned work, use maintenance.": "Seules les notifications s’arrêtent. Les pannes restent visibles et comptées ; pour des travaux prévus, utilisez la maintenance.",
   "Planned work: alerts are held back, outages are marked planned and left out of uptime, and the status page says so.": "Travaux prévus : les alertes sont retenues, les pannes sont notées comme prévues et exclues de la disponibilité, et la page d’état l’indique.",
