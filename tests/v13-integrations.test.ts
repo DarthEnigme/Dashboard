@@ -77,8 +77,7 @@ describe("vaultwarden", () => {
     ]);
   });
 
-  it("are registered", () => {
-    for (const type of ["vaultwarden", "homeassistant-energy", "authentik"]) expect(getIntegration(type)).toBeDefined();
+  it("accept energy sensors given by role", () => {
     expect(getIntegration("homeassistant-energy")?.schema.safeParse({ url: "http://ha:8123", token: "t", entities: { solar: "sensor.solar" } }).success).toBe(true);
   });
 });

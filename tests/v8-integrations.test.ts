@@ -236,11 +236,7 @@ describe("wireguard (wg-easy)", () => {
 });
 
 describe("registry", () => {
-  it("registers the new integrations, their fields, and Pelican's actions", () => {
-    for (const t of ["wireguard", "pelican", "minecraft"]) {
-      expect(getIntegration(t)?.type).toBe(t);
-      expect(getIntegration(t)?.fields.length).toBeGreaterThan(0);
-    }
+  it("gives Pelican actions and the Minecraft check a default edition", () => {
     expect(!!getIntegration("pelican")?.actions).toBe(true);
     expect(checkSchema.parse({ type: "minecraft", host: "mc" })).toMatchObject({ edition: "java" });
   });

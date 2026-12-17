@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
-import { integrationList } from "@/integrations";
 import type { FieldSpec } from "@/integrations/fields";
 import { checkFields } from "@/lib/checkFields";
 import { maskRaw } from "@/lib/config/sanitize";
 import { isSecretKey, MASK } from "@/lib/config/schema";
 import { patchYaml } from "@/lib/config/write";
 
-// Every form's secret fields, filled with a value the editor must never see.
+// Typed checks' secret fields (integrations' are checked per definition in integration-contract.test.ts),
+// filled with a value the editor must never see.
 const secretValue = (owner: string, f: FieldSpec) => (f.kind === "yaml" ? { "X-Token": `S3CRET-${owner}-${f.key}` } : `S3CRET-${owner}-${f.key}`);
 const secrets = (owner: string, fields: FieldSpec[]) => Object.fromEntries(fields.filter((f) => f.secret).map((f) => [f.key, secretValue(owner, f)]));
 
@@ -15,14 +15,13 @@ const raw = [
   {
     name: "All",
     services: [
-      ...integrationList.map((i) => ({ name: `w-${i.type}`, widget: { type: i.type, ...secrets(i.type, i.fields) } })),
       ...Object.entries(checkFields).map(([type, c]) => ({ name: `c-${type}`, ping: { type, ...secrets(type, c.fields) } })),
     ],
   },
 ];
 
-describe("secrets by declaration", () => {
-  it("masks every secret field of every integration and check for the editor", () => {
+describe("check secrets by declaration", () => {
+  it("masks every secret field of every check for the editor", () => {
     const masked = maskRaw("services", raw);
     expect(JSON.stringify(masked)).not.toContain("S3CRET");
     expect(JSON.stringify(masked)).toContain(MASK);
@@ -33,10 +32,9 @@ describe("secrets by declaration", () => {
     expect(saved).toEqual(raw);
   });
 
-  it("declares secret every field whose name says it is one", () => {
+  it("declares secret every check field whose name says it is one", () => {
     // A declared field decides on its own: one named like a secret but not marked would reach the editor.
-    const forms = [...integrationList.map((i) => [i.type, i.fields] as const), ...Object.entries(checkFields).map(([t, c]) => [`check ${t}`, c.fields] as const)];
-    const unmarked = forms.flatMap(([owner, fields]) => fields.filter((f) => isSecretKey(f.key) && !f.secret).map((f) => `${owner}.${f.key}`));
+    const unmarked = Object.entries(checkFields).flatMap(([t, c]) => c.fields.filter((f) => isSecretKey(f.key) && !f.secret).map((f) => `${t}.${f.key}`));
     expect(unmarked).toEqual([]);
   });
 

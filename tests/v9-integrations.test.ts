@@ -92,11 +92,6 @@ describe("wgdashboard", () => {
       await expect(wgdashboard.fetch(wgdashboard.schema.parse({ url, key: "bad" }), { serviceName: "vpn" })).rejects.toThrow(/Unauthorized access/);
     });
   });
-
-  it("is registered with editor fields, and its key is a secret", () => {
-    expect(getIntegration("wgdashboard")?.type).toBe("wgdashboard");
-    expect(getIntegration("wgdashboard")!.fields.find((f) => f.key === "key")?.secret).toBe(true);
-  });
 });
 
 describe("cloudflare zone traffic", () => {

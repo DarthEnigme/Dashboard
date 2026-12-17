@@ -3,7 +3,6 @@ import { bucketizeHourly, overallUptime, percentile, rollupHour, usesRollups } f
 import { proxmoxActions } from "@/integrations/proxmox";
 import { dockerActions } from "@/integrations/docker";
 // Heavy imports (every integration, the monitor): here they aren't counted in a test's time limit.
-import { integrationList } from "@/integrations";
 import { dropStale } from "@/lib/monitor";
 import pve from "./fixtures/proxmox-resources.json";
 
@@ -62,19 +61,6 @@ describe("actions", () => {
   it("offers start for stopped containers and restart/stop for running ones", () => {
     expect(dockerActions("exited").map((a) => a.id)).toEqual(["start"]);
     expect(dockerActions("running").map((a) => a.id)).toEqual(["restart", "stop"]);
-  });
-});
-
-describe("integration forms", () => {
-  it("each integration's form offers every setting its schema takes, once", () => {
-    const gaps = integrationList.flatMap((i) => {
-      const shape = (i.schema as { shape?: Record<string, unknown> }).shape ?? {};
-      const offered = new Set(i.fields.map((f) => f.key));
-      return Object.keys(shape).filter((k) => !offered.has(k)).map((k) => `${i.type}.${k}`);
-    });
-    expect(gaps).toEqual([]);
-    const twice = integrationList.filter((i) => new Set(i.fields.map((f) => f.key)).size !== i.fields.length);
-    expect(twice.map((i) => i.type)).toEqual([]);
   });
 });
 

@@ -199,11 +199,7 @@ describe("docker managers", () => {
 });
 
 describe("registry", () => {
-  it("registers every new integration and describes its fields", () => {
-    for (const t of ["prometheus", "grafana", "glances", "netdata", "metric", "dockhand", "arcane"]) {
-      expect(getIntegration(t)?.type).toBe(t);
-      expect(getIntegration(t)?.fields.length).toBeGreaterThan(0);
-    }
+  it("registers the Glances and Prometheus info widgets", () => {
     for (const t of ["glances", "prometheus"]) {
       expect(infoProviders[t]?.type).toBe(t);
       expect(infoFields[t]).toBeDefined();
