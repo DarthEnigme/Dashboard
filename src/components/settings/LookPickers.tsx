@@ -76,17 +76,25 @@ function snapshotLook(root: HTMLElement): () => void {
 
 /**
  * Preview a look on the page while a settings screen is open, and put the page's own look back when it
- * closes. Call the returned `keep` once the look is saved: closing then leaves it as it is.
+ * closes. While `active` is false the page keeps its own look (put back if a preview was showing).
+ * Call the returned `keep` once the look is saved: closing then leaves it as it is.
  */
-export function useLookPreview(look: PreviewLook | undefined): () => void {
+export function useLookPreview(look: PreviewLook | undefined, active = true): () => void {
   const restore = useRef<() => void>(undefined);
+  const shown = useRef(false);
   useEffect(() => {
     restore.current = snapshotLook(document.documentElement);
     return () => restore.current?.();
   }, []);
-  const key = look && JSON.stringify(look);
+  const key = active && look ? JSON.stringify(look) : undefined;
   useEffect(() => {
-    if (look) applyLook(document.documentElement, look);
+    if (key && look) {
+      applyLook(document.documentElement, look);
+      shown.current = true;
+    } else if (!active && shown.current) {
+      restore.current?.();
+      shown.current = false;
+    }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return useCallback(() => {
     restore.current = snapshotLook(document.documentElement);

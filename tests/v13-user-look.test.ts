@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema, userPrefsSchema } from "@/lib/config/schema";
 import { createUser, getPrefs, setPrefs } from "@/lib/auth/users";
-import { withPrefs } from "@/lib/userLook";
+import { hasOwnLook, withPrefs } from "@/lib/userLook";
 
 const global = settingsSchema.parse({
   theme: "dark",
@@ -29,6 +29,17 @@ describe("per-user look", () => {
   it("drops a custom theme that no longer exists", () => {
     expect(withPrefs(global, { theme: "custom:mine" }).theme).toBe("custom:mine");
     expect(withPrefs(global, { theme: "custom:gone" }).theme).toBe("violet-daybreak");
+  });
+
+  it("tells whether a user has their own look (language alone isn't one)", () => {
+    expect(hasOwnLook(undefined)).toBe(false);
+    expect(hasOwnLook({})).toBe(false);
+    expect(hasOwnLook({ language: "fr" })).toBe(false);
+    expect(hasOwnLook({ background: {} })).toBe(false);
+    expect(hasOwnLook({ theme: "cruising" })).toBe(true);
+    expect(hasOwnLook({ mode: "light" })).toBe(true);
+    expect(hasOwnLook({ glow: 0 })).toBe(true);
+    expect(hasOwnLook({ background: { blur: 0 } })).toBe(true);
   });
 
   it("only accepts known values and own uploads", () => {
