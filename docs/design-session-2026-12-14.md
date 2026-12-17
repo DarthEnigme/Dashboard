@@ -137,19 +137,21 @@ At the last commit:
 | Background drawing | `src/components/Background.tsx` |
 | Mockups and theme demo | `docs/mockups/` |
 
-The mockups live in a temporary folder that can be cleared. Copy that folder somewhere permanent to keep them:
+The mockups are kept in `docs/mockups/`:
 
 - `index.html` switches between all stages.
 - `theme-demo.html` is the theme demo.
 - `stage4-resize.html` is the tile resizing prototype.
 
-They were served locally with `python -m http.server 8765` from that folder.
+Serve them with `python -m http.server 8765` from that folder.
 
 ## 6. Open items
 
-- **Branch:** `themes-redo` isn't pushed, and there's no pull request yet.
-- **Free tile sizes:** still a mockup. See section 3 for what porting it involves.
-- **Custom themes:** they have one dark-or-light design and ignore Mode. Supporting both would mean editing two palettes per theme.
-- **Matcha Latte look:** now the same as the Matcha theme. It could be removed along with the Looks row.
-- **Accent contrast in dark themes:** white on accent is 3.2–3.6:1 for the eight new themes, a little below the old default purple (4.2:1). That's fine for bold labels but not for small text.
-- **Impeccable setup:** it reported setup issues in the Dashboard project. Run `/impeccable doctor` to see them.
+All the items that were open here were done by 0.9.2:
+
+- **Branch:** `themes-redo` shipped as 0.9.1.
+- **Free tile sizes:** in the app since 0.9.2. Tiles are resized in the editor's **Tile sizes** view.
+- **Custom themes:** can have a dark and a light palette since 0.9.2.
+- **Matcha Latte look:** removed with the Looks row in 0.9.1.
+- **Accent contrast:** text on accent fills is white or black, whichever passes 4.5:1, since 0.9.2.
+- **Impeccable setup:** `/impeccable doctor` now only reports that its design hook isn't installed.
