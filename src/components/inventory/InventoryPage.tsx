@@ -112,7 +112,7 @@ export function InventoryPage({ canWake }: { canWake: boolean }) {
             <FileUp className="h-4 w-4" /> {t("Import CSV")}
           </button>
           <input ref={file} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => (e.target.files?.[0] && void importFile(e.target.files[0]), (e.target.value = ""))} />
-          <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+          <button type="button" onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
             <Plus className="h-4 w-4" /> {t("Add device")}
           </button>
         </div>

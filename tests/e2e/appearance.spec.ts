@@ -13,10 +13,10 @@ test.describe.serial("appearance", () => {
     await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     const picker = page.getByLabel("Start from");
     await picker.click();
-    await expect(page.getByRole("option", { name: "Matcha Latte · Light", exact: true })).toBeVisible();
-    await page.getByRole("option", { name: "Matcha Latte · Light", exact: true }).hover();
+    await expect(page.getByRole("option", { name: "Matcha Latte", exact: true })).toBeVisible();
+    await page.getByRole("option", { name: "Matcha Latte", exact: true }).hover();
     await shot(page, "70-dropdown-open", { fullPage: false });
-    const checked = await page.getByRole("option", { name: "Violet Daybreak · Dark", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+    const checked = await page.getByRole("option", { name: "Violet Daybreak", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
     // Not the OS grey: the checked option is tinted with the accent.
     expect(checked).not.toMatch(/^rgb\((\d+), \1, \1\)$/);
     await page.keyboard.press("Escape");
@@ -24,10 +24,13 @@ test.describe.serial("appearance", () => {
 
   test("custom theme: create, edit, use, save", async ({ page }) => {
     await page.goto("/settings#appearance");
-    await page.getByLabel("Start from").selectOption("violet-daybreak:light");
+    // The editor opens on the palette of the mode being previewed.
+    await page.locator('[data-mode-option="light"]').click();
+    await page.getByLabel("Start from").selectOption("violet-daybreak");
     await page.getByRole("button", { name: "New theme" }).click();
     const row = page.locator('[data-custom-theme="my-violet-daybreak"]');
     await expect(row).toContainText("In use");
+    await expect(row).toContainText("Dark and light");
     await expect(page.locator('html[data-palette][data-theme="light"]')).toBeAttached();
 
     await row.getByLabel("Name").fill("Mint paper");
@@ -40,6 +43,12 @@ test.describe.serial("appearance", () => {
     await row.getByLabel("Background", { exact: true }).fill("#e8f5ee");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#e8f5ee");
     await shot(page, "74-custom-theme-editor", { fullPage: false });
+    // The dark palette was copied too, and is edited on its own.
+    await row.locator('[data-palette-option="dark"]').click();
+    await expect(row.getByLabel("Background", { exact: true })).toHaveValue("#1b0d5a");
+    await page.locator('[data-mode-option="dark"]').click();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
+    await page.locator('[data-mode-option="light"]').click();
 
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Settings saved")).toBeVisible();
@@ -49,6 +58,8 @@ test.describe.serial("appearance", () => {
     expect(yaml).toMatch(/^accent: theme$/m);
     expect(yaml).toContain("#C469CC");
     expect(yaml).toContain("Mint paper");
+    expect(yaml).toMatch(/^\s+dark:$/m);
+    expect(yaml).toMatch(/^\s+light:$/m);
 
     await page.goto("/");
     await expect(page.locator('html[data-palette][data-theme="light"]')).toBeAttached();
@@ -134,6 +145,36 @@ test.describe.serial("appearance", () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim())).toBe("#2f93f2");
     setSetting("theme", "dark");
     setSetting("mode", "dark");
+  });
+
+  test("system mode gives the browser a theme colour for each device mode", async ({ page }) => {
+    setSetting("theme", "cruising");
+    setSetting("mode", "system");
+    await page.goto("/");
+    const metas = page.locator('meta[name="theme-color"]');
+    await expect(metas).toHaveCount(2);
+    await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')).toHaveAttribute("content", "#0a1f3d");
+    await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')).toHaveAttribute("content", "#eef6ff");
+    await expect(page.locator('link[rel="icon"][media="(prefers-color-scheme: light)"]')).toHaveAttribute("href", /scheme=light/);
+    setSetting("mode", "light");
+    await page.goto("/");
+    await expect(metas).toHaveCount(1);
+    await expect(metas).toHaveAttribute("content", "#eef6ff");
+    setSetting("theme", "dark");
+    setSetting("mode", "dark");
+  });
+
+  test("text on accent fills follows the accent: black on the light dark-mode accents", async ({ page }) => {
+    setSetting("theme", "matcha");
+    setSetting("accent", "theme");
+    await page.goto("/settings#appearance");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--on-accent").trim())).toBe("#000000");
+    await expect(page.locator('[data-mode-option="dark"] span')).toHaveCSS("color", "rgb(0, 0, 0)");
+    // Previewed at once: a dark accent gets white text.
+    await page.locator('[data-mode-option="light"]').click();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--on-accent").trim())).toBe("#ffffff");
+    await page.getByRole("button", { name: "Discard" }).click();
+    setSetting("theme", "violet-daybreak");
   });
 
   test("a theme brings its gradient; an old gradient setting is ignored", async ({ page }) => {

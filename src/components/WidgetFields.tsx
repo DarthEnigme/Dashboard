@@ -192,7 +192,7 @@ function ControlButton({ field: f, busy, onRun, inline }: { field: WidgetField; 
         disabled={busy}
         aria-label={`${t(c.label ?? "Run")} ${f.label}`}
         title={`${t(c.label ?? "Run")} ${f.label}`}
-        className={`${place} grid h-5 w-5 place-items-center rounded-full bg-accent/20 text-accent hover:bg-accent hover:text-white disabled:opacity-50`}
+        className={`${place} grid h-5 w-5 place-items-center rounded-full bg-accent/20 text-accent hover:bg-accent hover:text-on-accent disabled:opacity-50`}
       >
         <Play className="h-3 w-3" />
       </button>

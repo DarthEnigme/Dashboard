@@ -94,7 +94,7 @@ export function ServiceDetail({ service: s, group, settings, canAct, canMute }: 
             href={s.href}
             target={settings.target}
             rel="noreferrer"
-            className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-accent/30 hover:brightness-110"
+            className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 hover:brightness-110"
           >
             {t("Open")}{" "}<ExternalLink className="h-4 w-4" />
           </a>
@@ -124,7 +124,7 @@ export function ServiceDetail({ service: s, group, settings, canAct, canMute }: 
                   role="tab"
                   aria-selected={range === r}
                   onClick={() => setRange(r)}
-                  className={`rounded-full px-3 py-1 ${range === r ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+                  className={`rounded-full px-3 py-1 ${range === r ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
                 >
                   {r}
                 </button>

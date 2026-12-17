@@ -95,7 +95,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
           {canUse ? t("Deny") : t("Back to the app")}
         </button>
         {canUse && (
-          <button type="submit" name="decision" value="allow" className={`${button} bg-accent text-white shadow-lg shadow-accent/30 hover:brightness-110`}>
+          <button type="submit" name="decision" value="allow" className={`${button} bg-accent text-on-accent shadow-lg shadow-accent/30 hover:brightness-110`}>
             {t("Allow")}
           </button>
         )}

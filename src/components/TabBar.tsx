@@ -21,7 +21,7 @@ export function TabBar({ tabs, active, onSelect }: { tabs: Tab[]; active: string
               e.preventDefault();
               onSelect(t);
             }}
-            className={`relative shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${selected ? "text-white" : "text-muted hover:text-fg"}`}
+            className={`relative shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${selected ? "text-on-accent" : "text-muted hover:text-fg"}`}
           >
             {selected && (
               <motion.span

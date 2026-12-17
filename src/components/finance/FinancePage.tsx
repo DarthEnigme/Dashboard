@@ -164,7 +164,7 @@ export function FinancePage({ currency: defaultCurrency }: { currency: string })
                 <button
                   key={k}
                   onClick={() => setPeriod((p) => (k === "year" ? p.slice(0, 4) : p.length === 4 ? `${p}-${new Date().toISOString().slice(5, 7)}` : p))}
-                  className={`rounded-full px-3 py-1 capitalize ${active ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+                  className={`rounded-full px-3 py-1 capitalize ${active ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
                 >
                   {k === "year" ? t("Year") : t("Month")}
                 </button>
@@ -194,7 +194,7 @@ export function FinancePage({ currency: defaultCurrency }: { currency: string })
             role="tab"
             aria-selected={view === v}
             onClick={() => setView(v)}
-            className={`relative rounded-full px-4 py-1.5 capitalize ${view === v ? "text-white" : "text-muted hover:text-fg"}`}
+            className={`relative rounded-full px-4 py-1.5 capitalize ${view === v ? "text-on-accent" : "text-muted hover:text-fg"}`}
           >
             {view === v && (
               <motion.span

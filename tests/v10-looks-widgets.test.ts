@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema } from "@/lib/config/schema";
-import { accentOf, builtInThemes, contrastRatio, DEFAULT_THEME, linearGradientCss, resolveTheme, stylePresets } from "@/lib/theme";
+import { accentOf, builtInThemes, contrastRatio, DEFAULT_THEME, linearGradientCss, onAccent, resolveTheme, stylePresets } from "@/lib/theme";
 import { fontFamily, fontIds, fonts } from "@/lib/fonts";
 import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
@@ -100,9 +100,24 @@ describe("built-in themes", () => {
           expect(contrastRatio(mix(c.fg, card, 0.64), card), `${at}: muted text`).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(c.accent!, card), `${at}: accent`).toBeGreaterThanOrEqual(3);
         }
-        // Buttons and pills fill with the accent under white text.
-        expect(contrastRatio("#ffffff", c.accent!), `${id} ${mode}: white on accent`).toBeGreaterThanOrEqual(mode === "light" ? 4.5 : 3);
+        // Buttons and pills fill with the accent under --on-accent: small text stays readable.
+        expect(contrastRatio(onAccent(c.accent!), c.accent!), `${id} ${mode}: text on accent`).toBeGreaterThanOrEqual(4.5);
+        // Liquid pills are 92% accent over the card.
+        if (th.style === "liquid") expect(contrastRatio(onAccent(c.accent!), mix(c.accent!, c.surface, 0.92)), `${id} ${mode}: text on liquid pill`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+
+  it("picks white or black text for any accent, whichever reads better", () => {
+    expect(onAccent("#1c63c4")).toBe("#ffffff");
+    expect(onAccent("#7cc48a")).toBe("#000000");
+    // The wallpaper accent is an hsl() colour.
+    expect(onAccent("hsl(60 75% 62%)")).toBe("#000000");
+    expect(onAccent("hsl(240 75% 62%)")).toBe("#ffffff");
+    // Every hue and lightness passes 4.5:1 with one of the two.
+    for (let h = 0; h < 360; h += 15) for (let l = 0; l <= 100; l += 5) {
+      const color = `hsl(${h} 80% ${l}%)`;
+      expect(contrastRatio(onAccent(color), color), color).toBeGreaterThanOrEqual(4.5);
     }
   });
 

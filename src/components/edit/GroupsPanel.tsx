@@ -22,7 +22,7 @@ export function GroupsPanel() {
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between px-1">
         <h2 className="text-sm font-semibold tracking-wider text-muted uppercase">{t("Groups")}</h2>
-        <button onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-110">
+        <button onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("Add group")}
         </button>
       </div>

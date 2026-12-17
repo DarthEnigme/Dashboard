@@ -67,7 +67,7 @@ export function UsersPanel() {
         <h2 className="text-sm font-semibold tracking-wider text-muted uppercase">{t("Users")}</h2>
         <button
           onClick={() => setDialog({ kind: "new" })}
-          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-110"
+          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:brightness-110"
         >
           <Plus className="h-4 w-4" /> {t("Add user")}
         </button>

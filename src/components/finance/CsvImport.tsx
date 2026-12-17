@@ -142,7 +142,7 @@ export function CsvImport({ currency, accounts = [], onImported }: { currency: s
         <h2 className="font-semibold">{t("Import a bank export (CSV or Excel)")}</h2>
         {step.kind === "start" && (
           <>
-            <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:brightness-110">
+            <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
               <Upload className="h-4 w-4" /> {t("Choose a CSV or .xlsx file")}
               <input
                 type="file"
@@ -293,7 +293,7 @@ export function CsvImport({ currency, accounts = [], onImported }: { currency: s
                 <button
                   onClick={doImport}
                   disabled={busy || !preview.total}
-                  className="w-fit rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                  className="w-fit rounded-full bg-accent px-5 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-50"
                 >
                   {t("Import")}{" "}{preview.total} {t("transactions")}
                 </button>

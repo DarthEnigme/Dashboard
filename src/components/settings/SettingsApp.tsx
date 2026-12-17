@@ -246,7 +246,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                       type="button"
                       onClick={() => select(s.id)}
                       aria-current={!q && active === s.id ? "page" : undefined}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${!q && active === s.id ? "bg-accent text-white" : "text-fg/90 hover:bg-hover"}`}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${!q && active === s.id ? "bg-accent text-on-accent" : "text-fg/90 hover:bg-hover"}`}
                     >
                       <s.icon className="h-4 w-4 shrink-0" />
                       <span className="flex-1 truncate">{t(s.label)}</span>
@@ -288,10 +288,11 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                     })}
                   </div>
                 )}
-                {!q && section.extra === "looks" && (
+                {!q && section.extra === "themes" && (
                   <ThemeEditor
                     themes={(getPath(draft, "customThemes") as CustomTheme[] | undefined) ?? []}
                     current={preview.theme}
+                    mode={preview.mode}
                     error={errors.customThemes}
                     onChange={(list) => setDraft((cur) => setPath(cur, "customThemes", list.length ? list : undefined))}
                     onUse={(t) =>
@@ -327,7 +328,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
                     <BackupsPanel />
                     <h3 className="border-t border-line pt-5 text-sm font-semibold tracking-wider text-muted uppercase">{t("Config files")}</h3>
                     <div className="flex flex-wrap gap-2">
-                      <a href="/api/config/export" download className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+                      <a href="/api/config/export" download className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
                         <Download className="h-4 w-4" /> {t("Download config (.zip)")}
                       </a>
                       <button type="button" onClick={() => setImporting(true)} className="flex items-center gap-1.5 rounded-full bg-track px-4 py-2 text-sm hover:bg-hover">
@@ -370,7 +371,7 @@ export function SettingsApp({ initial, fallback, version }: { initial: Obj; fall
             type="button"
             onClick={save}
             disabled={busy || errorCount > 0 || !dirty}
-            className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-white hover:brightness-110 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 font-medium text-on-accent hover:brightness-110 disabled:opacity-50"
           >
             <Check className="h-4 w-4" /> {t("Save")}
           </button>

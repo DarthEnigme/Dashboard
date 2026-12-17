@@ -14,6 +14,7 @@ import {
   themeExists,
   themeVars,
   type CustomTheme,
+  type PaletteTheme,
 } from "@/lib/theme";
 
 const mint: CustomTheme = {
@@ -23,6 +24,17 @@ const mint: CustomTheme = {
   colors: { page: "#e8f5ee", surface: "#ffffff", fg: "#1f3b2d", accent: "#10b981" },
   style: "liquid",
   gradient: { base: "#e8f5ee", blobs: ["#10b981", "#a7f3d0", "#0ea5e9"] },
+};
+const mintPalette: PaletteTheme = { label: mint.label, base: "light", colors: mint.colors! };
+
+/** A custom theme with both palettes, its gradient made for dark mode. */
+const dusk: CustomTheme = {
+  id: "dusk",
+  label: "Dusk",
+  base: "dark",
+  dark: { page: "#101020", surface: "#181830", fg: "#f0f0ff", accent: "#8c7bdb" },
+  light: { page: "#f4f4ff", surface: "#ffffff", fg: "#141430", accent: "#4b44b8" },
+  gradient: { base: "#101020", blobs: ["#2c2c84", "#aca0e5", "#3b4895"], stops: [["#101020", 0], ["#aca0e5", 50], ["#3b4895", 100]] },
 };
 
 describe("hover glow", () => {
@@ -130,18 +142,21 @@ describe("themes", () => {
     const sys = resolveTheme("violet-daybreak", "system");
     expect(sys.theme).toBe("system");
     expect([sys.palette.colors, sys.lightPalette?.colors]).toEqual([vd.dark, vd.light]);
-    expect(resolveTheme("custom:mint-paper", "dark", [mint])).toMatchObject({ theme: "light", palette: mint });
+    expect(resolveTheme("custom:mint-paper", "dark", [mint])).toMatchObject({ theme: "light", palette: mintPalette });
     expect(resolveTheme("nope", "dark").palette.colors).toBe(vd.dark);
   });
 
   it("derives the full token set from a few colours, with the accent when it follows the theme", () => {
-    const v = themeVars(mint);
+    const v = themeVars(mintPalette);
     expect(v["--page"]).toBe("#e8f5ee");
     expect(v["--fg"]).toBe("#1f3b2d");
     expect(v["--glass"]).toBe("color-mix(in srgb, #ffffff 60%, transparent)");
     expect(v["--ok"]).toBeUndefined();
     expect(v["--accent"]).toBeUndefined();
-    expect(themeVars(mint, true)["--accent"]).toBe("#10b981");
+    expect(themeVars(mintPalette, true)["--accent"]).toBe("#10b981");
+    // Text on the accent comes along: white or black, whichever reads better.
+    expect(themeVars(mintPalette, true)["--on-accent"]).toBe("#000000");
+    expect(themeVars(resolveTheme("cruising", "light").palette, true)["--on-accent"]).toBe("#ffffff");
     const css = paletteCss(resolveTheme("custom:mint-paper", "light", [mint]));
     expect(css).toContain(":root[data-palette]{--page:#e8f5ee;");
     expect(css).not.toContain("--accent");
@@ -181,6 +196,57 @@ describe("themes", () => {
     // The card style travels with the theme; an unknown one is left out (glass).
     expect(parseThemeImport(JSON.stringify(mint), [])[0].style).toBe("liquid");
     expect(parseThemeImport(JSON.stringify({ ...mint, style: "retro" }), [])[0].style).toBeUndefined();
+  });
+
+  it("a custom theme with dark and light palettes follows the mode", () => {
+    expect(resolveTheme("custom:dusk", "dark", [dusk])).toMatchObject({ theme: "dark", palette: { label: "Dusk", base: "dark", colors: dusk.dark } });
+    expect(resolveTheme("custom:dusk", "light", [dusk])).toMatchObject({ theme: "light", palette: { base: "light", colors: dusk.light } });
+    const sys = resolveTheme("custom:dusk", "system", [dusk]);
+    expect(sys.theme).toBe("system");
+    expect([sys.palette.colors, sys.lightPalette?.colors]).toEqual([dusk.dark, dusk.light]);
+    expect(accentOf("theme", resolveTheme("custom:dusk", "light", [dusk]))).toBe("#4b44b8");
+    expect(paletteCss(sys, true)).toContain("@media (prefers-color-scheme: light){:root[data-palette]{--page:#f4f4ff;");
+    // Its gradient is drawn as is in its base mode and softened in the other, unless it says how much.
+    expect(sys.wash).toEqual({ dark: 0, light: 0.5 });
+    expect(resolveTheme("custom:dusk", "dark", [{ ...dusk, wash: { light: 0.4 } }]).wash).toEqual({ dark: 0, light: 0.4 });
+    // colors stands for the base mode's palette, so an older theme can gain the other one.
+    const grown: CustomTheme = { ...mint, light: undefined, dark: dusk.dark };
+    expect(resolveTheme("custom:mint-paper", "dark", [grown]).palette.colors).toBe(dusk.dark);
+    expect(resolveTheme("custom:mint-paper", "light", [grown]).palette.colors).toBe(mint.colors);
+    // One palette only: used in every mode, as before.
+    expect(resolveTheme("custom:mint-paper", "system", [mint])).toMatchObject({ theme: "light", palette: mintPalette });
+    expect(resolveTheme("custom:mint-paper", "system", [mint]).lightPalette).toBeUndefined();
+  });
+
+  it("validates custom themes with one palette or two", () => {
+    expect(settingsSchema.parse({ customThemes: [dusk] }).customThemes[0].light?.page).toBe("#f4f4ff");
+    // An older theme keeps loading as it is.
+    expect(settingsSchema.parse({ customThemes: [mint] }).customThemes[0]).toMatchObject({ base: "light", colors: mint.colors });
+    // A theme needs a palette for its base mode.
+    expect(settingsSchema.safeParse({ customThemes: [{ id: "x", label: "X", base: "light", dark: dusk.dark }] }).success).toBe(false);
+    expect(settingsSchema.safeParse({ customThemes: [{ id: "x", label: "X" }] }).success).toBe(false);
+    expect(settingsSchema.safeParse({ customThemes: [{ ...dusk, light: { ...dusk.light, fg: "black" } }] }).success).toBe(false);
+    expect(settingsSchema.safeParse({ customThemes: [{ ...dusk, wash: { light: 2 } }] }).success).toBe(false);
+  });
+
+  it("imports themes with one palette or two", () => {
+    const [t] = parseThemeImport(JSON.stringify({ ...dusk, wash: { light: 0.4 } }), []);
+    expect(t).toMatchObject({ id: "dusk", base: "dark", dark: dusk.dark, light: dusk.light, wash: { light: 0.4 } });
+    expect(t.colors).toBeUndefined();
+    expect(parseThemeImport(JSON.stringify(mint), [])[0]).toMatchObject({ base: "light", colors: mint.colors });
+    expect(parseThemeImport(JSON.stringify(mint), [])[0].dark).toBeUndefined();
+    expect(() => parseThemeImport(JSON.stringify({ label: "x", base: "light", dark: dusk.dark }), [])).toThrow(/Not a Dashboard theme/);
+    expect(() => parseThemeImport("[null]", [])).toThrow(/Not a Dashboard theme/);
+  });
+
+  it("draws the app icon with the accent of each device mode in system mode", async () => {
+    const { iconAccent, iconVersion } = await import("@/lib/logo");
+    const look = { title: "Lab", accent: "theme", theme: "cruising", mode: "system" as const };
+    expect(iconAccent(look)).toBe(builtInThemes.cruising.dark.accent);
+    expect(iconAccent(look, true)).toBe(builtInThemes.cruising.light.accent);
+    expect(iconAccent({ ...look, mode: "light" }, false)).toBe(builtInThemes.cruising.light.accent);
+    // A new theme draws a new icon, so it gets a new URL.
+    expect(iconVersion(look)).not.toBe(iconVersion({ ...look, theme: "matcha" }));
   });
 
   it("counts custom theme edits as unsaved changes", () => {

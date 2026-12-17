@@ -57,7 +57,7 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
             <button
               key={f}
               onClick={() => setFile(f)}
-              className={`rounded-full px-3 py-1 ${file === f ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`rounded-full px-3 py-1 ${file === f ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
             >
               {f}
             </button>
@@ -98,7 +98,7 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
                 <button
                   onClick={restore}
                   disabled={!changes}
-                  className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40"
                 >
                   <RotateCcw className="h-4 w-4" /> {t("Restore")}
                 </button>

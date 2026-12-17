@@ -33,7 +33,7 @@ export function Savings({ currency }: { currency: string }) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">{t("Money put aside for a goal is a move between your own pots: it is not counted as spending.")}</p>
-        <button onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:brightness-110">
+        <button onClick={() => setEditing("new")} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110">
           <Target className="h-4 w-4" /> {t("New goal")}
         </button>
       </div>
@@ -194,7 +194,7 @@ export function SaveDialog({
             type="button"
             aria-pressed={takeOut === o}
             onClick={() => setTakeOut(o)}
-            className={`flex-1 rounded-lg px-3 py-1.5 ${takeOut === o ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+            className={`flex-1 rounded-lg px-3 py-1.5 ${takeOut === o ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
           >
             {o ? t("Take out") : t("Put aside")}
           </button>

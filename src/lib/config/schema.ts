@@ -22,31 +22,44 @@ const themeSetting = z.string().refine((t) => themeIds.includes(t) || customRef.
 const accentSetting = z.string().regex(/^(theme|auto|#[0-9a-f]{3}([0-9a-f]{3})?)$/i, "a colour like #1e1e2e, theme or auto");
 
 const hex = z.string().regex(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i, "a colour like #1e1e2e");
-const customThemeSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/, "lowercase letters, digits and dashes"),
-  label: z.string().min(1).max(40),
-  base: z.enum(["dark", "light"]).default("dark"),
-  colors: z.object({
-    page: hex,
-    surface: hex,
-    fg: hex,
-    accent: hex.optional(),
-    ok: hex.optional(),
-    warn: hex.optional(),
-    err: hex.optional(),
-    surfaceOpacity: z.number().min(0).max(1).optional(),
-  }),
-  /** Card style of the theme; older custom themes, without one, use glass. */
-  style: z.enum(stylePresets).optional(),
-  gradient: z
-    .object({
-      base: hex,
-      blobs: z.tuple([hex, hex, hex]),
-      /** Top-to-bottom stops ([colour, %]): drawn as a true gradient instead of glows. */
-      stops: z.array(z.tuple([hex, z.number().min(0).max(100)])).min(2).max(8).optional(),
-    })
-    .optional(),
+const themeColors = z.object({
+  page: hex,
+  surface: hex,
+  fg: hex,
+  accent: hex.optional(),
+  ok: hex.optional(),
+  warn: hex.optional(),
+  err: hex.optional(),
+  surfaceOpacity: z.number().min(0).max(1).optional(),
 });
+const wash = z.number().min(0).max(1).optional();
+/**
+ * A custom theme: a dark and a light palette (it then follows the mode), or one palette in `colors` (older
+ * themes, drawn with it in every mode). `colors` stands for the base mode when that one isn't set.
+ */
+const customThemeSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/, "lowercase letters, digits and dashes"),
+    label: z.string().min(1).max(40),
+    /** The mode its gradient is designed for; for a one-palette theme, that palette's mode. */
+    base: z.enum(["dark", "light"]).default("dark"),
+    colors: themeColors.optional(),
+    dark: themeColors.optional(),
+    light: themeColors.optional(),
+    /** Card style of the theme; older custom themes, without one, use glass. */
+    style: z.enum(stylePresets).optional(),
+    gradient: z
+      .object({
+        base: hex,
+        blobs: z.tuple([hex, hex, hex]),
+        /** Top-to-bottom stops ([colour, %]): drawn as a true gradient instead of glows. */
+        stops: z.array(z.tuple([hex, z.number().min(0).max(100)])).min(2).max(8).optional(),
+      })
+      .optional(),
+    /** How much of the page colour covers the gradient in the other mode (0–1). */
+    wash: z.object({ dark: wash, light: wash }).optional(),
+  })
+  .refine((t) => !!(t[t.base] ?? t.colors), { message: "needs colors, or a palette for its base mode", path: ["colors"] });
 export const tileSizes = ["small", "wide", "tall", "large"] as const;
 /** In Date#getDay() order. */
 export const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;

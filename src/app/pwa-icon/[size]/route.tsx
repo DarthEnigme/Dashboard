@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 import { loadConfig } from "@/lib/config/load";
-import { iconLogo } from "@/lib/logo";
-import { accentOf, resolveTheme } from "@/lib/theme";
+import { iconAccent, iconLogo } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +8,8 @@ const SIZES = [180, 192, 512];
 
 /**
  * App icon: the logo (settings.logo) when there is a PNG or JPEG one, otherwise the title's first
- * letter on an accent gradient. Maskable icons get extra safe-zone padding.
+ * letter on an accent gradient. Maskable icons get extra safe-zone padding. In system mode, ?scheme=light
+ * draws it with the theme's light accent (the page links it for devices in light mode).
  */
 export async function GET(req: Request, { params }: { params: Promise<{ size: string }> }) {
   const size = Number((await params).size);
@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ size: st
   const q = new URL(req.url).searchParams;
   const maskable = q.has("maskable");
   const { settings } = loadConfig();
-  const accent = accentOf(settings.accent, resolveTheme(settings.theme, settings.mode, settings.customThemes));
+  const accent = iconAccent(settings, q.get("scheme") === "light");
   const letter = (settings.title.trim()[0] ?? "P").toUpperCase();
   const logo = iconLogo(settings.logo);
   const inner = Math.round(size * (maskable ? 0.7 : 1));

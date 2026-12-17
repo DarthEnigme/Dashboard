@@ -398,7 +398,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 tabIndex={-1}
                 onClick={() => void runAction()}
                 disabled={status?.busy}
-                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-white ${mode.action.danger ? "bg-[var(--err)]" : "bg-accent"}`}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium ${mode.action.danger ? "bg-[var(--err)] text-white" : "bg-accent text-on-accent"}`}
               >
                 <CornerDownLeft className="h-3.5 w-3.5" /> {mode.action.label}
               </button>

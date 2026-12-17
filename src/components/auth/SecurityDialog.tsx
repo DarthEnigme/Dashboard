@@ -90,7 +90,7 @@ export function SecurityDialog({ onClose }: { onClose: () => void }) {
                 <button onClick={() => navigator.clipboard?.writeText(codes.join("\n"))} className="flex items-center gap-1.5 rounded-full bg-chip px-3 py-1.5 text-sm hover:bg-hover">
                   <Copy className="h-4 w-4" /> {t("Copy")}
                 </button>
-                <button onClick={() => setCodes(undefined)} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+                <button onClick={() => setCodes(undefined)} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent">
                   {t("I saved them")}
                 </button>
               </div>
@@ -124,7 +124,7 @@ export function SecurityDialog({ onClose }: { onClose: () => void }) {
                 }}
               >
                 <input autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} className={`${inputClass} font-mono`} />
-                <button type="submit" disabled={busy || code.trim().length < 6} className="shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-60">
+                <button type="submit" disabled={busy || code.trim().length < 6} className="shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-60">
                   {t("Turn on")}
                 </button>
               </form>
@@ -174,7 +174,7 @@ export function SecurityDialog({ onClose }: { onClose: () => void }) {
               <button
                 disabled={busy}
                 onClick={() => run(async () => setSetup((await tfa({ action: "start" })) as unknown as Setup))}
-                className="w-fit rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                className="w-fit rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-60"
               >
                 {t("Set up")}
               </button>

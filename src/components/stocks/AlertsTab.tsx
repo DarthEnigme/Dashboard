@@ -60,7 +60,7 @@ export function AlertsTab({ portfolios, preset }: { portfolios: Portfolio[]; pre
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">{t("Each alert tells the channels once when it starts to hold, and again only after it stopped holding.")}</p>
-        <button type="button" onClick={() => setEditing({})} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <button type="button" onClick={() => setEditing({})} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("New alert")}
         </button>
       </div>

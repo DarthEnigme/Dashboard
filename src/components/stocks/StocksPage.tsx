@@ -101,7 +101,7 @@ export function StocksPage({ add, tab: firstTab, alert }: { add?: string; tab?: 
           <GitCompareArrows className="h-4 w-4" /> {t("Compare")}
         </Link>
         {portfolios && (
-          <button type="button" onClick={() => setEditing({ portfolio_id: shown?.id ?? portfolios[0].id })} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+          <button type="button" onClick={() => setEditing({ portfolio_id: shown?.id ?? portfolios[0].id })} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
             <Plus className="h-4 w-4" /> {t("New transaction")}
           </button>
         )}
@@ -146,7 +146,7 @@ export function StocksPage({ add, tab: firstTab, alert }: { add?: string; tab?: 
 
       <nav className="glass flex w-fit flex-wrap gap-1 rounded-full p-1 text-sm" role="tablist" aria-label={t("Stocks sections")}>
         {TABS.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`relative rounded-full px-4 py-1.5 ${tab === x.id ? "text-white" : "text-muted hover:text-fg"}`}>
+          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`relative rounded-full px-4 py-1.5 ${tab === x.id ? "text-on-accent" : "text-muted hover:text-fg"}`}>
             {tab === x.id && <motion.span layoutId="stocks-tab" className="tab-pill absolute inset-0 rounded-full bg-accent" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{t(x.label)}</span>
           </button>
@@ -194,7 +194,7 @@ function TradesSection({ tab, data, onBenchmark, onOpen, onFirst }: SectionProps
     return (
       <div className="glass flex flex-col items-center gap-3 rounded-3xl p-10 text-center">
         <p className="text-muted">{t("Record what you bought to see your portfolio: its value, its gains and its dividends follow from there.")}</p>
-        <button type="button" onClick={onFirst} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <button type="button" onClick={onFirst} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Plus className="h-4 w-4" /> {t("Add your first transaction")}
         </button>
       </div>

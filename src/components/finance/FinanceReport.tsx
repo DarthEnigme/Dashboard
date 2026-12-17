@@ -36,7 +36,7 @@ export function FinanceReport({ title, period, currency, autoPrint }: { title: s
         <Link href="/finance" className="flex items-center gap-1.5 text-sm text-muted hover:text-fg">
           <ArrowLeft className="h-4 w-4" /> {t("Finance")}
         </Link>
-        <button type="button" onClick={() => window.print()} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
+        <button type="button" onClick={() => window.print()} className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:brightness-110">
           <Printer className="h-4 w-4" /> {t("Download PDF")}
         </button>
       </div>

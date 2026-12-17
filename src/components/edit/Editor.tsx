@@ -159,7 +159,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
     return (
       <div className="glass mx-auto max-w-md rounded-2xl p-6 text-center">
         <p className="mb-4">{t("Couldn’t load config for editing:")}{" "}{loadError}</p>
-        <button onClick={onExit} className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white">{t("Back")}</button>
+        <button onClick={onExit} className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-on-accent">{t("Back")}</button>
       </div>
     );
   }
@@ -188,7 +188,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${view === v ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${view === v ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
             >
               {icon}
               {label}
@@ -206,7 +206,7 @@ export function Editor({ onExit }: { onExit: () => void }) {
         )}
         <button
           onClick={onExit}
-          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-accent/30 hover:brightness-110"
+          className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 hover:brightness-110"
         >
           <Check className="h-4 w-4" /> {t("Done")}
         </button>

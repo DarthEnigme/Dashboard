@@ -26,7 +26,7 @@ export default async function NotFound() {
           <div className="mt-2 flex flex-col gap-1 text-sm text-muted">
             {errorPages.notFoundMessage?.trim() ? <Markdown text={errorPages.notFoundMessage} /> : <p>{t("This address doesn't lead anywhere. It may have been renamed or removed.")}</p>}
           </div>
-          <Link href="/" className="mt-6 flex h-10 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110">
+          <Link href="/" className="mt-6 flex h-10 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent shadow-lg shadow-accent/30 transition hover:brightness-110">
             {t("Back to dashboard")}
           </Link>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type CSSProperties } from "react";
-import { accentOf, builtInThemes, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
+import { accentOf, accentVars, builtInThemes, CUSTOM_PREFIX, customPalettes, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -47,13 +47,13 @@ function applyLook(root: HTMLElement, look: PreviewLook) {
   root.dataset.palette = "";
   const sheet = document.getElementById("page-palette");
   if (sheet) sheet.textContent = paletteCss(r, themeAccent);
-  if (themeAccent) root.style.removeProperty("--accent");
-  else if (look.accent !== "auto" || !look.wallpaper) root.style.setProperty("--accent", accentOf(look.accent, r));
+  if (themeAccent) for (const v of ["--accent", "--on-accent"]) root.style.removeProperty(v);
+  else if (look.accent !== "auto" || !look.wallpaper) for (const [v, value] of Object.entries(accentVars(accentOf(look.accent, r)))) root.style.setProperty(v, value);
   setGlow(root, look.glow);
   setFont(root, look.font);
 }
 
-const PREVIEW_VARS = ["--accent", "--glow", "--font-choice"];
+const PREVIEW_VARS = ["--accent", "--on-accent", "--glow", "--font-choice"];
 
 /** Remember the page's look as it is now; the returned function puts it back. */
 function snapshotLook(root: HTMLElement): () => void {
@@ -112,7 +112,7 @@ export function ModePicker({ value, onChange }: { value: string; onChange: (v: M
         {modes.map((m) => (
           <label key={m} className="cursor-pointer" data-mode-option={m}>
             <input type="radio" name="mode" value={m} checked={value === m} onChange={() => onChange(m)} className="peer sr-only" />
-            <span className="block rounded-full px-4 py-1.5 text-sm text-muted transition peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+            <span className="block rounded-full px-4 py-1.5 text-sm text-muted transition peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
               {t(modeLabels[m])}
             </span>
           </label>
@@ -144,8 +144,10 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
           const { palette, style, gradient } = resolveTheme(id, mode === "light" ? "light" : "dark", custom);
           const c = palette.colors;
           const note = [t(styleNotes[style])];
-          // A custom theme has one palette whatever the mode: say which.
-          if (id.startsWith(CUSTOM_PREFIX)) note.unshift(t("Custom"), palette.base === "light" ? t("Light") : t("Dark"));
+          // A custom theme with one palette uses it whatever the mode: say which.
+          const own = custom.find((c) => `${CUSTOM_PREFIX}${c.id}` === id);
+          const sets = own && customPalettes(own);
+          if (sets) note.unshift(t("Custom"), ...(sets.dark && sets.light ? [] : [palette.base === "light" ? t("Light") : t("Dark")]));
           return (
             <label key={id} className="cursor-pointer" data-theme-option={id}>
               <input type="radio" name="theme" value={id} checked={value === id} onChange={() => onChange(id)} className="peer sr-only" />
