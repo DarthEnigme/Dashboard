@@ -7,6 +7,13 @@ import { CONFIG_DIR, invalidate } from "@/lib/config/load";
 import { safeNext } from "@/lib/auth";
 import { listTokens, revokeToken, verifyToken } from "@/lib/auth/tokens";
 import { approve, authorizationServerMetadata, checkAuthorize, deny, protectedResourceMetadata, redeem, registerClient, type AuthorizeRequest } from "@/lib/oauth/server";
+// The routes are heavy imports (the MCP one brings every task tool): here they aren't counted in a test's time limit.
+import * as resource from "@/app/.well-known/oauth-protected-resource/[[...path]]/route";
+import * as server from "@/app/.well-known/oauth-authorization-server/[[...path]]/route";
+import * as register from "@/app/api/oauth/register/route";
+import * as token from "@/app/api/oauth/token/route";
+import * as mcp from "@/app/api/mcp/route";
+import * as authorizeRoute from "@/app/api/oauth/authorize/route";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 
@@ -172,12 +179,6 @@ describe("code for token", () => {
 
 describe("routes", () => {
   it("serves discovery, registration and the token endpoint over HTTP", async () => {
-    const resource = await import("@/app/.well-known/oauth-protected-resource/[[...path]]/route");
-    const server = await import("@/app/.well-known/oauth-authorization-server/[[...path]]/route");
-    const register = await import("@/app/api/oauth/register/route");
-    const token = await import("@/app/api/oauth/token/route");
-    const mcp = await import("@/app/api/mcp/route");
-
     const res = await resource.GET(new Request("http://localhost/.well-known/oauth-protected-resource/api/mcp"));
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect((await res.json()).resource).toBe(`${ORIGIN}/api/mcp`);
@@ -211,7 +212,7 @@ describe("routes", () => {
   });
 
   it("sends someone signed out to sign in before answering, and refuses other sites", async () => {
-    const { POST } = await import("@/app/api/oauth/authorize/route");
+    const { POST } = authorizeRoute;
     const { client_id } = registerClient({ redirect_uris: [CLAUDE] });
     const { params } = authorize(client_id);
     const body = new URLSearchParams({ ...(params as Record<string, string>), decision: "allow" });

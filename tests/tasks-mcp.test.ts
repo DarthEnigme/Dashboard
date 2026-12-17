@@ -9,6 +9,8 @@ import { CONFIG_DIR, invalidate } from "@/lib/config/load";
 import { createToken, listTokens, revokeToken, verifyToken } from "@/lib/auth/tokens";
 import { tasksServer } from "@/lib/mcp/tasks-tools";
 import { loadBoard, type BoardNames } from "@/lib/tasks/store";
+// A heavy import: here it isn't counted in a test's time limit.
+import { GET, POST } from "@/app/api/mcp/route";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 
@@ -163,7 +165,6 @@ describe("POST /api/mcp", () => {
   const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } };
 
   it("asks for a token, then serves the owner's boards", async () => {
-    const { POST, GET } = await import("@/app/api/mcp/route");
     const refused = await POST(rpc(init));
     expect(refused.status).toBe(401);
     expect(refused.headers.get("www-authenticate")).toMatch(/^Bearer/);

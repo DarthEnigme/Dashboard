@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { bucketizeHourly, overallUptime, percentile, rollupHour, usesRollups } from "@/lib/history";
 import { proxmoxActions } from "@/integrations/proxmox";
 import { dockerActions } from "@/integrations/docker";
+// Heavy imports (every integration, the monitor): here they aren't counted in a test's time limit.
+import { integrations } from "@/integrations";
+import { ACTION_TYPES, STABLE_TYPES, integrationFields } from "@/integrations/fields";
+import { dropStale } from "@/lib/monitor";
 import pve from "./fixtures/proxmox-resources.json";
 
 describe("long history", () => {
@@ -63,16 +67,12 @@ describe("actions", () => {
 });
 
 describe("action metadata", () => {
-  it("ACTION_TYPES matches the integrations that implement actions", async () => {
-    const { integrations } = await import("@/integrations");
-    const { ACTION_TYPES } = await import("@/integrations/fields");
+  it("ACTION_TYPES matches the integrations that implement actions", () => {
     const withActions = Object.values(integrations).filter((i) => i.actions).map((i) => i.type);
     expect(new Set(withActions)).toEqual(ACTION_TYPES);
   });
 
-  it("each integration's form offers every setting its schema takes", async () => {
-    const { integrations } = await import("@/integrations");
-    const { integrationFields } = await import("@/integrations/fields");
+  it("each integration's form offers every setting its schema takes", () => {
     // Cloud APIs: the URL has a default and is only there for tests.
     const unlisted: Record<string, string[]> = { tailscale: ["url"], cloudflare: ["url"] };
     expect(Object.keys(integrationFields).sort()).toEqual(Object.keys(integrations).sort());
@@ -86,16 +86,13 @@ describe("action metadata", () => {
     expect(twice.map(([type]) => type)).toEqual([]);
   });
 
-  it("STABLE_TYPES only names integrations that exist", async () => {
-    const { integrations } = await import("@/integrations");
-    const { STABLE_TYPES } = await import("@/integrations/fields");
+  it("STABLE_TYPES only names integrations that exist", () => {
     expect([...STABLE_TYPES].filter((t) => !integrations[t])).toEqual([]);
   });
 });
 
 describe("services removed from the config", () => {
   it("closes their open outage and forgets their state", async () => {
-    const { dropStale } = await import("@/lib/monitor");
     const { incidentsSince, openIncident, openIncidents } = await import("@/lib/db");
     openIncident("infra.gone", 1000, "no response");
     openIncident("infra.kept", 1000, "no response");
