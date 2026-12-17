@@ -245,7 +245,7 @@ size: wide                         # the presets still work
   - Lists show whole rows plus "+N more".
   - The header, the fields and the uptime bars always stay. A tile can't be made shorter than they need.
 - On tablets tiles take half as many columns. On phones they're full width, or two per row for narrow tiles, and as tall as their content.
-- To resize in the browser, open the editor (pencil) → **Tile sizes** and drag a tile's corner:
+- To resize in the browser, open the editor (pencil) → **Layout** and drag a tile's corner (see [Editing in the browser](#editing-in-the-browser)):
   - Arrow keys resize the focused corner (Shift for bigger steps).
   - A double-click or Backspace fits the height to the content again.
   - Escape cancels.
@@ -791,6 +791,14 @@ Click the pencil next to the search box. You can:
 - add, edit, delete and drag-reorder info widgets, groups, services and bookmarks
 - set tabs, tile sizes and alerts
 - open the settings page
+
+**Layout:** services show as the real tiles, in the same grid as the dashboard, so you arrange and size them in one place:
+- Drag a tile to move it, within its group or into another one. The other tiles make room as you go, and the dashed cell shows where it will land.
+- Drag a tile's corner to resize it. Double-click the corner (or press Backspace on it) to fit the height to the content again. **Reset sizes** puts every tile back to its default size.
+- Hover a tile (always shown on touch screens) for its edit and delete buttons; each group has a grip to reorder it, and buttons to add a service, edit or delete the group.
+- With the keyboard: on a tile, press Space or Enter to pick it up, the arrow keys to move it, then Space or Enter to drop it. On its corner, the arrow keys resize it (Shift for bigger steps). Escape cancels a move or a resize.
+- On phones tiles fill the width: you can still move them, and resize them on a wider screen.
+- On touch screens, press and hold a tile briefly to start moving it, so a swipe still scrolls the page.
 
 Each change is validated and written straight to the YAML file; comments on untouched entries are preserved. The editor is only downloaded when you open it. Only admins can edit; set `editing: false` to turn the editor off entirely.
 
