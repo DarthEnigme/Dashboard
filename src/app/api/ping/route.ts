@@ -4,7 +4,8 @@ import { seeFilter } from "@/lib/auth";
 import { loadConfig } from "@/lib/config/load";
 import { cached } from "@/lib/cache";
 import { latestPing } from "@/lib/db";
-import { checkSpec, describeCheck, runCheck, type PingResult } from "@/lib/checks";
+import { checkSpec, describeCheck, type PingResult } from "@/lib/checks";
+import { runCheck } from "@/lib/checks/run";
 import { certFor } from "@/lib/monitor";
 import { listMaintenance, listMutes, quietNow } from "@/lib/maintenance";
 

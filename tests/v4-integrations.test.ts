@@ -11,8 +11,7 @@ import { fromArcane, type ArcaneContainer } from "@/integrations/arcane";
 import { formatMetric, thresholdStatus } from "@/integrations/metrics";
 import { uptimeSeconds } from "@/info/glances";
 import { getIntegration } from "@/integrations";
-import { infoProviders } from "@/info";
-import { infoFields } from "@/info/fields";
+import { getInfoWidget } from "@/info";
 import prom from "./fixtures/prometheus.json";
 import grafanaAlerts from "./fixtures/grafana-alerts.json";
 import gl from "./fixtures/glances.json";
@@ -201,8 +200,8 @@ describe("docker managers", () => {
 describe("registry", () => {
   it("registers the Glances and Prometheus info widgets", () => {
     for (const t of ["glances", "prometheus"]) {
-      expect(infoProviders[t]?.type).toBe(t);
-      expect(infoFields[t]).toBeDefined();
+      expect(getInfoWidget(t)?.type).toBe(t);
+      expect(getInfoWidget(t)?.server).toBeDefined();
     }
   });
 

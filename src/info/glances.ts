@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { msg } from "@/i18n";
+import { selfSigned, urlField } from "@/integrations/common";
 import { fetchGlances, glancesConnection } from "@/integrations/glances";
 import { pickDisks } from "./resources";
-import type { InfoProvider, ResourcesData } from "./types";
+import { defineInfoWidget } from "./define";
+import type { ResourcesData } from "./types";
 
 const schema = z.object({
   ...glancesConnection,
@@ -16,19 +19,31 @@ export function uptimeSeconds(s?: string): number {
 }
 
 /** The "resources" meters for another machine, through its Glances API. */
-export const glancesInfo: InfoProvider<typeof schema, ResourcesData> = {
+export const glancesInfo = defineInfoWidget({
   type: "glances",
+  label: msg("Remote host (Glances)"),
+  fields: [
+    urlField("http://nas:61208", { label: msg("Glances URL") }),
+    { key: "label", label: msg("Label"), placeholder: "NAS" },
+    { key: "version", label: msg("API version"), kind: "select", options: ["4", "3"] },
+    { key: "disks", label: msg("Disks"), kind: "list", placeholder: "/, /mnt/data", help: msg("Mount points, comma separated.") },
+    { key: "username", label: msg("Username") },
+    { key: "password", label: msg("Password"), secret: true },
+    selfSigned(),
+  ],
   schema,
-  ttlMs: 10_000,
-  async fetch(cfg) {
-    const d = await fetchGlances({ ...cfg, chart: false });
-    const temps = (d.sensors ?? []).filter((s) => /temp/i.test(s.type ?? "") || s.unit === "C").map((s) => s.value);
-    return {
-      cpu: d.quicklook.cpu / 100,
-      mem: d.mem ? { used: d.mem.used, total: d.mem.total } : { used: d.quicklook.mem, total: 100 },
-      disks: pickDisks(d.fs.map((f) => ({ mount: f.mnt_point, used: f.used, size: f.size })), cfg.disks),
-      temp: temps.length ? Math.max(...temps) : null,
-      uptime: uptimeSeconds(d.uptime),
-    };
+  server: {
+    ttlMs: 10_000,
+    async fetch(cfg): Promise<ResourcesData> {
+      const d = await fetchGlances({ ...cfg, chart: false });
+      const temps = (d.sensors ?? []).filter((s) => /temp/i.test(s.type ?? "") || s.unit === "C").map((s) => s.value);
+      return {
+        cpu: d.quicklook.cpu / 100,
+        mem: d.mem ? { used: d.mem.used, total: d.mem.total } : { used: d.quicklook.mem, total: 100 },
+        disks: pickDisks(d.fs.map((f) => ({ mount: f.mnt_point, used: f.used, size: f.size })), cfg.disks),
+        temp: temps.length ? Math.max(...temps) : null,
+        uptime: uptimeSeconds(d.uptime),
+      };
+    },
   },
-};
+});

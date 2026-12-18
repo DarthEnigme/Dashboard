@@ -1,17 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { FieldSpec } from "@/integrations/fields";
+import { getPath, missingField, type FieldSpec } from "@/integrations/fields";
 import { Dialog } from "./Dialog";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 import { FieldInput, type FormValue } from "./FieldInput";
 
 type Obj = Record<string, unknown>;
-
-/** Read "a.b" from an object. */
-export function getPath(o: Obj, path: string): unknown {
-  return path.split(".").reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Obj)[k] : undefined), o);
-}
 
 /** Immutably set "a.b" on an object. */
 export function setPath(o: Obj, path: string, value: unknown): Obj {
@@ -39,14 +35,14 @@ export function FieldsDialog({ title, fields, initial, onClose, onSave, extra }:
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    const missing = fields.find((f) => f.required && (getPath(value, f.key) ?? "") === "");
+    const missing = missingField(fields, value);
     if (missing) return setError(t("{field} is required", { field: t(missing.label) }));
     setBusy(true);
     try {
       await onSave(value);
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }

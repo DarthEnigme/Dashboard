@@ -118,9 +118,9 @@ describe("patchYaml", () => {
     expect(YAML.parse(patchYaml(yaml, next))).toEqual(next);
   });
 
-  it("drops a masked secret that has no stored value", () => {
+  it("keeps a masked secret that has no stored value, for the save to refuse (never written)", () => {
     const out = YAML.parse(patchYaml("[]", [{ name: "G", services: [{ name: "X", widget: { type: "portainer", key: MASK } }] }]));
-    expect(out[0].services[0].widget).toEqual({ type: "portainer" });
+    expect(out[0].services[0].widget).toEqual({ type: "portainer", key: MASK });
   });
 });
 

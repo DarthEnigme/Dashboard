@@ -208,6 +208,23 @@ test.describe.serial("tile layout", () => {
     expect(readConfig("services")).toBe(saved);
   });
 
+  test("keyboard: a tile moved into another group stays picked up until it is dropped", async ({ page }) => {
+    await openLayout(page);
+    const [first] = namesIn("DNS");
+    const move = () => page.getByRole("button", { name: `Move ${first}`, exact: true });
+    await move().focus();
+    await page.keyboard.press("Space");
+    // Left from a group's first tile: the end of the group above. The tile is drawn again there.
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("status").filter({ hasText: `${first}: Infra` })).toBeAttached();
+    await settled(page);
+    await expect(move()).toHaveAttribute("data-moving", "keys");
+    await expect(move()).toBeFocused();
+    expect(namesIn("DNS")[0]).toBe(first); // not dropped (nor saved) yet
+    await page.keyboard.press("Space");
+    await expect.poll(() => namesIn("Infra").at(-1)).toBe(first);
+  });
+
   test("Reset sizes clears every size, and Undo brings them back", async ({ page }) => {
     await openLayout(page);
     await page.getByRole("button", { name: "Reset sizes" }).click();

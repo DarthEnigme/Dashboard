@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 
 interface Props {
   title: string;
@@ -21,6 +22,7 @@ interface Props {
  * `setError` reports a check made before any work.
  */
 export function useDialogRun(onDone: () => void) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const run = async (work: () => Promise<unknown>) => {
@@ -30,7 +32,7 @@ export function useDialogRun(onDone: () => void) {
       await work();
       onDone();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
       setBusy(false);
     }
   };
@@ -78,7 +80,7 @@ export function Dialog({ title, onClose, onSubmit, submitLabel, error, busy, chi
           </button>
         </div>
         <div className="-mx-6 flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-0.5">{children}</div>
-        {error && <p className="mt-4 shrink-0 rounded-xl bg-[var(--err)]/15 px-3 py-2 text-sm text-[var(--err)]">{error}</p>}
+        {error && <p className="mt-4 shrink-0 rounded-xl bg-[var(--err)]/15 px-3 py-2 text-sm whitespace-pre-line text-[var(--err)]">{error}</p>}
         <div className="mt-6 flex shrink-0 justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm text-muted hover:bg-hover hover:text-fg">
             {t("Cancel")}

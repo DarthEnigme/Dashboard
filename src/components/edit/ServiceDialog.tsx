@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { FieldSpec } from "@/integrations/fields";
+import { missingField, type FieldSpec } from "@/integrations/fields";
 import { imagesFor, suggest } from "@/integrations/catalog";
 import { useIntegrations } from "./useIntegrations";
 import { IntegrationPicker } from "./IntegrationPicker";
@@ -10,13 +10,14 @@ import { TestConnection } from "./TestConnection";
 import { testIntegration, type SavedService } from "./integrationTest";
 import { withIntegration, type RawService } from "./serviceForm";
 import type { Discovered } from "./DiscoveredPanel";
-import { checkFields } from "@/lib/checkFields";
+import { checkList, getCheck } from "@/lib/checks";
 import { tileSizes } from "@/lib/config/schema";
 import { visibleField } from "./fields";
 import { Icon } from "../Icon";
 import { Dialog } from "./Dialog";
 import { FieldInput, inputClass, type FormValue } from "./FieldInput";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 import { msg } from "@/i18n";
 
 const base: FieldSpec[] = [
@@ -77,7 +78,7 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
   // A size made by resizing ({ cols, height }) stays as it is unless a preset is picked.
   const customSize = s.size && typeof s.size === "object" ? t("Custom (from resizing)") : undefined;
   const pingMode = s.ping === true ? "link" : typeof s.ping === "string" ? "custom" : typeof s.ping === "object" ? s.ping.type : "off";
-  const checkSpec = typeof s.ping === "object" ? checkFields[s.ping.type] : undefined;
+  const checkSpec = typeof s.ping === "object" ? getCheck(s.ping.type) : undefined;
   const widgetType = s.widget?.type ?? "";
   const integrations = useIntegrations();
   const widgetSpec = integrations?.get(widgetType);
@@ -102,8 +103,8 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
     if (!s.name?.trim()) return setError(t("Name is required"));
     if (pingMode === "link" && !s.href) return setError(t("Pinging the link requires a link"));
     if (pingMode === "http" && !s.href && !(s.ping as { url?: string }).url) return setError(t("Set a URL for the HTTP check, or a link"));
-    // A check's `required` flags come from its schema (checkFields.ts): this asks for what the config requires.
-    const missingCheck = checkSpec?.fields.find((f) => f.required && ((s.ping as Record<string, unknown>)[f.key] ?? "") === "");
+    // A check's `required` flags come from its schema (lib/checks): this asks for what the config requires.
+    const missingCheck = checkSpec && missingField(checkSpec.fields, s.ping as Record<string, unknown>);
     if (missingCheck) return setError(t("Status check: {field} is required", { field: t(missingCheck.label) }));
     setBusy(true);
     try {
@@ -119,7 +120,7 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
       await onSave(s);
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }
@@ -163,8 +164,8 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
             <option value="off">{t("Off")}</option>
             <option value="link">{t("Ping link")}</option>
             <option value="custom">{t("Custom URL")}</option>
-            {Object.entries(checkFields).map(([type, c]) => (
-              <option key={type} value={type}>
+            {checkList.map((c) => (
+              <option key={c.type} value={c.type}>
                 {t(c.label)}
               </option>
             ))}

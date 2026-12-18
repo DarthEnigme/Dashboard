@@ -15,13 +15,15 @@ export async function GET(_req: Request, { params }: Ctx) {
   return NextResponse.json({ ...v, diff: diffWithCurrent(v) });
 }
 
-/** Restore this snapshot. */
+/** Restore this snapshot, if the file's schema still takes it (422 with `error` and `issues` if not). */
 export async function POST(req: Request, { params }: Ctx) {
   const admin = await requireAdmin();
   if (!admin || !sameOrigin(req)) return NextResponse.json({ error: "Admins only" }, { status: 403 });
   const id = Number((await params).id);
-  const v = restoreVersion(id, admin.username);
-  if (!v) return NextResponse.json({ error: "No such version" }, { status: 404 });
-  audit(admin.username, "config-restore", { file: v.file, version: id });
-  return NextResponse.json({ ok: true, file: v.file });
+  const r = restoreVersion(id, admin.username);
+  if (!r) return NextResponse.json({ error: "No such version" }, { status: 404 });
+  // A snapshot the file's schema no longer takes: nothing written, nothing added to the history.
+  if (!r.ok) return NextResponse.json({ error: r.error, issues: r.issues }, { status: 422 });
+  audit(admin.username, "config-restore", { file: r.version.file, version: id });
+  return NextResponse.json({ ok: true, file: r.version.file });
 }

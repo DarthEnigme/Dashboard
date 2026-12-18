@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import { diffLines } from "diff";
 import { db } from "../db";
-import { filePath, invalidate } from "./load";
+import { filePath } from "./load";
+import { checkText, commitWrite } from "./write";
+import type { SettingsIssue } from "./issues";
 import type { ConfigFile } from "./schema";
 
 const KEEP = 200;
@@ -80,16 +82,22 @@ export function lineDiff(from: string, to: string, context = 3): DiffPart[] {
 /** Diff of a snapshot against the current file (what restoring it would change). */
 export const diffWithCurrent = (v: { file: string; content: string }) => lineDiff(read(v.file as ConfigFile), v.content);
 
-/** Write a snapshot back. The current content is snapshotted first, so a restore can itself be undone. */
-export function restoreVersion(id: number, user: string | null): Version | undefined {
+export type Restored = { ok: true; version: Version } | { ok: false; error: string; issues: SettingsIssue[] };
+
+/**
+ * Write a snapshot back, if the file's schema still takes it (checkText: what a save passes,
+ * without holding its records to today's definitions, as an import doesn't: the snapshot was
+ * saved and loaded before, and a tile says what its settings lack). A refused restore writes
+ * nothing and adds no version. The current content is snapshotted first, so a restore can itself
+ * be undone. Undefined for no such version.
+ */
+export function restoreVersion(id: number, user: string | null): Restored | undefined {
   const v = getVersion(id);
   if (!v) return undefined;
   const file = v.file as ConfigFile;
+  const checked = checkText(file, v.content);
+  if (!checked.ok) return checked;
   saveVersionBefore(file, user);
-  const p = filePath(file);
-  const tmp = `${p}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, v.content, "utf8");
-  fs.renameSync(tmp, p);
-  invalidate();
-  return v;
+  commitWrite(file, checked.text);
+  return { ok: true, version: v };
 }

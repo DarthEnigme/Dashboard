@@ -6,8 +6,8 @@ import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
 import type { Trip } from "@/lib/travel/store";
 import { parseZones } from "@/info/zones";
-import { infoFields } from "@/info/fields";
-import { alertChannels, allFields, sections } from "@/components/settings/sections";
+import { getInfoWidget } from "@/info";
+import { alertPanels, allFields, sections } from "@/components/settings/sections";
 import { readFileSync, existsSync } from "node:fs";
 
 const trip = (title: string, start_date: string, end_date: string) => ({ id: 1, title, start_date, end_date, stops: [] }) as unknown as Trip;
@@ -145,7 +145,7 @@ describe("built-in themes", () => {
 describe("alert channels in settings", () => {
   it("shows every alert key once, and search still finds them", () => {
     const monitoring = sections.find((s) => s.id === "monitoring")!;
-    const channelKeys = alertChannels.flatMap((c) => c.fields.map((f) => f.key));
+    const channelKeys = alertPanels.flatMap((c) => c.fields.map((f) => f.key));
     expect(new Set(channelKeys).size).toBe(channelKeys.length);
     expect(monitoring.fields.some((f) => channelKeys.includes(f.key))).toBe(false);
     expect(monitoring.extraKeys).toEqual(channelKeys);
@@ -156,7 +156,7 @@ describe("alert channels in settings", () => {
 
 describe("info widgets", () => {
   it("has editor entries for the new widgets", () => {
-    for (const type of ["clock", "trip", "status", "finance"]) expect(infoFields[type]).toBeDefined();
+    for (const type of ["clock", "trip", "status", "finance"]) expect(getInfoWidget(type)).toBeDefined();
   });
 
   it("reads time zones with or without a label, dropping unknown ones", () => {

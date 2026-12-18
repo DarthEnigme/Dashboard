@@ -1,5 +1,6 @@
 import { settingsSchema } from "@/lib/config/schema";
-import { getPath } from "../edit/FieldsDialog";
+import { getPath } from "@/integrations/fields";
+import { stripMeta } from "@/lib/config/secrets";
 import { sections } from "./sections";
 
 type Obj = Record<string, unknown>;
@@ -34,7 +35,8 @@ export function validateSettings(draft: Obj): { errors: Record<string, string>; 
   return { errors };
 }
 
-/** Fields whose value differs between two settings objects. */
+/** Fields whose value differs between two settings objects; the editor's "_" keys (origins) aren't values. */
 export function changedFields(a: Obj, b: Obj): string[] {
-  return fieldKeys.filter((k) => JSON.stringify(getPath(a, k) ?? null) !== JSON.stringify(getPath(b, k) ?? null));
+  const text = (o: Obj, k: string) => JSON.stringify(stripMeta(getPath(o, k)) ?? null);
+  return fieldKeys.filter((k) => text(a, k) !== text(b, k));
 }

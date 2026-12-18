@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { loadConfig } from "@/lib/config/load";
-import { accentOf, accentVars, cardStyleOf, glowAmount, glowAttr, paletteCss, resolveTheme } from "@/lib/theme";
+import { resolveTheme } from "@/lib/theme";
 import { buildInfo } from "@/lib/version";
-import { fontFamily } from "@/lib/fonts";
 import { getLocale } from "@/i18n/server";
 import { personal } from "@/lib/userLook";
+import { lookOf, PALETTE_SHEET_ID, renderLook } from "@/lib/look";
 import { I18nProvider } from "@/i18n/client";
 import { BrandingProvider } from "@/components/Branding";
 import { iconVersion } from "@/lib/logo";
@@ -55,23 +55,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // The viewer's own look over the global one (signed out: the global one).
   const settings = await personal(loadConfig().settings);
   const locale = await getLocale();
-  const look = resolveTheme(settings.theme, settings.mode, settings.customThemes);
-  // The palette stylesheet brings the theme's accent (it can change with the device in system mode);
-  // any other accent setting is set inline, over it.
-  const themeAccent = settings.accent === "theme";
+  // The same attributes, variables and palette the settings preview writes (lib/look.ts).
+  const look = renderLook(lookOf(settings));
   return (
     <html
       lang={locale}
-      data-theme={look.theme}
-      data-style={cardStyleOf(settings.cardStyle, look)}
-      data-glow={glowAttr(settings.glow)}
+      {...look.attrs}
       data-build={buildInfo().buildId}
       data-version={buildInfo().version}
-      style={{ ...(themeAccent ? {} : accentVars(accentOf(settings.accent, look))), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
+      style={look.style as CSSProperties}
     >
       <body>
         {/* The theme's colours and accent in its mode; the settings preview rewrites it in place. */}
-        <style id="page-palette">{paletteCss(look)}</style>
+        <style id={PALETTE_SHEET_ID}>{look.css}</style>
         <I18nProvider locale={locale}>
           <PointerLight />
           <BrandingProvider value={{ logo: settings.errorPages.logo ? settings.logo : undefined, errorHeading: settings.errorPages.errorHeading, errorMessage: settings.errorPages.errorMessage }}>

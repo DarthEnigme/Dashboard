@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import type { DiffPart, Version } from "@/lib/config/history";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 
 const FILES = ["all", "services", "settings", "bookmarks", "widgets"] as const;
 
@@ -42,7 +43,7 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
       await load();
       onRestored();
     } catch (e) {
-      setMsg({ text: (e as Error).message, error: true });
+      setMsg({ text: errorText(e, t), error: true });
     }
   };
 
@@ -65,7 +66,7 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
         </div>
       </div>
       {msg && (
-        <p role="status" className={`rounded-xl px-3 py-2 text-sm ${msg.error ? "bg-[var(--err)]/15 text-[var(--err)]" : "bg-chip"}`}>
+        <p role="status" className={`rounded-xl px-3 py-2 text-sm whitespace-pre-line ${msg.error ? "bg-[var(--err)]/15 text-[var(--err)]" : "bg-chip"}`}>
           {msg.text}
         </p>
       )}

@@ -30,6 +30,7 @@ import { pfsense } from "./pfsense";
 import { npm } from "./npm";
 import { traefik } from "./traefik";
 import { tailscale } from "./tailscale";
+import { netbird } from "./netbird";
 import { cloudflare } from "./cloudflare";
 import { authentik, gitea, immich, nextcloud, paperless, speedtest, vaultwarden } from "./apps";
 import { homeassistantEnergy } from "./energy";
@@ -49,7 +50,7 @@ import { wgdashboard } from "./wgdashboard";
 const definitions: readonly Integration[] = [
   docker, portainer, dockhand, arcane, proxmox,
   pbs, truenas, synology, scrutiny,
-  pihole, adguard, unifi, opnsense, pfsense, traefik, npm, tailscale, cloudflare, wireguard, wgdashboard, speedtest, snmpIntegration,
+  pihole, adguard, unifi, opnsense, pfsense, traefik, npm, tailscale, netbird, cloudflare, wireguard, wgdashboard, speedtest, snmpIntegration,
   uptimekuma, prometheus, grafana, glances, netdata, metric, customapi,
   jellyfin, plex, tautulli, overseerr, immich,
   arr, qbittorrent, transmission, sabnzbd,

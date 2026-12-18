@@ -13,6 +13,8 @@ z.config({
 });
 import { builtInThemes, cardStyleSettings, DEFAULT_ACCENT, DEFAULT_THEME, migrateLook, migratePrefsLook, modes, stylePresets } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
+import { ALERT_SECRET_KEYS } from "@/lib/alertChannels";
+import { checkSchema, type CheckSpec } from "@/lib/checks";
 
 export { cardStyleSettings, modes, stylePresets };
 export const glowLevels = ["none", "subtle", "strong"] as const;
@@ -494,75 +496,8 @@ export type UserPrefs = z.infer<typeof userPrefsSchema>;
 
 export const widgetSchema = z.object({ type: z.string().min(1) }).passthrough();
 
-export const checkTypes = ["http", "tcp", "udp", "tcpudp", "icmp", "dns", "snmp", "minecraft"] as const;
-
-/** `ping:` as an object: a typed status check (true / a URL stay the HTTP shorthand). */
-export const checkSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("http"),
-    /** Defaults to the service link. */
-    url: z.string().optional(),
-    method: z.enum(["HEAD", "GET"]).optional(),
-    /** Status codes that count as up (default: anything below 500). */
-    expect: z.array(z.coerce.number().int()).optional(),
-    /** The body must contain this text. */
-    keyword: z.string().optional(),
-    /** A JSON value that must match `equals`, e.g. "$.status" or "checks[0].ok". */
-    jsonPath: z.string().optional(),
-    equals: z.union([z.string(), z.number(), z.boolean()]).optional(),
-    /** Accept self-signed certificates (default true: checks are about reachability). */
-    insecure: z.boolean().default(true),
-  }),
-  z.object({ type: z.literal("tcp"), host: z.string().min(1), port: z.coerce.number().int().min(1).max(65535) }),
-  z.object({
-    type: z.literal("udp"),
-    host: z.string().min(1),
-    port: z.coerce.number().int().min(1).max(65535),
-    /** What to send: text, or bytes as hex ("0x…"). Default: one zero byte. Up = any reply. */
-    payload: z.string().optional(),
-    /** The reply must contain this text. */
-    expect: z.string().optional(),
-  }),
-  z.object({
-    type: z.literal("tcpudp"),
-    host: z.string().min(1),
-    /** Checked over TCP and over UDP: up only when both answer. */
-    port: z.coerce.number().int().min(1).max(65535),
-    /** The UDP port, when it differs from `port`. */
-    udpPort: z.coerce.number().int().min(1).max(65535).optional(),
-    /** As for a udp check: what to send, and text the reply must contain. */
-    payload: z.string().optional(),
-    expect: z.string().optional(),
-  }),
-  z.object({ type: z.literal("icmp"), host: z.string().min(1) }),
-  z.object({
-    type: z.literal("minecraft"),
-    host: z.string().min(1),
-    /** Default 25565 (Java) or 19132 (Bedrock). */
-    port: z.coerce.number().int().min(1).max(65535).optional(),
-    edition: z.enum(["java", "bedrock"]).default("java"),
-  }),
-  z.object({
-    type: z.literal("dns"),
-    /** Name to resolve. */
-    host: z.string().min(1),
-    /** DNS server to ask (default: the system resolver), e.g. 10.0.0.53 or 10.0.0.53:5353. */
-    server: z.string().optional(),
-    record: z.enum(["A", "AAAA", "CNAME", "MX", "TXT"]).default("A"),
-    /** One of the answers must equal this. */
-    expect: z.string().optional(),
-  }),
-  z.object({
-    type: z.literal("snmp"),
-    host: z.string().min(1),
-    port: z.coerce.number().int().default(161),
-    community: z.string().default("public"),
-    version: z.enum(["1", "2c"]).default("2c"),
-    /** Default: sysUpTime. */
-    oid: z.string().default("1.3.6.1.2.1.1.3.0"),
-  }),
-]);
-export type CheckSpec = z.infer<typeof checkSchema>;
+// `ping:` as an object: one member per status check type, from the check registry (lib/checks).
+export { checkSchema, type CheckSpec };
 
 export const serviceSchema = z.object({
   name: z.string().min(1),
@@ -634,7 +569,12 @@ export type ConfigFile = keyof typeof configFiles;
  */
 export const SECRET_KEYS = ["key", "apikey", "password", "token", "secret", "clientsecret", "bindpassword", "community", "admintoken"];
 export const isSecretKey = (k: string) => SECRET_KEYS.includes(k.toLowerCase());
-/** Settings values that never leave the server (webhook URLs embed tokens). */
-export const SETTINGS_SECRETS = ["alerts.discord", "alerts.webhook", "alerts.gotifyToken", "alerts.ntfy", "alerts.ntfyToken", "alerts.slack", "alerts.telegramToken", "alerts.pushoverToken", "alerts.pushoverUser", "alerts.matrixToken"];
+/** A key whose value the editor gets masked wherever no form describes it: a secret name, or "headers" (every value). */
+export const isSecretField = (k: string) => isSecretKey(k) || k === "headers";
+/**
+ * Settings values that never leave the server (webhook URLs embed tokens): the alert channels' secret
+ * fields, but those whose name is already a secret one above (alerts.email.password).
+ */
+export const SETTINGS_SECRETS = ALERT_SECRET_KEYS.filter((k) => !isSecretKey(k.split(".").pop()!));
 /** Placeholder shown to the editor in place of a secret value. */
 export const MASK = "••••••••";

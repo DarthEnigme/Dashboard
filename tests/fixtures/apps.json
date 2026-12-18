@@ -164,6 +164,115 @@
    }
   ]
  },
+ "netbird-peers": [
+  {
+   "id": "p1",
+   "name": "nas",
+   "hostname": "nas",
+   "ip": "100.90.0.1",
+   "connected": true,
+   "last_seen": "2026-10-04T23:59:00Z",
+   "os": "Linux",
+   "version": "0.36.5",
+   "login_expired": false,
+   "approval_required": false
+  },
+  {
+   "id": "p2",
+   "name": "phone",
+   "hostname": "pixel",
+   "ip": "100.90.0.2",
+   "connected": false,
+   "last_seen": "2026-10-04T21:00:00Z",
+   "os": "Android",
+   "version": "0.36.5",
+   "login_expired": false,
+   "approval_required": false
+  },
+  {
+   "id": "p3",
+   "name": "laptop",
+   "hostname": "laptop",
+   "ip": "100.90.0.3",
+   "connected": false,
+   "last_seen": "2026-09-20T08:00:00Z",
+   "os": "Darwin",
+   "version": "0.35.0",
+   "login_expired": true,
+   "approval_required": false
+  },
+  {
+   "id": "p4",
+   "name": "new-pc",
+   "hostname": "new-pc",
+   "ip": "100.90.0.4",
+   "connected": false,
+   "last_seen": "2026-10-04T23:00:00Z",
+   "os": "Windows",
+   "version": "0.36.5",
+   "login_expired": false,
+   "approval_required": true
+  },
+  {
+   "id": "p5",
+   "name": "old-server",
+   "hostname": "old-server",
+   "ip": "100.90.0.5",
+   "connected": false,
+   "last_seen": "2026-10-01T00:00:00Z",
+   "os": "Linux",
+   "version": "0.34.1",
+   "login_expired": false,
+   "approval_required": false
+  }
+ ],
+ "netbird-routes": [
+  {
+   "id": "r1",
+   "network_id": "home-lan",
+   "description": "Home LAN",
+   "network": "192.168.1.0/24",
+   "domains": [],
+   "enabled": true,
+   "peer": "p1",
+   "peer_groups": []
+  },
+  {
+   "id": "r2",
+   "network_id": "office",
+   "description": "",
+   "network": "10.0.0.0/24",
+   "domains": [],
+   "enabled": false,
+   "peer": "p5",
+   "peer_groups": []
+  }
+ ],
+ "netbird-networks": [
+  {
+   "id": "n1",
+   "name": "Homelab",
+   "description": "",
+   "routers": [
+    "rt1"
+   ],
+   "routing_peers_count": 1,
+   "resources": [
+    "res1",
+    "res2"
+   ],
+   "policies": []
+  },
+  {
+   "id": "n2",
+   "name": "Lab",
+   "description": "",
+   "routers": [],
+   "routing_peers_count": 0,
+   "resources": [],
+   "policies": []
+  }
+ ],
  "cloudflare-tunnels": {
   "success": true,
   "errors": [],

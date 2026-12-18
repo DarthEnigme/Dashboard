@@ -1,7 +1,8 @@
 import { getConfig } from "./config";
 import { serviceIds } from "./config/slug";
 import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, pingsBetween, pruneHistory, setAppMeta, unrolledHours, upsertHour } from "./db";
-import { checkSpec, runCheck, type CertInfo, type PingResult } from "./checks";
+import { checkSpec, type CertInfo, type PingResult } from "./checks";
+import { runCheck } from "./checks/run";
 import { alertDecision, evaluate, hasAlertChannel, notify, sendAlert, type AlertState } from "./alerts";
 import { listMaintenance, listMutes, mutedNow, quietNow, type Maintenance, type Mutes } from "./maintenance";
 import type { Service, Settings } from "./config/schema";

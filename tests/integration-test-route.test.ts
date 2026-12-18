@@ -104,7 +104,7 @@ describe("POST /api/integrations/test", () => {
     for (const saved of [undefined, { group: "Infra", name: "Other" }, { group: "Nope", name: "Portainer" }]) {
       const res = await post({ widget: masked, saved });
       expect(res.status).toBe(422);
-      expect((await res.json()).errors).toEqual({ key: "Enter it again: there is no saved value to use" });
+      expect((await res.json()).errors).toEqual({ key: "Re-enter it: there is no saved value to use" });
     }
   });
 

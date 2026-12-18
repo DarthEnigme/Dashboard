@@ -1,15 +1,13 @@
-import type { z } from "zod";
 import { getIntegration } from "@/integrations";
 import { toResult, type Integration, type WidgetResult } from "@/integrations/types";
 import { msg } from "@/i18n";
 import { HttpError, type HttpErrorKind } from "./http";
 import { errorReason } from "./cache";
 import { readRaw } from "./config/load";
-import { substituteEnv } from "./config/env";
-import { restoreSecrets, unresolvedSecrets } from "./config/secrets";
+import { checkSettings, type FieldErrors } from "./config/checkSettings";
 
-// Trying an integration from the editor before it is saved: check the settings against its
-// schema, fill in the secrets the editor only has masked from the saved service, and run it once.
+// Trying an integration from the editor before it is saved: check the settings (checkSettings,
+// with the saved service's widget for the secrets the editor only has masked), and run it once.
 
 /** A service in services.yaml, by the names it has in the file (the editor's original names). */
 export interface SavedService {
@@ -25,7 +23,7 @@ export type TestOutcome = { ok: true; result: WidgetResult } | { ok: false; kind
 /** Settings ready to run, or what is wrong with them per field key ("" for the whole form). */
 export type Checked =
   | { ok: true; integration: Integration; config: unknown }
-  | { ok: false; errors: Record<string, string> };
+  | { ok: false; errors: FieldErrors };
 
 const TIMEOUT_MS = 10_000;
 
@@ -38,36 +36,15 @@ function savedWidget(saved: SavedService): unknown {
   return service?.widget;
 }
 
-/** A zod issue in words for the form (English keys, translated in the browser). */
-function issueText(issue: z.core.$ZodIssue): string {
-  if (issue.code === "invalid_type" && issue.input === undefined) return msg("Required");
-  if (issue.code === "too_small" && issue.origin === "string") return msg("Required");
-  if (issue.code === "invalid_format" && issue.format === "url") return msg("Not a full URL (e.g. http://host:8080)");
-  return issue.message;
-}
-
-/**
- * Check widget settings from the editor. Masked secrets come from the saved service, by the same
- * rule as saving (restoreSecrets: never across a change of type), then env placeholders are filled
- * in as when the config loads, then the integration's schema decides.
- */
+/** Check widget settings from the editor, as a save checks them, with the saved service's widget as their saved self. */
 export function checkWidget(widget: unknown, saved?: SavedService): Checked {
   if (!widget || typeof widget !== "object" || Array.isArray(widget)) return { ok: false, errors: { "": msg("No integration chosen") } };
   const { type } = widget as { type?: unknown };
   const integration = typeof type === "string" ? getIntegration(type) : undefined;
   if (!integration) return { ok: false, errors: { "": msg("Unknown integration") } };
 
-  const resolved = restoreSecrets(widget, saved ? savedWidget(saved) : undefined) as Record<string, unknown>;
-  const masked = unresolvedSecrets(resolved);
-  if (masked.length) return { ok: false, errors: Object.fromEntries(masked.map((k) => [k, msg("Enter it again: there is no saved value to use")])) };
-
-  const parsed = integration.schema.safeParse(substituteEnv(resolved));
-  if (!parsed.success) {
-    const errors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? "")] ??= issueText(issue);
-    return { ok: false, errors };
-  }
-  return { ok: true, integration, config: parsed.data };
+  const checked = checkSettings(widget, integration.schema, saved ? savedWidget(saved) : undefined);
+  return checked.ok ? { ok: true, integration, config: checked.value } : checked;
 }
 
 /** Run a checked integration once, as its tile would, giving up after 10 s (and cancelling its requests then). */

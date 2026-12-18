@@ -27,7 +27,8 @@ import { keywordsOf, search } from "@/integrations/catalog";
 import { useIntegrations } from "../edit/useIntegrations";
 import { listTabs } from "@/lib/tabs";
 import { cardStyleSettings, modes } from "@/lib/config/schema";
-import { builtInThemes } from "@/lib/theme";
+import { builtInThemes, CUSTOM_PREFIX, GLOW_ALIASES } from "@/lib/theme";
+import { pickTheme } from "@/lib/look";
 import { modeLabels } from "../settings/LookPickers";
 import type { ClientConfig, ClientService } from "@/lib/config/sanitize";
 import type { ClientAuth } from "@/lib/auth";
@@ -225,17 +226,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     // Your own look (Settings → Appearance sets everyone's).
     if (auth?.user) {
-      const command = (id: string, title: string, key: string, value: unknown, icon: LucideIcon, extra?: Record<string, unknown>): PaletteItem => ({
+      // `patch` is what it saves; its first key names the setting.
+      const command = (id: string, title: string, patch: Record<string, unknown>, icon: LucideIcon): PaletteItem => ({
         id,
         title,
         group: msg("Commands"),
         icon,
-        keywords: `${key} appearance`,
+        keywords: `${Object.keys(patch)[0]} appearance`,
         stay: true,
         run: async () => {
           setStatus({ text: `${title}…`, busy: true });
           try {
-            await sendJson("/api/profile/prefs", "PATCH", { [key]: value, ...extra });
+            await sendJson("/api/profile/prefs", "PATCH", patch);
             setStatus({ text: t("{name}: saved", { name: title }) });
             router.refresh();
             setTimeout(onClose, 700);
@@ -246,18 +248,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       });
       const themeNames: [string, string][] = [
         ...Object.entries(builtInThemes).map(([id, t]): [string, string] => [id, t.label]),
-        ...(config.settings.customThemes ?? []).map((t): [string, string] => [`custom:${t.id}`, t.label]),
+        ...(config.settings.customThemes ?? []).map((t): [string, string] => [`${CUSTOM_PREFIX}${t.id}`, t.label]),
       ];
       // Every option: the viewer's own look may differ from the global one in config.settings.
       // A theme brings its accent too.
-      for (const [name, label] of themeNames)
-        items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), "theme", name, Palette, { accent: "theme" }));
-      for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(modeLabels[m]) }), "mode", m, Palette));
+      for (const [name, label] of themeNames) items.push(command(`cmd:theme:${name}`, t("Theme: {name}", { name: label }), pickTheme(name), Palette));
+      for (const m of modes) items.push(command(`cmd:mode:${m}`, t("Mode: {name}", { name: t(modeLabels[m]) }), { mode: m }, Palette));
       // A card style stays when the theme changes; "theme" follows the theme's own.
       for (const s of cardStyleSettings)
-        items.push(command(`cmd:card-style:${s}`, s === "theme" ? t("Card style: the theme's") : t("Card style: {name}", { name: s[0].toUpperCase() + s.slice(1) }), "cardStyle", s, Palette));
-      for (const [label, g] of [["off", 0], ["subtle", 50], ["strong", 100]] as const)
-        items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), "glow", g, Palette));
+        items.push(command(`cmd:card-style:${s}`, s === "theme" ? t("Card style: the theme's") : t("Card style: {name}", { name: s[0].toUpperCase() + s.slice(1) }), { cardStyle: s }, Palette));
+      // The glow levels' amounts; the level "none" reads "off".
+      for (const [label, g] of [["off", GLOW_ALIASES.none], ["subtle", GLOW_ALIASES.subtle], ["strong", GLOW_ALIASES.strong]] as const)
+        items.push(command(`cmd:glow:${label}`, t("Hover glow: {name}", { name: t(label) }), { glow: g }, Palette));
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps

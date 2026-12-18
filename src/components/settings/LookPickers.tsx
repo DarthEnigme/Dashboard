@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type CSSProperties } from "react";
-import { accentOf, accentVars, builtInThemes, cardStyleOf, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
-import type { PreviewLook } from "@/lib/look";
+import { builtInThemes, CUSTOM_PREFIX, linearGradientCss, modes, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
+import { accentImage, PALETTE_SHEET_ID, renderLook, showLook, snapshotLook, type PageLook } from "@/lib/look";
+import { pageAccents } from "../AutoAccent";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -11,79 +12,46 @@ import { useT } from "@/i18n/client";
  * each user's own Appearance dialog.
  */
 
-function setFont(root: HTMLElement, family: string | undefined) {
-  if (family) root.style.setProperty("--font-choice", family);
-  else root.style.removeProperty("--font-choice");
-}
-
-function setGlow(root: HTMLElement, glow: string | number | undefined) {
-  root.dataset.glow = glowAttr(glow);
-  root.style.setProperty("--glow", String(glowAmount(glow) / 100));
-}
+const sheet = () => document.getElementById(PALETTE_SHEET_ID);
 
 /**
- * Draw a look on the page as the server would: the theme's colours in the mode, its card style, the
- * accent, glow and font. Accent "theme" comes from the palette stylesheet (so system mode can switch it
- * with the device); "auto" over a wallpaper is left to AutoAccent.
+ * Remember the page's look as it is now; the returned function puts it back. With `image`, the page
+ * shows that wallpaper's accent: put back with it, even if it was still being worked out when remembered.
  */
-function applyLook(root: HTMLElement, look: PreviewLook) {
-  const r = resolveTheme(look.theme, look.mode, look.custom);
-  const themeAccent = look.accent === "theme";
-  root.dataset.theme = r.theme;
-  root.dataset.style = cardStyleOf(look.cardStyle, r);
-  const sheet = document.getElementById("page-palette");
-  if (sheet) sheet.textContent = paletteCss(r);
-  if (themeAccent) for (const v of ["--accent", "--on-accent"]) root.style.removeProperty(v);
-  else if (look.accent !== "auto" || !look.wallpaper) for (const [v, value] of Object.entries(accentVars(accentOf(look.accent, r)))) root.style.setProperty(v, value);
-  setGlow(root, look.glow);
-  setFont(root, look.font);
-}
-
-const PREVIEW_VARS = ["--accent", "--on-accent", "--glow", "--font-choice"];
-
-/** Remember the page's look as it is now; the returned function puts it back. */
-function snapshotLook(root: HTMLElement): () => void {
-  const { theme, style, glow } = root.dataset;
-  const vars = PREVIEW_VARS.map((v) => [v, root.style.getPropertyValue(v)] as const);
-  const css = document.getElementById("page-palette")?.textContent ?? "";
-  return () => {
-    for (const [key, value] of Object.entries({ theme, style, glow })) {
-      if (value === undefined) delete root.dataset[key];
-      else root.dataset[key] = value;
-    }
-    for (const [v, value] of vars) {
-      if (value) root.style.setProperty(v, value);
-      else root.style.removeProperty(v);
-    }
-    const sheet = document.getElementById("page-palette");
-    if (sheet) sheet.textContent = css;
-  };
+function snapshot(image?: string): () => void {
+  const state = snapshotLook(document.documentElement, sheet());
+  return () => void showLook(document.documentElement, sheet(), state, image, pageAccents);
 }
 
 /**
  * Preview a look on the page while a settings screen is open, and put the page's own look back when it
  * closes. While `active` is false the page keeps its own look (put back if a preview was showing).
  * Call the returned `keep` once the look is saved: closing then leaves it as it is.
+ *
+ * The page gets exactly what the server renders for the look (renderLook); with accent "auto" over a
+ * wallpaper, the wallpaper's accent replaces the gradient's, as AutoAccent does on the page: in the same
+ * write once it is known, so changing anything else leaves --accent as it is.
  */
-export function useLookPreview(look: PreviewLook | undefined, active = true): () => void {
+export function useLookPreview(look: PageLook | undefined, active = true): () => void {
   const restore = useRef<() => void>(undefined);
-  const shown = useRef(false);
+  /** The look the preview shows, if it shows one. */
+  const shown = useRef<PageLook>(undefined);
   useEffect(() => {
-    restore.current = snapshotLook(document.documentElement);
+    restore.current = snapshot();
     return () => restore.current?.();
   }, []);
   const key = active && look ? JSON.stringify(look) : undefined;
   useEffect(() => {
     if (key && look) {
-      applyLook(document.documentElement, look);
-      shown.current = true;
+      shown.current = look;
+      return showLook(document.documentElement, sheet(), renderLook(look), accentImage(look), pageAccents);
     } else if (!active && shown.current) {
       restore.current?.();
-      shown.current = false;
+      shown.current = undefined;
     }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return useCallback(() => {
-    restore.current = snapshotLook(document.documentElement);
+    restore.current = snapshot(shown.current && accentImage(shown.current));
   }, []);
 }
 

@@ -4,25 +4,12 @@ import net from "node:net";
 import type { AddressInfo } from "node:net";
 import snmp from "net-snmp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { checkSpec, describeCheck, jsonAt, parsePingTime, runCheck } from "@/lib/checks";
+import { checkSpec, describeCheck } from "@/lib/checks";
+import { jsonAt, parsePingTime, runCheck } from "@/lib/checks/run";
 import { counterRate, findInterface, OID, parseStorage, parseSupplies, snmpIntegration } from "@/integrations/snmp";
 import { checkSchema, serviceSchema } from "@/lib/config/schema";
-import { checkFields } from "@/lib/checkFields";
 
 const svc = (o: Record<string, unknown>) => serviceSchema.parse({ name: "x", ...o });
-
-describe("check forms", () => {
-  it("has one per check type, asking only for settings its schema takes, required as the schema says", () => {
-    expect(Object.keys(checkFields).sort()).toEqual(checkSchema.options.map((o) => o.shape.type.value).sort());
-    for (const o of checkSchema.options) {
-      const shape = o.shape as Record<string, { safeParse(v: unknown): { success: boolean } }>;
-      for (const f of checkFields[o.shape.type.value].fields) {
-        expect(shape, `${o.shape.type.value}.${f.key}`).toHaveProperty(f.key);
-        expect(!!f.required, `${o.shape.type.value}.${f.key}`).toBe(!shape[f.key].safeParse(undefined).success);
-      }
-    }
-  });
-});
 
 describe("check specs", () => {
   it("keeps the old shorthands and fills in the link", () => {

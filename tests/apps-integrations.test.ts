@@ -5,6 +5,7 @@ import { parsePfsense } from "@/integrations/pfsense";
 import { parseNpm } from "@/integrations/npm";
 import { parseTraefik } from "@/integrations/traefik";
 import { parseTailscale } from "@/integrations/tailscale";
+import { parseNetbird } from "@/integrations/netbird";
 import { parseCloudflare } from "@/integrations/cloudflare";
 import { parseAuthentik, parseGitea, parseImmich, parseNextcloud, parsePaperless, parseSpeedtest } from "@/integrations/apps";
 import { parseArr, parseJellyfin, parsePlex, parseQbittorrent, parseSabnzbd, parseSeerr, parseTautulli, parseTransmission } from "@/integrations/media";
@@ -55,6 +56,50 @@ describe("network and edge", () => {
       ["router", "online"],
       ["laptop", "key 7 d"],
     ]);
+  });
+
+  it("netbird: connected peers, expired logins, approvals, routes and networks", () => {
+    const r = parseNetbird(f["netbird-peers"], f["netbird-routes"], f["netbird-networks"], now, 24);
+    expect(fields(r).map((x) => [x.label, x.value])).toEqual([
+      ["Connected", "1 / 5"],
+      ["Login expired", 1],
+      ["Pending approval", 1],
+      ["Routes", "1 / 2"],
+      ["Networks", 2],
+    ]);
+    expect(v(r, "Login expired")?.status).toBe("error");
+    // Connected first, then the most recently seen.
+    expect(r.list).toEqual([
+      { label: "nas", value: "connected" },
+      { label: "new-pc", value: "needs approval", status: "warn" },
+      { label: "phone", value: "last seen 3h 0m ago" },
+      { label: "old-server", value: "last seen 4d 0h ago", status: "warn" },
+      { label: "laptop", value: "login expired", status: "error" },
+    ]);
+    expect(r.sections).toEqual([
+      {
+        title: "Routes",
+        rows: [
+          { label: "Home LAN", value: "192.168.1.0/24" },
+          { label: "office", value: "disabled", status: "warn" },
+        ],
+      },
+      {
+        title: "Networks",
+        rows: [
+          { label: "Homelab", value: "1 routing peer" },
+          { label: "Lab", value: "0 routing peers", status: "warn" },
+        ],
+      },
+    ]);
+  });
+
+  it("netbird: a token that can't read routes or networks still shows its peers", () => {
+    const r = parseNetbird(f["netbird-peers"].slice(0, 1), undefined, undefined, now, 24);
+    expect(fields(r).map((x) => x.label)).toEqual(["Connected", "Login expired"]);
+    expect(r.sections).toBeUndefined();
+    expect(parseNetbird([], undefined, undefined, now, 24).fields[0].value).toBe("0 / 0");
+    expect(parseNetbird([{ name: "ghost" }], [], [], now, 24).list).toEqual([{ label: "ghost", value: "never connected", status: "warn" }]);
   });
 
   it("cloudflare: tunnel health and edges", () => {

@@ -15,6 +15,9 @@ test("apps tab: media, downloads, network edge and disks", async ({ page }) => {
   await expect(field(page, "Proxy Manager", "Proxy hosts")).toContainText("2 / 3");
   await expect(tile(page, "Proxy Manager")).toContainText("soon.example.com"); // large tile: certificate list
   await expect(field(page, "Tailscale", "Online")).toContainText("2 / 3");
+  await expect(field(page, "NetBird", "Connected")).toContainText("1 / 5");
+  await expect(field(page, "NetBird", "Routes")).toContainText("1 / 2"); // networks refused: left off, peers still shown
+  await expect(tile(page, "NetBird")).toContainText("needs approval"); // large tile: peer list
   await expect(field(page, "Disks", "Failing").locator('[data-status="error"]')).toContainText("1");
   await expect(field(page, "Game servers", "Running")).toContainText("1");
   await expect(field(page, "Game servers", "Offline")).toContainText("2");

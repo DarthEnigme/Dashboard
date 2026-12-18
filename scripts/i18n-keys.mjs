@@ -2,9 +2,10 @@
 // `node scripts/i18n-keys.mjs` prints them; `--missing` prints only those without a French translation.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const root = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1")), "..");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export function collectKeys(dir = path.join(root, "src")) {
   const keys = new Set();

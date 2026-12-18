@@ -4,6 +4,7 @@ import { GLOW_ALIASES } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
 import type { FieldSpec } from "@/integrations/fields";
 import { msg } from "@/i18n";
+import { ALERT_CHANNEL_DEFS } from "@/lib/alertChannels";
 
 const ALERT_VARS = "{{service}}, {{status}}, {{reason}}, {{duration}}, {{since}}, {{url}}, {{message}}, {{level}}, {{time}}";
 
@@ -23,95 +24,15 @@ export interface Section {
   extra?: SectionExtra;
 }
 
-/** Alert channels, one chip each in Settings → Monitoring & alerts; "messages" holds the templates. */
-export interface AlertChannel {
+/** The tabs of Settings → Monitoring & alerts' own panel: a chip per alert channel, then "messages" with the templates. */
+export interface AlertPanel {
   id: string;
   label: string;
   fields: FieldSpec[];
 }
 
-export const alertChannels: AlertChannel[] = [
-  {
-    id: "discord",
-    label: "Discord",
-    fields: [
-      { key: "alerts.discord", label: msg("Discord webhook URL"), secret: true, placeholder: "https://discord.com/api/webhooks/…" },
-    ],
-  },
-  {
-    id: "slack",
-    label: "Slack",
-    fields: [
-      { key: "alerts.slack", label: msg("Slack webhook URL"), secret: true, placeholder: "https://hooks.slack.com/services/…", help: msg("Slack app → Incoming Webhooks.") },
-    ],
-  },
-  {
-    id: "telegram",
-    label: "Telegram",
-    fields: [
-      { key: "alerts.telegramToken", label: msg("Telegram bot token"), secret: true, help: msg("From @BotFather. Send your bot a message first so it may write to you.") },
-      { key: "alerts.telegramChat", label: msg("Telegram chat"), placeholder: msg("123456789 or @mychannel"), help: msg("Your user or group id (ask @userinfobot), or a channel the bot is admin of.") },
-    ],
-  },
-  {
-    id: "gotify",
-    label: "Gotify",
-    fields: [
-      { key: "alerts.gotify", label: msg("Gotify server URL"), placeholder: "https://gotify.example.com" },
-      { key: "alerts.gotifyToken", label: msg("Gotify app token"), secret: true, help: msg("Apps → Create application.") },
-    ],
-  },
-  {
-    id: "ntfy",
-    label: "ntfy",
-    fields: [
-      { key: "alerts.ntfy", label: msg("ntfy topic URL"), secret: true, placeholder: "https://ntfy.sh/my-homelab-alerts" },
-      { key: "alerts.ntfyToken", label: msg("ntfy access token"), secret: true, help: msg("Only for protected topics.") },
-    ],
-  },
-  {
-    id: "email",
-    label: msg("Email"),
-    fields: [
-      { key: "alerts.email.host", label: msg("SMTP server"), placeholder: "smtp.example.com", help: msg("Email alerts. Fill in the server, from and to; the rest as your provider needs.") },
-      { key: "alerts.email.port", label: msg("SMTP port"), kind: "number", placeholder: "587", help: msg("587 (STARTTLS) or 465 (TLS).") },
-      { key: "alerts.email.user", label: msg("SMTP user") },
-      { key: "alerts.email.password", label: msg("SMTP password"), secret: true },
-      { key: "alerts.email.from", label: msg("Email from"), placeholder: "page@example.com" },
-      { key: "alerts.email.to", label: msg("Email to"), placeholder: "me@example.com, you@example.com" },
-    ],
-  },
-  {
-    id: "pushover",
-    label: "Pushover",
-    fields: [
-      { key: "alerts.pushoverToken", label: msg("Pushover app token"), secret: true, help: msg("pushover.net → Create an Application.") },
-      { key: "alerts.pushoverUser", label: msg("Pushover user key"), secret: true },
-    ],
-  },
-  {
-    id: "matrix",
-    label: "Matrix",
-    fields: [
-      { key: "alerts.matrix", label: msg("Matrix homeserver"), placeholder: "https://matrix.org" },
-      { key: "alerts.matrixToken", label: msg("Matrix access token"), secret: true, help: msg("Of the account that posts (a bot account is best); it must have joined the room.") },
-      { key: "alerts.matrixRoom", label: msg("Matrix room id"), placeholder: "!abcdefg:matrix.org" },
-    ],
-  },
-  {
-    id: "webhook",
-    label: msg("Webhook"),
-    fields: [
-      { key: "alerts.webhook", label: msg("Generic webhook URL"), secret: true, placeholder: msg("Home Assistant, n8n…") },
-      {
-        key: "alerts.webhookBody",
-        label: msg("Generic webhook body (JSON)"),
-        kind: "textarea",
-        placeholder: msg("{\n  \"text\": \"{{message}}\",\n  \"service\": \"{{service}}\",\n  \"level\": \"{{level}}\"\n}"),
-        help: msg("Empty sends Dashboard's own JSON. Values are escaped for JSON strings, so keep the quotes around them."),
-      },
-    ],
-  },
+export const alertPanels: AlertPanel[] = [
+  ...ALERT_CHANNEL_DEFS,
   {
     id: "messages",
     label: msg("Messages"),
@@ -136,7 +57,7 @@ export const alertChannels: AlertChannel[] = [
 ];
 
 /** Every field of a section, including those inside its own panel (alert channels), for search. */
-export const allFields = (s: Section): FieldSpec[] => (s.id === "monitoring" ? [...s.fields, ...alertChannels.flatMap((c) => c.fields)] : s.fields);
+export const allFields = (s: Section): FieldSpec[] => (s.id === "monitoring" ? [...s.fields, ...alertPanels.flatMap((c) => c.fields)] : s.fields);
 
 export const sections: Section[] = [
   {
@@ -268,7 +189,7 @@ export const sections: Section[] = [
       },
       { key: "alerts.title", label: msg("Sender name"), placeholder: "Dashboard", help: msg("Discord username, Gotify and ntfy title, and `title` in the webhook's JSON.") },
     ],
-    extraKeys: alertChannels.flatMap((c) => c.fields.map((f) => f.key)),
+    extraKeys: alertPanels.flatMap((c) => c.fields.map((f) => f.key)),
     extra: "testAlert",
   },
   {

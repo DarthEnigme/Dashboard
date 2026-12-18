@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { httpJson } from "@/lib/http";
-import type { InfoProvider, WeatherData } from "./types";
+import { msg } from "@/i18n";
+import { defineInfoWidget } from "./define";
+import type { WeatherData } from "./types";
 
 const schema = z.object({
   latitude: z.coerce.number().min(-90).max(90),
@@ -27,20 +29,29 @@ export function parseOpenMeteo(r: OpenMeteoResponse, cfg: z.infer<typeof schema>
   };
 }
 
-export const weather: InfoProvider<typeof schema, WeatherData> = {
+export const weather = defineInfoWidget({
   type: "weather",
+  label: msg("Weather"),
+  fields: [
+    { key: "label", label: msg("Place name"), placeholder: "Paris" },
+    { key: "latitude", label: msg("Latitude"), kind: "number" },
+    { key: "longitude", label: msg("Longitude"), kind: "number" },
+    { key: "units", label: msg("Units"), kind: "select" },
+  ],
   schema,
-  ttlMs: 10 * 60_000,
-  async fetch(cfg) {
-    const q = new URLSearchParams({
-      latitude: String(cfg.latitude),
-      longitude: String(cfg.longitude),
-      current: "temperature_2m,weather_code,is_day,wind_speed_10m",
-      daily: "temperature_2m_max,temperature_2m_min",
-      forecast_days: "1",
-      timezone: "auto",
-      ...(cfg.units === "imperial" ? { temperature_unit: "fahrenheit", wind_speed_unit: "mph" } : {}),
-    });
-    return parseOpenMeteo(await httpJson<OpenMeteoResponse>(`https://api.open-meteo.com/v1/forecast?${q}`), cfg);
+  server: {
+    ttlMs: 10 * 60_000,
+    async fetch(cfg) {
+      const q = new URLSearchParams({
+        latitude: String(cfg.latitude),
+        longitude: String(cfg.longitude),
+        current: "temperature_2m,weather_code,is_day,wind_speed_10m",
+        daily: "temperature_2m_max,temperature_2m_min",
+        forecast_days: "1",
+        timezone: "auto",
+        ...(cfg.units === "imperial" ? { temperature_unit: "fahrenheit", wind_speed_unit: "mph" } : {}),
+      });
+      return parseOpenMeteo(await httpJson<OpenMeteoResponse>(`https://api.open-meteo.com/v1/forecast?${q}`), cfg);
+    },
   },
-};
+});

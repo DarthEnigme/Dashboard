@@ -1,6 +1,6 @@
 import { fail, num, text } from "../clean";
 import { all, owned, run } from "../sql";
-import { ALERT_CHANNELS } from "../alerts";
+import { isAlertChannel } from "../alertChannels";
 import { ALERT_RULES, alertOp, type AlertKind, type AlertRule } from "./alerts";
 import { cleanSymbol, ownPortfolio } from "./store";
 import type { AlertInput } from "./types";
@@ -26,7 +26,7 @@ function clean(userId: number, b: AlertInput) {
   const spec = ALERT_RULES[kind];
   const op = alertOp(kind, String(b.op)) ? String(b.op) : fail("Pick a condition");
   const channels = Array.isArray(b.channels) ? [...new Set(b.channels.map(String))] : [];
-  if (channels.some((c) => !(ALERT_CHANNELS as string[]).includes(c))) fail("Unknown alert channel");
+  if (!channels.every(isAlertChannel)) fail("Unknown alert channel");
   return {
     kind,
     op,

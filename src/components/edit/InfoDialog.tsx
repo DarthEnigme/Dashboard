@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { infoFields } from "@/info/fields";
+import { useInfoWidgets } from "./useInfoWidgets";
 import { Dialog } from "./Dialog";
 import { FieldInput, inputClass } from "./FieldInput";
 import { visibleField } from "./fields";
+import { missingField } from "@/integrations/fields";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 
 export type RawInfoWidget = { type: string; [k: string]: unknown };
 
@@ -20,24 +22,26 @@ export function InfoDialog({ initial, onClose, onSave }: Props) {
   const [w, setW] = useState<RawInfoWidget>(initial ?? { type: "greeting" });
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const spec = infoFields[w.type];
+  const catalog = useInfoWidgets();
+  const spec = catalog?.get(w.type);
 
   const submit = async () => {
-    const missing = spec?.fields.find((f) => f.required && (w[f.key] ?? "") === "");
+    // The server checks the same before saving (write.ts); this names the field before the round trip.
+    const missing = spec && missingField(spec.fields, w);
     if (missing) return setError(t("{field} is required", { field: t(missing.label) }));
     setBusy(true);
     try {
       await onSave(w);
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog title={initial ? t("Edit {name}", { name: spec?.label ?? w.type }) : t("Add to info bar")} onClose={onClose} onSubmit={submit} error={error} busy={busy}>
+    <Dialog title={initial ? t("Edit {name}", { name: spec ? t(spec.label) : w.type }) : t("Add to info bar")} onClose={onClose} onSubmit={submit} error={error} busy={busy}>
       {!initial && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="f-info-type" className="text-xs font-medium text-muted">{t("Widget")}</label>
@@ -47,8 +51,8 @@ export function InfoDialog({ initial, onClose, onSave }: Props) {
             onChange={(e) => setW({ type: e.target.value, _key: w._key })}
             className={inputClass}
           >
-            {Object.entries(infoFields).map(([type, s]) => (
-              <option key={type} value={type}>{s.label}</option>
+            {(catalog?.list ?? [{ type: w.type, label: w.type }]).map((s) => (
+              <option key={s.type} value={s.type}>{t(s.label)}</option>
             ))}
           </select>
         </div>

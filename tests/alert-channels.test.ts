@@ -1,7 +1,8 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hasAlertChannel, notify, sendNotice } from "@/lib/alerts";
+import { configuredChannels, hasAlertChannel, notify, onlyChannels, sendNotice } from "@/lib/alerts";
+import type { Settings } from "@/lib/config/schema";
 
 describe("gotify and ntfy channels", () => {
   let server: http.Server;
@@ -80,5 +81,14 @@ describe("retrying a channel", () => {
     hits = {};
     expect(await send("/refused")).toEqual(["Webhook: HTTP 400"]);
     expect(hits["/refused"]).toBe(1);
+  });
+});
+
+describe("set up in Settings means set up for sending", () => {
+  it("counts a channel only once everything it needs is filled in", () => {
+    expect(configuredChannels({ telegramToken: "t" } as Settings["alerts"])).toEqual([]);
+    expect(configuredChannels({ telegramToken: "t", telegramChat: "42" } as Settings["alerts"])).toEqual(["telegram"]);
+    expect(configuredChannels({ email: { host: "smtp.example.com" } } as Settings["alerts"])).toEqual(["email"]);
+    expect(onlyChannels({ email: { host: "smtp" }, discord: "d" } as Settings["alerts"], ["discord"])).toEqual({ discord: "d" });
   });
 });

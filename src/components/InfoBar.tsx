@@ -29,6 +29,7 @@ import { bytes, duration } from "@/integrations/format";
 import { msg } from "@/i18n";
 import { formatLocale } from "@/i18n/format";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 import { Chip, ClockWidget, FinanceWidget, StatusWidget, TripWidget } from "./InfoWidgets";
 import { StocksWidget } from "./stocks/StocksWidget";
 import { TasksWidget } from "./tasks/TasksWidget";
@@ -74,13 +75,15 @@ export function InfoBar({ widgets, refreshSeconds }: { widgets: ClientInfoWidget
 }
 
 function Remote<T>({ index, interval, children }: { index: number; interval: number; children: (d: T) => ReactNode }) {
+  const t = useT();
   const { data, error } = useSWR<T>(`/api/info/${index}`, fetcher, { refreshInterval: interval * 1000, keepPreviousData: true });
   if (error && !data) {
+    const text = errorText(error, t);
     return (
       <Chip>
-        <span className="flex items-center gap-2 text-sm text-[var(--err)]" title={error.message}>
+        <span className="flex items-center gap-2 text-sm text-[var(--err)]" title={text}>
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span className="max-w-60 truncate">{error.message}</span>
+          <span className="max-w-60 truncate">{text}</span>
         </span>
       </Chip>
     );

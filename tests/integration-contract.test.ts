@@ -41,6 +41,7 @@ const PARSER_TESTS: Record<string, string> = {
   jellyfin: "parseJellyfin",
   metric: "parseJsonMetrics",
   minecraft: "minecraftResult",
+  netbird: "parseNetbird",
   netdata: "parseNetdata",
   nextcloud: "parseNextcloud",
   npm: "parseNpm",

@@ -6,8 +6,8 @@ import { Archive, ArchiveRestore, ArrowLeftRight, Banknote, CreditCard, Landmark
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { money } from "@/lib/finance/format";
 import type { AccountWithBalance } from "@/lib/finance/accounts";
-import type { FieldSpec } from "@/integrations/fields";
-import { FieldsDialog, getPath, setPath } from "../edit/FieldsDialog";
+import { getPath, missingField, type FieldSpec } from "@/integrations/fields";
+import { FieldsDialog, setPath } from "../edit/FieldsDialog";
 import { DeleteButton, IconButton } from "../edit/controls";
 import { Dialog } from "../edit/Dialog";
 import { FieldInput, type FormValue } from "../edit/FieldInput";
@@ -193,7 +193,7 @@ function TransferDialog({ accounts, onClose, onDone }: { accounts: AccountWithBa
     { key: "note", label: msg("Note"), placeholder: t("Transfer to {name}", { name: to.name }) },
   ];
   const submit = async () => {
-    const missing = fields.find((f) => f.required && (getPath(value, f.key) ?? "") === "");
+    const missing = missingField(fields, value);
     if (missing) return setError(t("{field} is required", { field: t(missing.label) }));
     setBusy(true);
     try {

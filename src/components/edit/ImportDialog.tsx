@@ -6,6 +6,7 @@ import { sendJson } from "@/lib/fetcher";
 import { Dialog } from "./Dialog";
 import { inputClass } from "./FieldInput";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 
 const NAMES = ["services", "bookmarks", "settings", "widgets", "docker"] as const;
 type Files = Partial<Record<(typeof NAMES)[number], string>>;
@@ -43,7 +44,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     try {
       setSummary(await sendJson<Summary>("/api/config/import", "POST", { files: f }));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
     }
   };
 
@@ -55,7 +56,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       onImported();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e, t));
     } finally {
       setBusy(false);
     }

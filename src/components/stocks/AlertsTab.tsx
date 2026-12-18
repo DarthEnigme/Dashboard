@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { BellOff, BellRing, Pencil, Plus, X } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { ALERT_RULES, ALERT_KINDS, alertOp, alertOps, type AlertKind, type AlertRule } from "@/lib/stocks/alerts";
-import { alertChannels } from "../settings/sections";
+import { alertChannel } from "@/lib/alertChannels";
 import type { Portfolio } from "@/lib/stocks/types";
 import { number } from "@/i18n/format";
 import { useT } from "@/i18n/client";
@@ -25,7 +25,6 @@ interface AlertsData {
 
 /** What the threshold is counted in. */
 const unit = (kind: AlertKind, op: string) => alertOp(kind, op)?.unit ?? "amount";
-const CHANNEL_NAMES: Record<string, string> = Object.fromEntries(alertChannels.map((c) => [c.id, c.label]));
 
 /** A rule in words, in the reader's language. */
 function Sentence({ rule, portfolios }: { rule: AlertRule; portfolios: Portfolio[] }) {
@@ -79,7 +78,7 @@ export function AlertsTab({ portfolios, preset }: { portfolios: Portfolio[]; pre
               <div className="min-w-0 flex-1 text-sm">
                 <Sentence rule={a} portfolios={portfolios} />
                 <div className="text-xs text-muted">
-                  {t(ALERT_RULES[a.kind].label)} · {a.channels.length ? a.channels.map((c) => CHANNEL_NAMES[c] ?? c).join(", ") : t("all channels")}
+                  {t(ALERT_RULES[a.kind].label)} · {a.channels.length ? a.channels.map((c) => t(alertChannel(c)?.label ?? c)).join(", ") : t("all channels")}
                   {a.fired_at && ` · ${t("last sent {date}", { date: new Date(a.fired_at).toLocaleString() })}`}
                   {a.note && ` · ${a.note}`}
                 </div>
@@ -180,7 +179,7 @@ function AlertDialog({ rule, portfolios, channels, onSave, onClose }: { rule: Al
             {channels.map((c) => (
               <label key={c} className="flex items-center gap-1.5">
                 <input type="checkbox" checked={chosen.includes(c)} onChange={(e) => setChosen(e.target.checked ? [...chosen, c] : chosen.filter((x) => x !== c))} />
-                {CHANNEL_NAMES[c] ?? c}
+                {t(alertChannel(c)?.label ?? c)}
               </label>
             ))}
           </div>

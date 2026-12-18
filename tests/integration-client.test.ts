@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connect } from "@/integrations/client";
+import { connect, type HttpClient } from "@/integrations/client";
 import { HttpError } from "@/lib/http";
 
 // A service that echoes what it got, and a login that hands out numbered sessions.
@@ -77,6 +77,25 @@ describe("integration HTTP client", () => {
     expect((await c.json<{ query: Record<string, string> }>("/echo")).query._sid).toBe("q1");
     await new Promise((r) => setTimeout(r, 40));
     expect((await c.json<{ query: Record<string, string> }>("/echo")).query._sid).toBe("q2");
+  });
+
+  it("doesn't let one caller's abort fail a login others share", async () => {
+    const key = `shared-${Math.random()}`;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const login = async (c: HttpClient) => {
+      await gate;
+      return { headers: { "X-Sid": (await c.json<{ sid: string }>("/login")).sid }, basePath: "/prefix" };
+    };
+    const abort = new AbortController();
+    const tester = connect({ url: base }, { signal: abort.signal, session: { key, login } });
+    const tile = connect({ url: base }, { session: { key, login } });
+    const testRun = tester.json("/data").catch(() => "aborted");
+    const tileRun = tile.json("/data");
+    abort.abort(); // the connection test gives up while the shared login is under way
+    release();
+    await expect(tileRun).resolves.toEqual({ ok: true });
+    expect(await testRun).toBe("aborted");
   });
 
   it("gives up after one renewal, with an error that names the problem", async () => {

@@ -39,7 +39,7 @@ export async function PUT(req: Request) {
   const { user } = await viewer();
   saveVersionBefore(body.file as ConfigFile, user?.username ?? null);
   const result = writeConfig(body.file as ConfigFile, body.data);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 422 });
+  if (!result.ok) return NextResponse.json({ error: result.error, issues: result.issues }, { status: 422 });
   if (body.file === "settings") {
     // Archive an app just turned off now rather than at the next hourly run; the save stands either way.
     try {

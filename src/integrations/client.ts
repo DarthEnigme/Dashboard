@@ -123,12 +123,12 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
     for (const [k, v] of Object.entries(grant?.query ?? {})) u.searchParams.set(k, v);
     return u.toString();
   };
-  const send = (path: string, init: RequestOptions, grant?: SessionGrant) => {
+  const send = (path: string, init: RequestOptions, grant: SessionGrant | undefined, signal: AbortSignal | undefined) => {
     const { json, form, body, headers, ...rest } = init;
     const encoded = encode({ json, form, body });
     return http(url(path, grant), {
       timeoutMs: opts.timeoutMs,
-      signal: opts.signal,
+      signal,
       ...rest,
       body: encoded.body,
       headers: { ...fixed, ...grant?.headers, ...(encoded.type ? { "Content-Type": encoded.type } : {}), ...headers },
@@ -138,9 +138,12 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
     });
   };
 
-  const plain = withBodies(host, (p) => url(p), (path, init) => send(path, init));
+  const plain = withBodies(host, (p) => url(p), (path, init) => send(path, init, undefined, opts.signal));
   const session = opts.session;
   if (!session) return plain;
+  // A login is shared by every service on this URL and key: one caller giving up (a connection
+  // test that timed out) mustn't fail it for the tiles waiting on it, so it only has the timeout.
+  const loginClient = withBodies(host, (p) => url(p), (path, init) => send(path, init, undefined, undefined));
   const cacheKey = `${base}|${session.key}`;
   const expired = session.expired ?? ((r: Response) => r.status === 401);
 
@@ -148,7 +151,7 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
   const renew = (stale: Promise<SessionGrant> | undefined): Promise<SessionGrant> => {
     const current = sessions.get(cacheKey);
     if (current && current !== stale) return current;
-    const login = session.login(plain);
+    const login = session.login(loginClient);
     sessions.set(cacheKey, login);
     // A failed login isn't kept: the next request tries again.
     login.catch(() => {
@@ -166,9 +169,9 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
 
   return withBodies(host, (p) => url(p), async (path, init) => {
     const [used, grant] = await current();
-    const res = await send(path, init, grant);
+    const res = await send(path, init, grant, opts.signal);
     if (!(await expired(res))) return res;
     await res.body?.cancel();
-    return send(path, init, await renew(used));
+    return send(path, init, await renew(used), opts.signal);
   });
 }

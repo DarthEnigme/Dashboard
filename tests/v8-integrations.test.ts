@@ -4,7 +4,7 @@ import net from "node:net";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bedrockStatus, chatText, javaStatus, javaStatusJson, javaStatusRequest, parseBedrockPong, readVarint, varint } from "@/lib/minecraft";
-import { runCheck, udpPayload } from "@/lib/checks";
+import { runCheck, udpPayload } from "@/lib/checks/run";
 import { getIntegration } from "@/integrations";
 import { parsePelican, pelican, type PelicanResources } from "@/integrations/pelican";
 import { parseWireguard, wireguard, type WgClient } from "@/integrations/wireguard";

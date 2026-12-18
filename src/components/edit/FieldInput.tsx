@@ -7,6 +7,7 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 import type { FieldSpec } from "@/integrations/fields";
 import { MASK } from "@/lib/config/schema";
+import { keepOrigins, stripMeta } from "@/lib/config/secrets";
 import { useT } from "@/i18n/client";
 
 /** Strings, numbers and booleans, plus string[] for "list" and any YAML value for "yaml". */
@@ -285,7 +286,9 @@ function ListInput({ id, value, placeholder, onChange }: { id: string; value: un
 
 /** Nested values edited as YAML; the last valid parse is kept while the text is invalid. */
 function YamlInput({ id, value, placeholder, onChange }: { id: string; value: unknown; placeholder?: string; onChange: (v: FormValue) => void }) {
-  const [text, setText] = useState(value === undefined ? "" : YAML.stringify(value).trimEnd());
+  // The text leaves out the editor's "_" keys; the value keeps their origins (secrets.ts).
+  const [initial] = useState(value);
+  const [text, setText] = useState(value === undefined ? "" : YAML.stringify(stripMeta(value)).trimEnd());
   const [error, setError] = useState<string>();
   return (
     <>
@@ -300,7 +303,7 @@ function YamlInput({ id, value, placeholder, onChange }: { id: string; value: un
           try {
             const parsed = e.target.value.trim() ? YAML.parse(e.target.value) : undefined;
             setError(undefined);
-            onChange(parsed ?? undefined);
+            onChange(keepOrigins(initial, parsed ?? undefined));
           } catch (err) {
             setError((err as Error).message.split("\n")[0]);
           }

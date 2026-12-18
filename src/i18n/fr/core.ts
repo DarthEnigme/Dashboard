@@ -547,6 +547,7 @@ export const core: Record<string, string> = {
   Running: "En cours",
 
   // ---------- S ----------
+  SNMP: "SNMP",
   "SSO and directory logins with this verified email are linked to this account.": "Les connexions SSO et annuaire avec cet e-mail vérifié sont reliées à ce compte.",
   "Sample “{name}” alert sent.": "Alerte d’exemple « {name} » envoyée.",
   "Sample: service back up": "Exemple : service de retour",

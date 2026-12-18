@@ -8,13 +8,14 @@ import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Info, Search, X } fr
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
+import { markSecretLists, stripMeta } from "@/lib/config/secrets";
 import { CUSTOM_PREFIX, DEFAULT_THEME, resolveTheme, type CustomTheme } from "@/lib/theme";
 import { lookOf, pickTheme } from "@/lib/look";
-import type { FieldSpec } from "@/integrations/fields";
+import { getPath, type FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
 import { FieldInput, type FormValue } from "../edit/FieldInput";
-import { getPath, setPath } from "../edit/FieldsDialog";
+import { setPath } from "../edit/FieldsDialog";
 import { UsersPanel } from "../edit/UsersPanel";
 import { GroupsPanel } from "../edit/GroupsPanel";
 import { AuditPanel } from "../edit/AuditPanel";
@@ -41,8 +42,11 @@ function clientSettings(s: Settings): ClientSettings {
   return rest;
 }
 
-/** The file as it reads now: an older look (theme: dark, the old default accent…) shows, and is saved, in the new form. */
-const current = (s: Obj) => migrateSettings(s) as Obj;
+/**
+ * The file as it reads now: an older look (theme: dark, the old default accent…) shows, and is saved, in the new form.
+ * Lists whose items hold secrets are marked with their origins (secrets.ts), so none takes another's secret.
+ */
+const current = (s: Obj) => markSecretLists(migrateSettings(s) as Obj);
 
 const matches = (f: FieldSpec, q: string) => [f.label, f.key, f.help ?? ""].some((t) => t.toLowerCase().includes(q));
 
@@ -59,6 +63,8 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
   const router = useRouter();
   const [saved, setSaved] = useState<Obj>(() => current(initial));
   const [draft, setDraft] = useState<Obj>(saved);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   // Remount the inputs after loading from disk: list and YAML inputs keep their own text.
   const [generation, setGeneration] = useState(0);
   const [active, setActive] = useState(sections[0].id);
@@ -139,8 +145,17 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
     if (errorCount) return;
     setBusy(true);
     try {
-      await sendJson("/api/config", "PUT", { file: "settings", data: draft });
-      setSaved(draft);
+      const sent = draft;
+      await sendJson("/api/config", "PUT", { file: "settings", data: sent });
+      // The file now holds the lists in this order: their origins are marked again, and the inputs
+      // that keep their own copy of them (YAML text) start again from the new ones.
+      const next = markSecretLists(stripMeta(sent) as Obj);
+      setSaved(next);
+      // Edited while saving: that draft keeps its marks, as the layout editor does.
+      if (draftRef.current === sent && JSON.stringify(next) !== JSON.stringify(sent)) {
+        setDraft(next);
+        setGeneration((g) => g + 1);
+      }
       // The saved look is now the page's own, unless the admin has theirs: the page goes back to it,
       // and the refresh below draws it over the new global look.
       if (!own) keepLook();

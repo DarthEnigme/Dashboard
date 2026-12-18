@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { canEdit, sameOrigin, viewer } from "@/lib/auth";
 import { readRaw } from "@/lib/config/load";
 import { saveVersionBefore } from "@/lib/config/history";
-import { writeConfig } from "@/lib/config/write";
+import { checkWrite, commitWrite } from "@/lib/config/write";
+import type { ConfigFile } from "@/lib/config/schema";
 import { convertHomepage, type HomepageFiles } from "@/lib/import/homepage";
 import { audit } from "@/lib/auth/users";
 
@@ -36,17 +37,27 @@ export async function POST(req: Request) {
   const combine = (existing: Obj[], incoming: Obj[]) =>
     merge ? [...existing, ...incoming.filter((g) => !existing.some((e) => e.name === g.name))] : incoming;
 
-  const writes: [Parameters<typeof writeConfig>[0], unknown][] = [];
+  const writes: [ConfigFile, unknown][] = [];
   if (b.files.settings?.trim()) writes.push(["settings", { ...((readRaw("settings") as Obj | undefined) ?? {}), ...c.settings }]);
   if (b.files.services?.trim()) writes.push(["services", combine(list("services"), c.services)]);
   if (b.files.bookmarks?.trim()) writes.push(["bookmarks", combine(list("bookmarks"), c.bookmarks)]);
   if (b.files.widgets?.trim()) writes.push(["widgets", merge ? [...list("widgets"), ...c.widgets] : c.widgets]);
 
-  const { user } = await viewer();
+  // Every file is checked before any is written: an import is applied whole or not at all. Its
+  // records aren't held to their definitions (see checkWrite): the warnings list what to fill in.
+  const texts: [ConfigFile, string][] = [];
   for (const [file, data] of writes) {
+    const r = checkWrite(file, data, { records: false });
+    if (!r.ok) {
+      const issues = r.issues.map((i) => ({ ...i, where: [`${file}.yaml`, ...i.where] }));
+      return NextResponse.json({ error: `${file}.yaml: ${r.error}`, issues }, { status: 422 });
+    }
+    texts.push([file, r.text]);
+  }
+  const { user } = await viewer();
+  for (const [file, text] of texts) {
     saveVersionBefore(file, user?.username ?? null);
-    const r = writeConfig(file, data);
-    if (!r.ok) return NextResponse.json({ error: `${file}.yaml: ${r.error}` }, { status: 422 });
+    commitWrite(file, text);
   }
   audit(user?.username ?? null, "config-import-homepage", { mode: b.mode, files: writes.map(([f]) => f) });
   return NextResponse.json({ ...summary, written: writes.map(([f]) => f) });

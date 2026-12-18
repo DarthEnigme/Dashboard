@@ -1,10 +1,10 @@
-import { http } from "./http";
 import type { Settings } from "./config/schema";
 import { loadConfig } from "./config/load";
 import { getAppMeta, setAppMeta } from "./db";
 import { duration } from "@/integrations/format";
 import { count } from "./stats";
-import { ownEnv } from "@/lib/env";
+import { ALERT_CHANNEL_DEFS, channelReady } from "./alertChannels";
+import { ALERT_SENDERS, renderTemplate, type AlertLevel, type AlertMessage } from "./alertSend";
 
 export interface AlertState {
   failures: number;
@@ -74,27 +74,21 @@ export function describeAlert(p: AlertPayload): string {
   return `${p.service} is back UP after ${secs < 60 ? `${secs}s` : duration(secs)}.`;
 }
 
-type Level = "info" | "warn" | "error";
+type Level = AlertLevel;
 
-/** Each alert channel and the settings it needs, all of them set, to be on. */
-const CHANNELS = {
-  discord: ["discord"],
-  webhook: ["webhook"],
-  gotify: ["gotify", "gotifyToken"],
-  ntfy: ["ntfy"],
-  slack: ["slack"],
-  telegram: ["telegramToken", "telegramChat"],
-  email: ["email"],
-  pushover: ["pushoverToken", "pushoverUser"],
-  matrix: ["matrix", "matrixToken", "matrixRoom"],
-} as const satisfies Record<string, readonly (keyof Settings["alerts"])[]>;
-export type AlertChannel = keyof typeof CHANNELS;
-export const ALERT_CHANNELS = Object.keys(CHANNELS) as AlertChannel[];
+export { ALERT_CHANNELS, type AlertChannel } from "./alertChannels";
+export { renderTemplate } from "./alertSend";
 
-const isSet = (cfg: Settings["alerts"], key: keyof Settings["alerts"]) => (key === "email" ? !!cfg.email?.host : !!cfg[key]);
+/** A setting under `alerts` by its path ("email.host"), filled in. */
+const isSet = (cfg: Settings["alerts"], path: string) => {
+  const v = path.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), cfg);
+  return v !== undefined && v !== null && v !== "";
+};
+
+const readyChannels = (cfg: Settings["alerts"]) => ALERT_CHANNEL_DEFS.filter((c) => channelReady(c, (k) => isSet(cfg, k)));
 
 /** The channels these settings turn on. */
-export const configuredChannels = (cfg: Settings["alerts"]) => ALERT_CHANNELS.filter((c) => CHANNELS[c].every((k) => isSet(cfg, k)));
+export const configuredChannels = (cfg: Settings["alerts"]) => readyChannels(cfg).map((c) => c.id);
 
 export const hasAlertChannel = (cfg: Settings["alerts"]) => configuredChannels(cfg).length > 0;
 
@@ -102,23 +96,10 @@ export const hasAlertChannel = (cfg: Settings["alerts"]) => configuredChannels(c
 export function onlyChannels(cfg: Settings["alerts"], keep: readonly string[]): Settings["alerts"] {
   if (!keep.length) return cfg;
   const out = { ...cfg };
-  for (const c of ALERT_CHANNELS) if (!keep.includes(c)) for (const k of CHANNELS[c]) delete out[k];
+  // Unsetting a required setting turns its channel off ("email.host": the whole email block).
+  for (const c of ALERT_CHANNEL_DEFS) if (!keep.includes(c.id)) for (const k of c.requires) delete out[k.split(".")[0] as keyof typeof out];
   return out;
 }
-
-/**
- * Fill {{name}} placeholders; unknown names become empty. `escape` adapts values to the target (JSON strings).
- * Alerts have service, status, reason, duration, durationSeconds, since, url, error, httpStatus; notices have
- * their own fields (service, version, category…); all have message, level, kind, time and title.
- */
-export function renderTemplate(tpl: string, vars: Record<string, unknown>, escape: (s: string) => string = (s) => s): string {
-  return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => {
-    const v = vars[k];
-    return escape(v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
-  });
-}
-
-const jsonEscape = (s: string) => JSON.stringify(s).slice(1, -1);
 
 /** Send to every configured channel; resolves to the per-channel errors (empty on success). */
 export async function sendAlert(cfg: Settings["alerts"], p: AlertPayload): Promise<string[]> {
@@ -137,7 +118,7 @@ export async function sendAlert(cfg: Settings["alerts"], p: AlertPayload): Promi
   };
   const tpl = p.status === "down" ? cfg.messages?.down : p.status === "up" ? cfg.messages?.up : undefined;
   const text = tpl?.trim() ? renderTemplate(tpl, withCommon(cfg, vars)) : builtIn;
-  return deliver(cfg, text, level, color, p.url, { ...p, message: text }, vars);
+  return deliver(cfg, { text, level, color, url: p.url, json: { ...p, message: text } }, vars);
 }
 
 export interface Notice {
@@ -155,7 +136,7 @@ export function sendNotice(cfg: Settings["alerts"], n: Notice): Promise<string[]
   const color = n.level === "error" ? 0xf43f5e : n.level === "warn" ? 0xf59e0b : 0x8b5cf6;
   const tpl = cfg.messages?.notice;
   const text = tpl?.trim() ? renderTemplate(tpl, withCommon(cfg, n)) : n.message;
-  return deliver(cfg, text, n.level, color, n.url, { ...n, message: text }, n);
+  return deliver(cfg, { text, level: n.level, color, url: n.url, json: { ...n, message: text } }, n);
 }
 
 /**
@@ -187,156 +168,24 @@ const senderName = (cfg: Settings["alerts"]) => cfg.title?.trim() || "Dashboard"
 
 const withCommon = (cfg: Settings["alerts"], vars: Record<string, unknown>) => ({ time: new Date().toISOString(), title: senderName(cfg), ...vars });
 
-/** HTTP headers are Latin-1: anything else goes as an RFC 2047 encoded word (ntfy decodes it). */
-const headerText = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=`);
-
-const PRIORITY = { gotify: { info: 3, warn: 5, error: 8 }, ntfy: { info: "3", warn: "4", error: "5" }, pushover: { info: 0, warn: 0, error: 1 } } as const;
-/** Pushover's API; DASHBOARD_PUSHOVER_URL points tests at a mock. */
-const PUSHOVER = ownEnv("PUSHOVER_URL") ?? "https://api.pushover.net";
-
-/** Email through SMTP; the subject is the alert's first line. */
-async function sendEmail(cfg: NonNullable<Settings["alerts"]["email"]>, title: string, text: string, url: string | undefined, level: Level) {
-  const { createTransport } = await import("nodemailer");
-  const transport = createTransport({
-    host: cfg.host,
-    port: cfg.port,
-    secure: cfg.secure ?? cfg.port === 465,
-    auth: cfg.user ? { user: cfg.user, pass: cfg.password ?? "" } : undefined,
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
-  });
-  const first = text.split("\n")[0].slice(0, 150);
-  await transport.sendMail({
-    from: cfg.from.includes("<") ? cfg.from : `"${title.replace(/"/g, "")}" <${cfg.from}>`,
-    to: cfg.to,
-    subject: level === "error" ? `[${title}] ${first}` : `${title}: ${first}`,
-    text: url ? `${text}\n\n${url}` : text,
-  });
-  transport.close();
-}
-/** Wait before the second try; DASHBOARD_ALERT_RETRY_MS shortens it in tests. */
-const RETRY_MS = Number(ownEnv("ALERT_RETRY_MS") ?? 2000);
-const TAGS = { info: "information_source", warn: "warning", error: "rotating_light" } as const;
-
-async function deliver(
-  cfg: Settings["alerts"],
-  text: string,
-  level: Level,
-  color: number,
-  url: string | undefined,
-  webhookBody: object,
-  vars: Record<string, unknown>,
-): Promise<string[]> {
+/** Send to every channel the settings turn on, at once; resolves to the per-channel errors (empty on success). */
+async function deliver(cfg: Settings["alerts"], m: Omit<AlertMessage, "title" | "vars">, vars: Record<string, unknown>): Promise<string[]> {
+  const channels = readyChannels(cfg);
+  if (!channels.length) return ["No alert channel configured"];
+  const message: AlertMessage = { ...m, title: senderName(cfg), vars: withCommon(cfg, { ...vars, message: m.text }) };
   const errors: string[] = [];
-  const title = senderName(cfg);
-  // Counted per channel for the Prometheus export.
-  const sent = (channel: string) => count("dashboard_alerts_sent_total", { channel });
-  const failed = (channel: string, why: string) => {
-    count("dashboard_alerts_failed_total", { channel });
-    errors.push(`${channel}: ${why}`);
-  };
-  const post = async (name: string, target: string, body: unknown, headers: Record<string, string> = { "Content-Type": "application/json" }) => {
-    // One more try after a short wait when the channel is unreachable, busy (429) or failing (5xx).
-    for (let attempt = 0; ; attempt++) {
-      let error: string;
-      let retry = true;
-      try {
-        const res = await http(target, {
-          method: "POST",
-          headers,
-          body: typeof body === "string" ? body : JSON.stringify(body),
-          timeoutMs: 8000,
-        });
-        await res.body?.cancel();
-        if (res.ok) return sent(name);
-        error = `HTTP ${res.status}`;
-        retry = res.status === 429 || res.status >= 500;
-      } catch (e) {
-        error = (e as Error).message;
-      }
-      if (!retry || attempt >= 1) {
-        failed(name, error);
-        return;
-      }
-      await new Promise((r) => setTimeout(r, RETRY_MS));
-    }
-  };
-
-  const jobs: Promise<void>[] = [];
-  if (cfg.discord) {
-    jobs.push(
-      post("Discord", cfg.discord, {
-        username: title,
-        // Embed titles are capped at 256 characters; longer templates go in the description.
-        embeds: [text.length > 256 ? { title, description: text.slice(0, 4000), url, color, timestamp: new Date().toISOString() } : { title: text, url, color, timestamp: new Date().toISOString() }],
-      }),
-    );
-  }
-  if (cfg.webhook) {
-    const custom = cfg.webhookBody?.trim();
-    jobs.push(post("Webhook", cfg.webhook, custom ? renderTemplate(custom, withCommon(cfg, { ...vars, message: text }), jsonEscape) : { title, ...webhookBody }));
-  }
-  if (cfg.gotify && cfg.gotifyToken) {
-    jobs.push(
-      post("Gotify", `${cfg.gotify.replace(/\/+$/, "")}/message?token=${encodeURIComponent(cfg.gotifyToken)}`, {
-        title,
-        message: url ? `${text}\n${url}` : text,
-        priority: PRIORITY.gotify[level],
-      }),
-    );
-  }
-  if (cfg.ntfy) {
-    const headers: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8", Title: headerText(title), Priority: PRIORITY.ntfy[level], Tags: TAGS[level] };
-    if (url) headers.Click = url;
-    if (cfg.ntfyToken) headers.Authorization = `Bearer ${cfg.ntfyToken}`;
-    jobs.push(post("ntfy", cfg.ntfy, text, headers));
-  }
-  if (cfg.slack) jobs.push(post("Slack", cfg.slack, { text: url ? `${text}\n<${url}>` : text }));
-  if (cfg.telegramToken && cfg.telegramChat) {
-    // Tokens look like 123456:ABC-def; anything else must not end up in the URL path.
-    if (!/^\d+:[\w-]+$/.test(cfg.telegramToken)) errors.push("Telegram: the bot token looks wrong (expected 123456:ABC…)");
-    else {
-      jobs.push(
-        post("Telegram", `https://api.telegram.org/bot${cfg.telegramToken}/sendMessage`, {
-          chat_id: cfg.telegramChat,
-          text: url ? `${text}\n${url}` : text,
-          disable_web_page_preview: true,
-        }),
-      );
-    }
-  }
-  if (cfg.email?.host) {
-    jobs.push(sendEmail(cfg.email, title, text, url, level).then(() => sent("Email"), (e) => failed("Email", (e as Error).message)));
-  }
-  if (cfg.pushoverToken && cfg.pushoverUser) {
-    const form = new URLSearchParams({ token: cfg.pushoverToken, user: cfg.pushoverUser, title, message: text, priority: String(PRIORITY.pushover[level]) });
-    if (url) form.set("url", url);
-    jobs.push(post("Pushover", `${PUSHOVER}/1/messages.json`, form.toString(), { "Content-Type": "application/x-www-form-urlencoded" }));
-  }
-  if (cfg.matrix && cfg.matrixToken && cfg.matrixRoom) {
-    // Each message needs its own transaction id, or Matrix treats it as a retry of the last one.
-    const txn = `page-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const target = `${cfg.matrix.replace(/\/+$/, "")}/_matrix/client/v3/rooms/${encodeURIComponent(cfg.matrixRoom)}/send/m.room.message/${txn}`;
-    jobs.push(
-      (async () => {
-        try {
-          const res = await http(target, {
-            method: "PUT",
-            headers: { Authorization: `Bearer ${cfg.matrixToken}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ msgtype: "m.text", body: url ? `${text}\n${url}` : text }),
-            timeoutMs: 8000,
-          });
-          await res.body?.cancel();
-          if (res.ok) sent("Matrix");
-          else failed("Matrix", `HTTP ${res.status}`);
-        } catch (e) {
-          failed("Matrix", (e as Error).message);
-        }
-      })(),
-    );
-  }
-  await Promise.all(jobs);
-  if (!jobs.length && !errors.length) errors.push("No alert channel configured");
+  await Promise.all(
+    channels.map((c) =>
+      // A send that throws before its first await fails its own channel only.
+      Promise.resolve().then(() => ALERT_SENDERS[c.id](message, cfg)).then(
+        // Counted per channel for the Prometheus export.
+        () => count("dashboard_alerts_sent_total", { channel: c.label }),
+        (e) => {
+          count("dashboard_alerts_failed_total", { channel: c.label });
+          errors.push(`${c.label}: ${(e as Error).message}`);
+        },
+      ),
+    ),
+  );
   return errors;
 }

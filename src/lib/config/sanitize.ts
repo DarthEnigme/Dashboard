@@ -1,6 +1,7 @@
 import type { LoadedConfig } from "./load";
 import { serviceIds } from "./slug";
 import {
+  isSecretField,
   isSecretKey,
   MASK,
   SETTINGS_SECRETS,
@@ -12,8 +13,9 @@ import {
 } from "./schema";
 import { isPlaceholder } from "./env";
 import { getIntegration } from "@/integrations";
+import { getInfoWidget } from "@/info";
 import type { FieldSpec } from "@/integrations/fields";
-import { checkFields } from "@/lib/checkFields";
+import { getCheck } from "@/lib/checks";
 
 export interface ClientService {
   id: string;
@@ -57,8 +59,11 @@ export interface ClientConfig {
   errors: string[];
 }
 
-const withoutSecrets = (o: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(o).filter(([k]) => !isSecretKey(k) && k !== "headers"));
+/** An info widget without what its form declares secret, nor keys named like secrets (SECRET_KEYS, headers). */
+function withoutSecrets(o: Record<string, unknown>) {
+  const declared = new Set(getInfoWidget(String(o.type))?.fields.filter((f) => f.secret).map((f) => f.key));
+  return Object.fromEntries(Object.entries(o).filter(([k]) => !declared.has(k) && !isSecretField(k)));
+}
 
 /**
  * Who must be able to see a service: its group's audience and its own (both apply); personal finance
@@ -129,7 +134,7 @@ const maskSecret = (v: unknown) =>
 function maskDeep(o: unknown): unknown {
   if (Array.isArray(o)) return o.map(maskDeep);
   if (!o || typeof o !== "object") return o;
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isSecretKey(k) || k === "headers" ? maskSecret(v) : maskDeep(v)]));
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, isSecretField(k) ? maskSecret(v) : maskDeep(v)]));
 }
 
 /**
@@ -152,7 +157,7 @@ function maskService(s: Record<string, unknown>) {
   return {
     ...s,
     ...(widget ? { widget: maskDeclared(widget, getIntegration(typeOf(widget))?.fields) } : {}),
-    ...(ping && typeof ping === "object" ? { ping: maskDeclared(ping, checkFields[typeOf(ping)]?.fields) } : {}),
+    ...(ping && typeof ping === "object" ? { ping: maskDeclared(ping, getCheck(typeOf(ping))?.fields) } : {}),
   };
 }
 
@@ -168,7 +173,7 @@ export function maskRaw(file: ConfigFile, raw: unknown): unknown {
           : [],
       }));
     case "widgets":
-      return Array.isArray(raw) ? raw.map(maskDeep) : [];
+      return Array.isArray(raw) ? raw.map((w) => maskDeclared(w, getInfoWidget(typeOf(w))?.fields)) : [];
     case "settings": {
       let out = maskDeep(raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
       for (const path of SETTINGS_SECRETS) {

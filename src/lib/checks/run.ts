@@ -3,67 +3,14 @@ import net from "node:net";
 import tls from "node:tls";
 import dns from "node:dns";
 import { spawn } from "node:child_process";
-import { http } from "./http";
-import { cached } from "./cache";
-import { snmpGet } from "./snmp";
-import { mcStatus } from "./minecraft";
-import type { CheckSpec, Service } from "./config/schema";
+import { http } from "@/lib/http";
+import { cached } from "@/lib/cache";
+import { snmpGet } from "@/lib/snmp";
+import { mcStatus } from "@/lib/minecraft";
+import type { CertInfo, CheckSpec, CheckType, PingResult } from "./index";
 
-export interface CertInfo {
-  /** ISO date the certificate stops being valid. */
-  expires: string;
-  daysLeft: number;
-  issuer?: string;
-  subject?: string;
-}
-
-export interface PingResult {
-  up: boolean;
-  status?: number;
-  latencyMs?: number;
-  error?: string;
-  /** When the result was measured (ms epoch). */
-  at?: number;
-  /** HTTPS checks: the server certificate (read at most every 6 hours). */
-  cert?: CertInfo;
-  /** Short extra detail, e.g. the SNMP value or the DNS answer. */
-  detail?: string;
-}
-
-/**
- * The check for a service: `ping: true` checks the link, a string checks that URL (both over HTTP),
- * an object is a typed check (see checkTypes in config/schema.ts). An http object without url uses the link.
- */
-export function checkSpec(s: Service | undefined): CheckSpec | undefined {
-  const p = s?.ping;
-  if (!p) return undefined;
-  if (p === true) return s.href ? { type: "http", url: s.href, insecure: true } : undefined;
-  if (typeof p === "string") return { type: "http", url: p, insecure: true };
-  if (p.type === "http" && !p.url) return s.href ? { ...p, url: s.href } : undefined;
-  return p;
-}
-
-/** Stable text for cache keys and the editor ("tcp 10.0.0.5:22"). */
-export function describeCheck(c: CheckSpec): string {
-  switch (c.type) {
-    case "http":
-      return c.url ?? "";
-    case "tcp":
-      return `tcp ${c.host}:${c.port}`;
-    case "udp":
-      return `udp ${c.host}:${c.port}`;
-    case "tcpudp":
-      return `tcp+udp ${c.host}:${c.port}${c.udpPort && c.udpPort !== c.port ? `/${c.udpPort}` : ""}`;
-    case "minecraft":
-      return `minecraft ${c.edition} ${c.host}${c.port ? `:${c.port}` : ""}`;
-    case "icmp":
-      return `icmp ${c.host}`;
-    case "dns":
-      return `dns ${c.record} ${c.host}${c.server ? ` @${c.server}` : ""}`;
-    case "snmp":
-      return `snmp ${c.host} ${c.oid}`;
-  }
-}
+// How each status check runs: server only (sockets, DNS, the ping command, undici through http.ts).
+// The "server-only" package isn't a dependency; nothing the browser loads may import this module.
 
 const errCode = (e: unknown) => {
   const err = e as Error & { code?: string; cause?: { code?: string } };
@@ -293,26 +240,19 @@ async function checkSnmp(c: Extract<CheckSpec, { type: "snmp" }>): Promise<PingR
   }
 }
 
-export function runCheck(c: CheckSpec): Promise<PingResult> {
-  switch (c.type) {
-    case "http":
-      return checkHttp(c);
-    case "tcp":
-      return checkTcp(c);
-    case "udp":
-      return checkUdp(c);
-    case "tcpudp":
-      return checkTcpUdp(c);
-    case "minecraft":
-      return checkMinecraft(c);
-    case "icmp":
-      return checkIcmp(c);
-    case "dns":
-      return checkDns(c);
-    case "snmp":
-      return checkSnmp(c);
-  }
-}
+// One runner per check type of index.ts, by type: the compiler wants one for every type checkSchema knows.
+type Runners = { [T in CheckType]: (check: Extract<CheckSpec, { type: T }>) => Promise<PingResult> };
 
-/** HTTP reachability of a URL (kept for callers that only have a URL). */
-export const ping = (url: string) => runCheck({ type: "http", url, insecure: true });
+export const CHECK_RUNNERS: Runners = {
+  http: checkHttp,
+  tcp: checkTcp,
+  udp: checkUdp,
+  tcpudp: checkTcpUdp,
+  minecraft: checkMinecraft,
+  icmp: checkIcmp,
+  dns: checkDns,
+  snmp: checkSnmp,
+};
+
+/** Run a typed check (its schema already applied: checkSchema, or checkSpec() for a service). */
+export const runCheck = (c: CheckSpec): Promise<PingResult> => (CHECK_RUNNERS[c.type] as (check: CheckSpec) => Promise<PingResult>)(c);

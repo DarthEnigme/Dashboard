@@ -69,13 +69,14 @@ export const docker = defineIntegration<typeof schema>({
     { key: "updates", label: "Check for a newer image", kind: "boolean", help: "Asks the registry every 6 hours (through Docker's own logins); the tile says when an update is available." },
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const client = dockerClient(cfg.host);
     const c = client.getContainer(cfg.container);
-    const info = await c.inspect();
+    const info = await c.inspect({ abortSignal: signal });
+    // dockerode takes abortSignal on every call (docker-modem moves it off the query); its types only list it for inspect.
     const stats =
       info.State.Status === "running"
-        ? ((await c.stats({ stream: false })) as unknown as DockerStats)
+        ? ((await c.stats({ stream: false, abortSignal: signal } as { stream?: false })) as unknown as DockerStats)
         : undefined;
     const update = cfg.updates ? imageUpdate(client, cfg.host, info.Config.Image, info.Image) : undefined;
     return [...parseDocker(info.State, stats), ...imageField(update)];

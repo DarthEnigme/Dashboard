@@ -20,6 +20,7 @@ export const integrations: Record<string, string> = {
   "Home Assistant energy": "Énergie Home Assistant",
   Immich: "Immich",
   "Jellyfin / Emby": "Jellyfin / Emby",
+  NetBird: "NetBird",
   Netdata: "Netdata",
   Nextcloud: "Nextcloud",
   "Nginx Proxy Manager": "Nginx Proxy Manager",
@@ -84,6 +85,8 @@ export const integrations: Record<string, string> = {
     "Pairs connectés, pairs, interfaces actives, trafic ; chaque pair avec son interface et sa dernière apparition sur les grandes tuiles. Les clés des pairs ne quittent jamais le serveur",
   "Dashboard's own finance tracker: totals, category donut or money flow, monthly bars, balance (by tile size)":
     "Le suivi des finances de Dashboard : totaux, anneau par catégorie ou flux d'argent, barres mensuelles, solde (selon la taille de la tuile)",
+  "Peers connected, expired logins, peers awaiting approval, routes and networks; peer list on large tiles":
+    "Pairs connectés, connexions expirées, pairs en attente d’approbation, routes et réseaux ; liste des pairs sur les grandes tuiles",
   "Devices online, node keys about to expire, client updates; device list on large tiles": "Appareils en ligne, clés de nœud bientôt expirées, mises à jour des clients ; liste des appareils sur les grandes tuiles",
   "Disks, failing disks, hottest disk; every disk on large tiles": "Disques, disques défaillants, disque le plus chaud ; tous les disques sur les grandes tuiles",
   "Documents, inbox": "Documents, boîte de réception",
@@ -199,7 +202,7 @@ export const integrations: Record<string, string> = {
   "check the highlighted settings": "vérifiez les réglages signalés",
 
   // Checking settings before saving (field errors from the server)
-  "Enter it again: there is no saved value to use": "Saisissez-le à nouveau : aucune valeur enregistrée à reprendre",
+  "Re-enter it: there is no saved value to use": "Saisissez-le à nouveau : aucune valeur enregistrée à reprendre",
   "No integration chosen": "Aucune intégration choisie",
   "Not a full URL (e.g. http://host:8080)": "URL incomplète (par ex. http://hote:8080)",
   Required: "Obligatoire",

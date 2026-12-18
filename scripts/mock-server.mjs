@@ -327,6 +327,9 @@ const routes = {
   "GET /npm/api/nginx/redirection-hosts": (_q, res) => json(res, 200, apps["npm-redirect"]),
   "GET /npm/api/nginx/certificates": (_q, res) => json(res, 200, apps["npm-certs"]),
   "GET /tailscale/api/v2/tailnet/-/devices": (req, res) => (req.headers.authorization === "Bearer ts-key" ? json(res, 200, apps["tailscale-devices"]) : json(res, 401, {})),
+  "GET /netbird/api/peers": (req, res) => (req.headers.authorization === "Token nb-key" ? json(res, 200, apps["netbird-peers"]) : json(res, 401, {})),
+  "GET /netbird/api/routes": (req, res) => (req.headers.authorization === "Token nb-key" ? json(res, 200, apps["netbird-routes"]) : json(res, 401, {})),
+  "GET /netbird/api/networks": (_q, res) => json(res, 403, { message: "permission denied" }),
   "GET /scrutiny/api/summary": (_q, res) => json(res, 200, apps["scrutiny-summary"]),
 
   // Proxmox Backup Server

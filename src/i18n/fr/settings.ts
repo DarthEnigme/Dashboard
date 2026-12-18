@@ -74,6 +74,7 @@ export const settings: Record<string, string> = {
   "Colours of the travel map.": "Couleurs de la carte des voyages.",
   Font: "Police",
   "Has a problem": "A un problème",
+  Incomplete: "Incomplet",
   Lived: "Habité",
   Messages: "Messages",
   "Next trip": "Prochain voyage",

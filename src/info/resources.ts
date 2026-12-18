@@ -1,6 +1,8 @@
 import { z } from "zod";
 import si from "systeminformation";
-import type { InfoProvider, ResourcesData } from "./types";
+import { msg } from "@/i18n";
+import { defineInfoWidget } from "./define";
+import type { ResourcesData } from "./types";
 
 const schema = z.object({
   disks: z.array(z.string()).optional(),
@@ -15,23 +17,31 @@ export function pickDisks(all: { mount: string; used: number; size: number }[], 
   return picked.map((d) => ({ mount: d.mount, used: d.used, total: d.size }));
 }
 
-export const resources: InfoProvider<typeof schema, ResourcesData> = {
+/** This machine's CPU, memory, disks and temperature. */
+export const resources = defineInfoWidget({
   type: "resources",
+  label: msg("Host resources"),
+  fields: [
+    { key: "label", label: msg("Label"), placeholder: msg("Server") },
+    { key: "disks", label: msg("Disks"), kind: "list", placeholder: "/, /mnt/data", help: msg("Mount points, comma separated.") },
+  ],
   schema,
-  ttlMs: 10_000,
-  async fetch(cfg) {
-    const [load, mem, fs, temp] = await Promise.all([
-      si.currentLoad(),
-      si.mem(),
-      si.fsSize(),
-      si.cpuTemperature().catch(() => ({ main: null })),
-    ]);
-    return {
-      cpu: load.currentLoad / 100,
-      mem: { used: mem.active, total: mem.total },
-      disks: pickDisks(fs, cfg.disks),
-      temp: typeof temp.main === "number" && temp.main > 0 ? temp.main : null,
-      uptime: si.time().uptime,
-    };
+  server: {
+    ttlMs: 10_000,
+    async fetch(cfg): Promise<ResourcesData> {
+      const [load, mem, fs, temp] = await Promise.all([
+        si.currentLoad(),
+        si.mem(),
+        si.fsSize(),
+        si.cpuTemperature().catch(() => ({ main: null })),
+      ]);
+      return {
+        cpu: load.currentLoad / 100,
+        mem: { used: mem.active, total: mem.total },
+        disks: pickDisks(fs, cfg.disks),
+        temp: typeof temp.main === "number" && temp.main > 0 ? temp.main : null,
+        uptime: si.time().uptime,
+      };
+    },
   },
-};
+});

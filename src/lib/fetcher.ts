@@ -1,7 +1,20 @@
+/** A refused request: the server's `error`, and its `issues` when it said what is wrong per setting (see errorText). */
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly issues?: unknown[],
+  ) {
+    super(message);
+  }
+}
+
+const refused = (status: number, body: { error?: string; issues?: unknown } | null) =>
+  new RequestError(body?.error ?? `HTTP ${status}`, Array.isArray(body?.issues) ? body.issues : undefined);
+
 export async function fetcher<T>(url: string): Promise<T> {
   const res = await fetch(url);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw refused(res.status, body);
   return body as T;
 }
 
@@ -17,6 +30,6 @@ export async function sendJson<T = unknown>(url: string, method: string, data?: 
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw refused(res.status, body);
   return body as T;
 }

@@ -3,6 +3,7 @@
 // the sources: node scripts/build-geo.mjs. The output is committed; nothing here runs in Dashboard.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { geoBounds, geoContains } from "d3-geo";
 import { feature } from "topojson-client";
@@ -10,7 +11,7 @@ import { feature } from "topojson-client";
 const require = createRequire(import.meta.url);
 const atlas = require("world-atlas/countries-110m.json");
 const countries = require("world-countries");
-const root = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1")), "..");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const DOTS = 30_000;
 

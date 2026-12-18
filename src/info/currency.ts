@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { httpJson } from "@/lib/http";
-import type { CurrencyData, InfoProvider } from "./types";
+import { msg } from "@/i18n";
+import { defineInfoWidget } from "./define";
+import type { CurrencyData } from "./types";
 
 const schema = z.object({
   base: z.string().length(3).default("EUR"),
@@ -16,12 +18,19 @@ export function parseFrankfurter(r: { base: string; date: string; rates: Record<
 }
 
 /** ECB reference rates via Frankfurter (no key). Updated once per working day. */
-export const currency: InfoProvider<typeof schema, CurrencyData> = {
+export const currency = defineInfoWidget({
   type: "currency",
+  label: msg("Exchange rates"),
+  fields: [
+    { key: "base", label: msg("Base currency"), placeholder: "EUR" },
+    { key: "symbols", label: msg("Currencies"), kind: "list", placeholder: "USD, GBP, CHF" },
+  ],
   schema,
-  ttlMs: 60 * 60_000,
-  async fetch(cfg) {
-    const q = new URLSearchParams({ base: cfg.base.toUpperCase(), symbols: cfg.symbols.map((s) => s.toUpperCase()).join(",") });
-    return parseFrankfurter(await httpJson(`https://api.frankfurter.dev/v1/latest?${q}`));
+  server: {
+    ttlMs: 60 * 60_000,
+    async fetch(cfg): Promise<CurrencyData> {
+      const q = new URLSearchParams({ base: cfg.base.toUpperCase(), symbols: cfg.symbols.map((s) => s.toUpperCase()).join(",") });
+      return parseFrankfurter(await httpJson(`https://api.frankfurter.dev/v1/latest?${q}`));
+    },
   },
-};
+});

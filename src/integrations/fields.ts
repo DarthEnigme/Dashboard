@@ -23,3 +23,15 @@ export interface FieldSpec {
   /** Value when the key is absent; a value equal to it is removed from the YAML. */
   default?: boolean;
 }
+
+/** Read "a.b" from an object. */
+export function getPath(o: Record<string, unknown>, path: string): unknown {
+  return path.split(".").reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), o);
+}
+
+/**
+ * The first `required` field left empty in `value` (keys may be dot paths): what a form names
+ * before it saves. A masked secret counts as filled; the server says when it must be typed again.
+ */
+export const missingField = (fields: readonly FieldSpec[], value: Record<string, unknown>): FieldSpec | undefined =>
+  fields.find((f) => f.required && (getPath(value, f.key) ?? "") === "");

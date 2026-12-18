@@ -7,6 +7,7 @@ import { bodyOf, geometry, pack, slotOf, type MinHeights } from "./engine";
 import { glideBox, play, snapshot } from "./motion";
 import { idle, resizeReducer, shownLayout, type ResizeAction } from "./resizeSession";
 import { useTileResize } from "./useTileResize";
+import { LOOK_ATTRS } from "@/lib/look";
 
 export interface TileItem {
   id: string;
@@ -58,7 +59,8 @@ export function TileGrid<T extends TileItem>({ items, base, render, editing, onR
   const [state, dispatch] = useReducer(resizeReducer, idle);
   /** Phones stack tiles at their content height and don't resize. */
   const [narrow, setNarrow] = useState(false);
-  const [mins] = useState<MinHeights>(() => new Map());
+  /** Measured content heights by tile id: a cache, not render state. */
+  const mins = useRef<MinHeights>(new Map()).current;
   const flipFrom = useRef<Map<string, DOMRect> | null>(null);
   const repack = useRef(() => {});
   const landNow = useRef<(() => void) | null>(null);
@@ -74,7 +76,7 @@ export function TileGrid<T extends TileItem>({ items, base, render, editing, onR
     repack.current();
     if (flipFrom.current) play(grid, flipFrom.current, { liftedId: state.lift?.id });
     flipFrom.current = null;
-  }, [items, state, narrow, more, mins]);
+  }, [items, state, narrow, more, mins]); // mins: the same Map every render (a ref)
 
   // Pack again when the width changes, or a tile's content (data arriving, fonts loading): only that
   // tile's minimum height is measured again.
@@ -104,14 +106,20 @@ export function TileGrid<T extends TileItem>({ items, base, render, editing, onR
       schedule();
     });
     mo.observe(grid, { childList: true, subtree: true, characterData: true });
-    void document.fonts?.ready.then(() => {
+    const remeasure = () => {
       mins.clear();
       schedule();
-    });
+    };
+    void document.fonts?.ready.then(remeasure);
+    // A look change (font, card style, theme: attributes and variables on <html>) changes every
+    // tile's height without touching its content.
+    const look = new MutationObserver(remeasure);
+    look.observe(document.documentElement, { attributes: true, attributeFilter: ["style", ...LOOK_ATTRS] });
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
       mo.disconnect();
+      look.disconnect();
     };
   }, [mins]);
 

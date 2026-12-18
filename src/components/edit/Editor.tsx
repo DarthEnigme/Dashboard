@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Check, FileUp, History, LayoutGrid, Pencil, Plus, Settings2, Undo2, Users } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import type { Bookmark, ConfigFile } from "@/lib/config/schema";
+import { markOrigins, ORIG } from "@/lib/config/secrets";
 import type { ClientConfig } from "@/lib/config/sanitize";
-import { infoFields } from "@/info/fields";
 import type { FieldSpec } from "@/integrations/fields";
 import { Icon } from "../Icon";
 import { SortableList } from "./SortableList";
@@ -15,6 +15,7 @@ import { ServiceDialog } from "./ServiceDialog";
 import type { SavedService } from "./integrationTest";
 import { withIntegration, type RawService } from "./serviceForm";
 import { useIntegrations } from "./useIntegrations";
+import { useInfoWidgets } from "./useInfoWidgets";
 import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -25,10 +26,11 @@ import { visibleField } from "./fields";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { LiveReload } from "../LiveReload";
 import { useT } from "@/i18n/client";
+import { errorText } from "@/lib/config/issues";
 import { msg } from "@/i18n";
 
 // Editor-only keys (prefixed "_") are ignored by the server when writing YAML.
-type Meta = { _key: string; _orig?: string };
+type Meta = { _key: string; [ORIG]?: string | number };
 type EService = RawService & Meta;
 type EGroup = Meta & { name: string; columns?: number; services: EService[]; [k: string]: unknown };
 type ELink = Bookmark & Meta;
@@ -52,33 +54,14 @@ type DialogState =
 let keySeq = 0;
 const newKey = () => `k${++keySeq}`;
 
-/** Add stable React/dnd keys, and remember each item's name as it is in the file. */
-function withMeta<T>(v: T): T {
-  if (Array.isArray(v)) return v.map(withMeta) as T;
-  if (v && typeof v === "object") {
-    const o = Object.fromEntries(
-      Object.entries(v).map(([k, x]) => [k, k === "widget" || k === "background" ? x : withMeta(x)]),
-    );
-    if (typeof o.name === "string") Object.assign(o, { _key: newKey(), _orig: o.name });
-    return o as T;
-  }
-  return v;
-}
-
-/** After a successful write the file holds the new names. */
-function syncOrig<T>(v: T): T {
-  if (Array.isArray(v)) return v.map(syncOrig) as T;
-  if (v && typeof v === "object" && "_key" in v) {
-    const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Array.isArray(x) ? syncOrig(x) : x]));
-    return { ...o, _orig: o.name } as T;
-  }
-  return v;
-}
+/** Stable React/dnd keys, and each list item's origin in the file as it is now (secrets.ts matches on it). */
+const withMeta = <T,>(v: T): T => markOrigins(v, newKey);
 
 /** A service by its names in services.yaml (unsaved ones have none). */
 function savedService(group: EGroup, si: number | undefined): SavedService | undefined {
   const service = si === undefined ? undefined : group.services[si];
-  return group._orig && service?._orig ? { group: group._orig, name: service._orig } : undefined;
+  const [g, s] = [group[ORIG], service?.[ORIG]];
+  return typeof g === "string" && typeof s === "string" ? { group: g, name: s } : undefined;
 }
 
 const replaceAt = <T,>(arr: T[], i: number | undefined, item: T) =>
@@ -121,9 +104,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
 
   const load = useCallback(async () => {
     try {
-      const data = withMeta(await fetcher<Raw>("/api/config?raw=1"));
-      // Info widgets have no name to key on.
-      setRaw({ ...data, widgets: data.widgets.map((w) => ({ ...w, _key: newKey() })) });
+      setRaw(withMeta(await fetcher<Raw>("/api/config?raw=1")));
       setLoadError(undefined);
     } catch (e) {
       setLoadError((e as Error).message);
@@ -131,6 +112,11 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
   }, []);
   useEffect(() => void load(), [load]);
   const integrations = useIntegrations();
+  const infoWidgets = useInfoWidgets();
+  const infoLabel = (type: string) => {
+    const label = infoWidgets?.get(type)?.label;
+    return label ? t(label) : type;
+  };
 
   // "Add <integration>…" from the palette: into the first group, once the config is here.
   const handled = useRef<object>(undefined);
@@ -154,7 +140,8 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
     setRaw(sent);
     try {
       await sendJson("/api/config", "PUT", { file, data: next });
-      setRaw((cur) => (cur === sent ? ({ ...cur, [file]: syncOrig(next) } as Raw) : cur));
+      // The file now holds the items in this order, under these names.
+      setRaw((cur) => (cur === sent ? ({ ...cur, [file]: withMeta(next) } as Raw) : cur));
       setToast({ message: t("Saved"), undoFile: file });
       router.refresh();
     } catch (e) {
@@ -163,7 +150,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
     }
   };
   const saveQuiet = (...args: Parameters<typeof save>) =>
-    save(...args).catch((e) => setToast({ message: (e as Error).message, error: true }));
+    save(...args).catch((e) => setToast({ message: errorText(e, t), error: true }));
 
   /** One-step undo: restore the snapshot taken right before the last save of this file. */
   const undo = async (file: ConfigFile) => {
@@ -175,7 +162,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
       router.refresh();
       setToast({ message: t("Change undone") });
     } catch (e) {
-      setToast({ message: (e as Error).message, error: true });
+      setToast({ message: errorText(e, t), error: true });
     }
   };
 
@@ -265,7 +252,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
             <div className="glass flex items-center gap-2 rounded-2xl p-2.5">
               {handle}
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                {infoFields[w.type]?.label ?? w.type}
+                {infoLabel(w.type)}
                 {typeof w.label === "string" && <span className="text-muted"> · {String(w.label)}</span>}
               </span>
               <IconButton label={t("Edit widget")} onClick={() => setDialog({ kind: "info", i })}>
@@ -359,7 +346,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
           className={`glass fixed bottom-6 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-4 rounded-2xl px-4 py-3 text-sm ${toast.error ? "text-[var(--err)]" : ""}`}
           style={{ background: "var(--dialog)" }}
         >
-          {toast.message}
+          <span className="whitespace-pre-line">{toast.message}</span>
           {toast.undoFile && (
             <button
               onClick={() => undo(toast.undoFile!)}
