@@ -28,6 +28,19 @@ async function column(page: Page, name: string) {
   });
 }
 
+/** Every glide and drop animation of the tiles has finished. */
+async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => {
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      // The tiles' glides and drops (not CSS animations: loading pulses never end).
+      const glide = !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && !!el?.closest("[data-tile], .tile-floating");
+      return a.playState !== "running" || !glide;
+    }),
+  );
+  await expect(page.locator("[data-resizing]")).toHaveCount(0);
+}
+
 async function dragHandle(page: Page, name: string, dx: number, dy: number) {
   const box = (await page.getByRole("button", { name: `Resize ${name}` }).boundingBox())!;
   const x = box.x + box.width / 2;
@@ -119,7 +132,7 @@ test.describe.serial("tile layout", () => {
     await page.keyboard.press("Escape");
     await release();
     await expect(slot).not.toHaveAttribute("data-resizing");
-    await page.waitForTimeout(500);
+    await settled(page);
     expect(sizeOf("Portainer")).toEqual(saved);
     const after = (await slot.boundingBox())!;
     expect(Math.abs(after.width - before.width)).toBeLessThan(1);
@@ -166,7 +179,7 @@ test.describe.serial("tile layout", () => {
     const release = await dragTile(page, first, { x: target.x + target.width * 0.8, y: target.y + target.height / 2 });
     await page.keyboard.press("Escape");
     await release();
-    await page.waitForTimeout(500);
+    await settled(page);
     expect(readConfig("services")).toBe(before);
     await expect(slotOf(page, first).getByRole("button", { name: `Move ${first}` })).not.toHaveAttribute("data-moving");
   });
@@ -191,7 +204,7 @@ test.describe.serial("tile layout", () => {
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: `Move ${first}`, exact: true })).not.toHaveAttribute("data-moving");
-    await page.waitForTimeout(500);
+    await settled(page);
     expect(readConfig("services")).toBe(saved);
   });
 
