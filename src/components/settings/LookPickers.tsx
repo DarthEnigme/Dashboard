@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, type CSSProperties } from "react";
 import { accentOf, accentVars, builtInThemes, cardStyleOf, CUSTOM_PREFIX, customPalettes, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
+import type { PreviewLook } from "@/lib/look";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
 
@@ -18,22 +19,6 @@ function setFont(root: HTMLElement, family: string | undefined) {
 function setGlow(root: HTMLElement, glow: string | number | undefined) {
   root.dataset.glow = glowAttr(glow);
   root.style.setProperty("--glow", String(glowAmount(glow) / 100));
-}
-
-/** What a live preview draws on the page. */
-export interface PreviewLook {
-  theme: string;
-  mode: Mode;
-  custom: CustomTheme[];
-  /** theme, auto or a colour. */
-  accent: string;
-  /** theme (the theme's own) or a card style. */
-  cardStyle: string;
-  glow: string | number | undefined;
-  /** A CSS font family (fontFamily()); none keeps the device's font. */
-  font: string | undefined;
-  /** The wallpaper shown, if any: with accent "auto", AutoAccent takes the accent from it. */
-  wallpaper?: string;
 }
 
 /**

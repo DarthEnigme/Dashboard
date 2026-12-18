@@ -8,8 +8,8 @@ import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Info, Search, X } fr
 import { fetcher, sendJson } from "@/lib/fetcher";
 import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
-import { fontFamily } from "@/lib/fonts";
 import { CUSTOM_PREFIX, DEFAULT_THEME, resolveTheme, type CustomTheme } from "@/lib/theme";
+import { lookOf, pickTheme } from "@/lib/look";
 import type { FieldSpec } from "@/integrations/fields";
 import { Background } from "../Background";
 import { LiveReload } from "../LiveReload";
@@ -104,19 +104,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
   // Live preview of the look on the page itself; the saved look comes back when leaving. An admin with
   // their own look keeps it on the page until they change the global one here.
   const previewing = !own || lookKeys.some((k) => changed.includes(k));
-  const keepLook = useLookPreview(
-    {
-      theme: preview.theme,
-      mode: preview.mode,
-      custom: preview.customThemes,
-      accent: preview.accent,
-      cardStyle: preview.cardStyle,
-      glow: preview.glow,
-      font: fontFamily(preview.font),
-      wallpaper: preview.background.image,
-    },
-    previewing,
-  );
+  const keepLook = useLookPreview(lookOf(preview), previewing);
   // A refresh after saving drew the admin's own look again, over the new global one: come back to that.
   useEffect(() => {
     if (own && !previewing) keepLook();
@@ -172,6 +160,14 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
     setGeneration((g) => g + 1);
   };
 
+  // A theme brings its accent (pickTheme); an accent already following the theme is left as it is.
+  const chooseTheme = (theme: string) =>
+    setDraft((cur) => {
+      const pick = pickTheme(theme);
+      const next = setPath(cur, "theme", pick.theme);
+      return preview.accent === pick.accent ? next : setPath(next, "accent", pick.accent);
+    });
+
   const select = (id: string) => {
     setActive(id);
     setQuery("");
@@ -191,18 +187,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
     return (
       <div key={`${generation}-${f.key}`} className="flex flex-col gap-1.5" data-field={f.key}>
         {f.key === "theme" ? (
-          // A theme brings its accent: picking one puts the accent back to "theme".
-          <ThemePicker
-            value={preview.theme ?? DEFAULT_THEME}
-            mode={preview.mode}
-            custom={preview.customThemes}
-            onChange={(v) =>
-              setDraft((cur) => {
-                const next = setPath(cur, "theme", v);
-                return preview.accent === "theme" ? next : setPath(next, "accent", "theme");
-              })
-            }
-          />
+          <ThemePicker value={preview.theme ?? DEFAULT_THEME} mode={preview.mode} custom={preview.customThemes} onChange={chooseTheme} />
         ) : f.key === "cardStyle" ? (
           // Not reset by picking a theme: a style picked here stays across themes.
           <>
@@ -344,12 +329,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
                     mode={preview.mode}
                     error={errors.customThemes}
                     onChange={(list) => setDraft((cur) => setPath(cur, "customThemes", list.length ? list : undefined))}
-                    onUse={(t) =>
-                      setDraft((cur) => {
-                        // Its accent comes with it ("theme" follows the custom theme's own).
-                        return setPath(setPath(cur, "theme", `${CUSTOM_PREFIX}${t.id}`), "accent", "theme");
-                      })
-                    }
+                    onUse={(t) => chooseTheme(`${CUSTOM_PREFIX}${t.id}`)}
                   />
                 )}
                 {!q && section.extra === "testAlert" && (

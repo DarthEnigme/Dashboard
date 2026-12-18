@@ -3,7 +3,8 @@ import { loadConfig, readRaw } from "@/lib/config/load";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { canEdit, clientAuth } from "@/lib/auth";
 import { configVersion } from "@/lib/config/watch";
-import { hasOwnLook, viewerPrefs, withPrefs } from "@/lib/userLook";
+import { viewerPrefs } from "@/lib/userLook";
+import { hasOwnLook, withPrefs } from "@/lib/look";
 import { SettingsApp } from "@/components/settings/SettingsApp";
 
 export const dynamic = "force-dynamic";

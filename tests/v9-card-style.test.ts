@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema, userPrefsSchema } from "@/lib/config/schema";
-import { withPrefs } from "@/lib/userLook";
+import { withPrefs } from "@/lib/look";
 import { builtInThemes, cardStyleOf, resolveTheme, type CustomTheme } from "@/lib/theme";
 
 const custom: CustomTheme[] = [{ id: "mine", label: "Mine", base: "dark", colors: { page: "#000000", surface: "#111111", fg: "#ffffff" }, style: "aero" }];

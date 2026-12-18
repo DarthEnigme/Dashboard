@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema, userPrefsSchema } from "@/lib/config/schema";
 import { createUser, getPrefs, setPrefs } from "@/lib/auth/users";
-import { hasOwnLook, withPrefs } from "@/lib/userLook";
+import { hasOwnLook, withPrefs } from "@/lib/look";
 
 const global = settingsSchema.parse({
   theme: "dark",
