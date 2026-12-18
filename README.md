@@ -330,6 +330,8 @@ When no icon is set or it fails to load, the tile shows the service's initials.
 
 In the editor, the **Integration** field searches this list by name, alias and category, and suggests integrations from the service's link and Docker image (see [Editing in the browser](#editing-in-the-browser)).
 
+**Settings → Integrations** is the same list in the app: every integration by category with what its tile shows, whether it is stable, how many of your services use it, the Docker images it recognises and a link to its docs. Search it like the editor's field, filter it to the ones **in use**, the ones that **have actions** (start, stop…) or the **stable** ones, and **Add service** opens the editor's new-service dialog with that integration chosen.
+
 Integrations marked **experimental** (in the table below and in the editor) were written from the API docs and tested on recorded responses, not yet against a live server. They may show empty or wrong fields after an upstream change; please open an issue with the service's version. The stable ones run against real servers.
 
 <!-- integrations:start (generated from src/integrations: npm run readme:integrations) -->

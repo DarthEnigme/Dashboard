@@ -1,4 +1,4 @@
-import { Activity, Archive, ArrowUpCircle, Container, FileText, LayoutGrid, Palette, Plane, PiggyBank, RefreshCw, Settings2, Users, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowUpCircle, Container, FileText, LayoutGrid, Palette, Plane, PiggyBank, Puzzle, RefreshCw, Settings2, Users, type LucideIcon } from "lucide-react";
 import { cardStyleSettings, modes, themeIds } from "@/lib/config/schema";
 import { GLOW_ALIASES } from "@/lib/theme";
 import { fontIds } from "@/lib/fonts";
@@ -8,7 +8,7 @@ import { msg } from "@/i18n";
 const ALERT_VARS = "{{service}}, {{status}}, {{reason}}, {{duration}}, {{since}}, {{url}}, {{message}}, {{level}}, {{time}}";
 
 /** Panels with their own UI next to (or instead of) the fields. */
-export type SectionExtra = "testAlert" | "users" | "backup" | "themes" | "updates";
+export type SectionExtra = "testAlert" | "users" | "backup" | "themes" | "updates" | "integrations";
 
 export interface Section {
   id: string;
@@ -321,6 +321,14 @@ export const sections: Section[] = [
       { key: "docker.discovery", label: msg("Discover services from Docker labels"), kind: "boolean" },
       { key: "docker.hosts", label: msg("Docker hosts"), kind: "yaml", placeholder: msg("- name: local\n- name: nas\n  host: tcp://192.168.1.10:2375") },
     ],
+  },
+  {
+    id: "integrations",
+    label: msg("Integrations"),
+    icon: Puzzle,
+    description: msg("Every integration by category: what its tile shows, how many of your services use it, the Docker images it recognises and its docs."),
+    fields: [],
+    extra: "integrations",
   },
   {
     id: "travel",

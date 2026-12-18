@@ -28,6 +28,7 @@ import { ThemeEditor } from "./ThemeEditor";
 import { BackupsPanel } from "./BackupsPanel";
 import { ModulePicker, MODULES_URL } from "./ModulePicker";
 import { TokensPanel } from "./TokensPanel";
+import { IntegrationsCatalog } from "./IntegrationsCatalog";
 import { ModePicker, StylePicker, ThemePicker, useLookPreview } from "./LookPickers";
 import { changedFields, validateSettings } from "./validate";
 import { useT } from "@/i18n/client";
@@ -359,6 +360,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
                   </>
                 )}
                 {!q && section.extra === "updates" && <UpdatesPanel />}
+                {!q && section.extra === "integrations" && <IntegrationsCatalog />}
                 {!q && section.extra === "users" && (
                   <div className="flex flex-col gap-3 border-t border-line pt-5">
                     <h3 className="text-sm font-semibold tracking-wider text-muted uppercase">{t("Accounts")}</h3>

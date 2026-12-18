@@ -158,6 +158,22 @@ export const integrations: Record<string, string> = {
   "{n} integrations": "{n} intégrations",
   "“{word}” in the link": "« {word} » dans le lien",
 
+  // Settings → Integrations
+  "Every integration by category: what its tile shows, how many of your services use it, the Docker images it recognises and its docs.":
+    "Toutes les intégrations par catégorie : ce que montre leur tuile, combien de vos services les utilisent, les images Docker qu’elles reconnaissent et leur documentation.",
+  "Search integrations": "Chercher une intégration",
+  Filters: "Filtres",
+  "Has actions": "Avec actions",
+  Stable: "Stable",
+  "{shown} of {total} integrations": "{shown} intégrations sur {total}",
+  "No integration matches these filters.": "Aucune intégration ne correspond à ces filtres.",
+  "Used by {n} service": "Utilisée par {n} service",
+  "Used by {n} services": "Utilisée par {n} services",
+  "Not in use": "Inutilisée",
+  "Detects Docker images:": "Reconnaît les images Docker :",
+  "Add a {name} service": "Ajouter un service {name}",
+  "{name} docs (opens in a new tab)": "Documentation de {name} (s’ouvre dans un nouvel onglet)",
+
   // Command palette
   "Add a service group first": "Ajoutez d’abord un groupe de services",
   "Add {name}…": "Ajouter {name}…",

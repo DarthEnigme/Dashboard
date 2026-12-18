@@ -142,3 +142,72 @@ test.describe.serial("integration picker", () => {
     await expect(palette.getByRole("option").filter({ hasText: "Proxmox" }).first()).toBeVisible();
   });
 });
+
+test.describe("integrations catalog in settings", () => {
+  test("lists every integration by category, searches and filters", async ({ page }) => {
+    await page.goto("/settings#integrations");
+    const section = page.getByRole("region", { name: "Integrations" });
+    await expect(section.getByRole("heading", { name: "Integrations", level: 2 })).toBeVisible();
+    const status = section.getByRole("status");
+    await expect(status).toHaveText(/^(\d+) of \1 integrations$/);
+    await expect(section.getByRole("heading", { name: "Infrastructure", level: 3 })).toBeVisible();
+
+    // A card: what the tile shows, stability, how many services use it, its images, docs and the add link.
+    const portainer = section.locator('[data-integration="portainer"]');
+    await expect(portainer).toContainText("Used by 1 service");
+    await expect(portainer).toContainText("portainer/portainer");
+    await expect(portainer.getByRole("link", { name: "Add a Portainer service" })).toHaveAttribute("href", "/#add=portainer");
+    await expect(portainer.getByRole("link", { name: /Portainer docs/ })).toHaveAttribute("target", "_blank");
+    await shot(page, "85-settings-integrations", { fullPage: false });
+
+    // Search goes through the catalog's search (aliases too).
+    const search = section.getByRole("searchbox", { name: "Search integrations" });
+    await search.fill("emby");
+    await expect(section.locator("[data-integration]").first()).toHaveAttribute("data-integration", "jellyfin");
+    await expect(status).toHaveText(/^\d+ of \d+ integrations$/);
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+
+    // Filters are toggle buttons; they combine.
+    const filters = section.getByRole("group", { name: "Filters" });
+    const inUse = filters.getByRole("button", { name: /^In use/ });
+    await inUse.click();
+    await expect(inUse).toHaveAttribute("aria-pressed", "true");
+    await expect(section.locator('[data-integration="portainer"]')).toBeVisible();
+    await expect(section.locator('[data-integration="gitea"]')).toHaveCount(0);
+    await expect(section.locator('[data-in-use="0"]')).toHaveCount(0);
+    const actions = filters.getByRole("button", { name: /^Has actions/ });
+    await actions.press("Enter");
+    await expect(actions).toHaveAttribute("aria-pressed", "true");
+    await expect(section.locator('[data-integration="proxmox"]')).toBeVisible();
+    await expect(section.locator('[data-integration="uptimekuma"]')).toHaveCount(0);
+    await filters.getByRole("button", { name: /^Stable/ }).click();
+    await search.fill("zzz-nothing");
+    await expect(section.getByText("No integration matches “zzz-nothing”")).toBeVisible();
+    await expect(status).toHaveText(/^0 of \d+ integrations$/);
+    await filters.getByRole("button", { name: "Show all" }).click();
+    await expect(search).toHaveValue("");
+    await expect(inUse).toHaveAttribute("aria-pressed", "false");
+    await expect(status).toHaveText(/^(\d+) of \1 integrations$/);
+  });
+
+  test("reads well in light mode and on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto("/settings#appearance");
+    await page.locator('[data-mode-option="light"]').click();
+    await page.getByRole("combobox", { name: "Section" }).selectOption("integrations");
+    const section = page.getByRole("region", { name: "Integrations" });
+    await expect(section.locator('[data-integration="docker"]')).toBeVisible();
+    const box = (await section.locator('[data-integration="docker"]').boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    await shot(page, "86-settings-integrations-light-phone", { fullPage: false });
+    await page.getByRole("button", { name: "Discard" }).click();
+  });
+
+  test("Add service opens the editor's new-service dialog with the integration chosen", async ({ page }) => {
+    await page.goto("/settings#integrations");
+    await page.locator('[data-integration="arr"]').getByRole("link", { name: /^Add a Sonarr/ }).click();
+    const dialog = page.getByRole("dialog", { name: /New service in/ });
+    await expect(dialog.getByRole("combobox", { name: "Integration" })).toHaveValue("Sonarr / Radarr / Lidarr / Readarr / Prowlarr");
+  });
+});
