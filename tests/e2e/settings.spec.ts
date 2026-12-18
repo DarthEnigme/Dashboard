@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { readConfig, setSetting, shot, writeConfig } from "./helpers";
+import { APP, readConfig, setSetting, shot, writeConfig } from "./helpers";
 
 test.describe.serial("settings page", () => {
   test.afterAll(() => {
@@ -125,8 +125,8 @@ test.describe.serial("settings page", () => {
     await expect(page.getByRole("list", { name: "API tokens" })).toContainText("Prometheus e2e");
 
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    expect((await anon.request.get("http://localhost:3300/api/export/metrics")).status()).toBe(401);
-    const res = await anon.request.get("http://localhost:3300/api/export/metrics", { headers: { Authorization: `Bearer ${token}` } });
+    expect((await anon.request.get(`${APP}/api/export/metrics`)).status()).toBe(401);
+    const res = await anon.request.get(`${APP}/api/export/metrics`, { headers: { Authorization: `Bearer ${token}` } });
     expect(res.status()).toBe(200);
     const body = await res.text();
     expect(body).toContain("# TYPE dashboard_service_up gauge");

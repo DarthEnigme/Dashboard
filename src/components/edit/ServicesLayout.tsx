@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -27,12 +27,13 @@ import { baseCols, resolveTile, toSizeConfig, type TileLayout } from "@/lib/conf
 import { Icon } from "../Icon";
 import { ServiceCard } from "../ServiceCard";
 import { TileGrid, type TileItem } from "../tiles/TileGrid";
-import { playTiles, reducedMotion, snapshotTiles } from "../tiles/engine";
-import { dropPosition, findTile, keyStep, moveTile, sameArrangement, sideOf, withSize, withoutSizes, type Box, type Direction, type Over } from "../tiles/arrange";
+import { reducedMotion } from "../tiles/motion";
+import { findTile, sideOf, withSize, withoutSizes, type Direction, type Over } from "../tiles/arrange";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { DiscoveredPanel, type Discovered } from "./DiscoveredPanel";
 import type { RawService } from "./serviceForm";
 import { serviceIds } from "@/lib/config/slug";
+import { useTileMoveSession } from "./useTileMoveSession";
 import { useT } from "@/i18n/client";
 
 /** A service as the editor holds it: the file's fields plus the editor's key. */
@@ -55,7 +56,6 @@ interface Props<G extends RawGroup> {
 }
 
 type Item = TileItem & { service: EditorService };
-type Drag = { key: string; type: "tile" | "group" };
 
 /** Tiles don't shift while dragged: the grid itself is re-ordered live and packs again. */
 const noShift: SortingStrategy = () => null;
@@ -74,17 +74,8 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
   const { groups, config, onSave } = props;
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
-  /** Order shown while a tile is being moved; saved on drop. */
-  const [preview, setPreview] = useState<G[] | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  /** Tile being moved with the keyboard. */
-  const [keyed, setKeyed] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
-  const flipFrom = useRef<Map<string, DOMRect> | null>(null);
-  const lastOver = useRef("");
-  const shown = preview ?? groups;
-  const latest = useRef({ shown, groups, preview, keyed });
-  latest.current = { shown, groups, preview, keyed };
+  const move = useTileMoveSession(groups, onSave, rootRef);
+  const { shown, drag, keyed } = move;
 
   const settings = config?.settings;
   const baseOf = (g: RawGroup) => baseCols(typeof g.columns === "number" ? g.columns : (props.columns ?? settings?.columns));
@@ -109,42 +100,23 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
     return m;
   }, [groups, config]);
 
-  /** Show an order (null: the saved one), gliding every tile from where it is. */
-  const show = (next: G[] | null) => {
-    if (rootRef.current) flipFrom.current = snapshotTiles(rootRef.current);
-    latest.current.shown = next ?? latest.current.groups;
-    latest.current.preview = next;
-    setPreview(next);
-  };
-
-  /** Save the order shown, if it changed. */
-  const commit = () => {
-    const { preview: p, groups: saved } = latest.current;
-    if (p && !sameArrangement(p, saved)) onSave(p);
-    setPreview(null);
-  };
-
-  // Once the grids are packed (their layout effects ran first), glide the tiles; keep focus on a tile moved with keys.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (root && flipFrom.current) playTiles(root, flipFrom.current);
-    flipFrom.current = null;
-    if (keyed && root) {
-      const el = root.querySelector<HTMLElement>(`[data-move="${keyed}"]`);
-      if (el && document.activeElement !== el) el.focus({ preventScroll: true });
-    }
-  });
-
   const nameOf = (id: UniqueIdentifier) => {
     const key = String(id);
-    const p = findTile(latest.current.shown, key);
-    return p ? latest.current.shown[p.g].services[p.i].name : (latest.current.shown.find((g) => g._key === key)?.name ?? "");
+    const p = findTile(shown, key);
+    return p ? shown[p.g].services[p.i].name : (shown.find((g) => g._key === key)?.name ?? "");
   };
   const placeOf = (key: string) => {
-    const cur = latest.current.shown;
-    const p = findTile(cur, key)!;
-    return t("{name}: {group}, position {n} of {total}.", { name: nameOf(key), group: cur[p.g].name, n: p.i + 1, total: cur[p.g].services.length });
+    const p = findTile(shown, key);
+    return p ? t("{name}: {group}, position {n} of {total}.", { name: nameOf(key), group: shown[p.g].name, n: p.i + 1, total: shown[p.g].services.length }) : "";
   };
+  const said = (() => {
+    const a = move.said;
+    if (!a) return "";
+    if (a.kind === "picked") return `${t("Picked up {name}.", { name: nameOf(a.key) })} ${placeOf(a.key)}`;
+    if (a.kind === "moved") return placeOf(a.key);
+    if (a.kind === "dropped") return t("Dropped {name}.", { name: nameOf(a.key) });
+    return t("Moving {name} was cancelled.", { name: nameOf(a.key) });
+  })();
 
   // ---------- Pointer (and group keyboard) moves, through dnd-kit ----------
 
@@ -163,12 +135,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
     return tiles.length ? tiles : pointerWithin({ ...args, droppableContainers: of("area") });
   };
 
-  const onDragStart = ({ active }: DragStartEvent) => {
-    const type = active.data.current?.type === "group" ? "group" : "tile";
-    setDrag({ key: String(active.id), type });
-    lastOver.current = "";
-    if (type === "tile") document.body.setAttribute("data-tile-moving", "");
-  };
+  const onDragStart = ({ active }: DragStartEvent) => move.start({ key: String(active.id), type: active.data.current?.type === "group" ? "group" : "tile" });
 
   const onDragMove = ({ active, over, activatorEvent, delta }: DragMoveEvent) => {
     if (active.data.current?.type !== "tile" || !over) return;
@@ -177,105 +144,44 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
     const data = over.data.current;
     let target: Over;
     if (data?.type === "tile") target = { tile: String(over.id), side: sideOf(start.x + delta.x, over.rect) };
-    else if (data?.type === "area") target = { group: latest.current.shown.findIndex((g) => g._key === data.group) };
+    else if (data?.type === "area") target = { group: shown.findIndex((g) => g._key === data.group) };
     else return;
-    // Act once per place the pointer reaches, so tiles that just moved can't make it swing back and forth.
-    const sig = JSON.stringify(target);
-    if (sig === lastOver.current) return;
-    lastOver.current = sig;
-    const cur = latest.current.shown;
-    const to = dropPosition(cur, String(active.id), target);
-    if (to) show(moveTile(cur, String(active.id), to));
-  };
-
-  const endDrag = () => {
-    setDrag(null);
-    lastOver.current = "";
-    document.body.removeAttribute("data-tile-moving");
+    move.over(target);
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    endDrag();
-    if (active.data.current?.type === "group") {
-      if (!over || over.id === active.id) return;
-      const from = groups.findIndex((g) => g._key === active.id);
-      const to = groups.findIndex((g) => g._key === over.id);
-      if (from !== -1 && to !== -1) onSave(arrayMove(groups, from, to));
-      return;
-    }
-    commit();
-  };
-
-  const onDragCancel = () => {
-    endDrag();
-    if (latest.current.preview) show(null);
+    move.drop();
+    if (active.data.current?.type !== "group" || !over || over.id === active.id) return;
+    const from = groups.findIndex((g) => g._key === active.id);
+    const to = groups.findIndex((g) => g._key === over.id);
+    if (from !== -1 && to !== -1) onSave(arrayMove(groups, from, to));
   };
 
   // ---------- Keyboard moves of tiles ----------
-
-  /** The group's tiles in grid coordinates (offsets ignore running glides). */
-  const boxesOf = (cur: G[], key: string) => {
-    const boxes = new Map<string, Box>();
-    const p = findTile(cur, key);
-    const root = rootRef.current;
-    if (!p || !root) return boxes;
-    for (const s of cur[p.g].services) {
-      const el = root.querySelector<HTMLElement>(`[data-tile="${s._key}"]`);
-      if (el) boxes.set(s._key, { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
-    }
-    return boxes;
-  };
-
-  const dropKeyed = () => {
-    const key = latest.current.keyed;
-    if (!key) return;
-    latest.current.keyed = null;
-    setKeyed(null);
-    commit();
-    setSaid(t("Dropped {name}.", { name: nameOf(key) }));
-  };
 
   const onTileKey = (key: string, e: KeyboardEvent<HTMLElement>) => {
     if (drag) return;
     if (keyed !== key) {
       if (!isPick(e)) return;
       e.preventDefault();
-      if (keyed) dropKeyed();
-      latest.current.keyed = key;
-      setKeyed(key);
-      setSaid(`${t("Picked up {name}.", { name: nameOf(key) })} ${placeOf(key)}`);
+      move.pick(key);
       return;
     }
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      latest.current.keyed = null;
-      setKeyed(null);
-      if (latest.current.preview) show(null);
-      setSaid(t("Moving {name} was cancelled.", { name: nameOf(key) }));
+      move.cancel();
       return;
     }
     if (isPick(e)) {
       e.preventDefault();
-      dropKeyed();
+      move.drop();
       return;
     }
     const dir = ARROWS[e.key];
     if (!dir) return;
     e.preventDefault();
-    const cur = latest.current.shown;
-    const to = keyStep(cur, key, dir, boxesOf(cur, key));
-    if (!to) return;
-    show(moveTile(cur, key, to));
-    setSaid(placeOf(key));
-  };
-
-  // Focus leaving a tile being moved drops it there (not when it only moved to another group and got focus back).
-  const onTileBlur = (key: string) => {
-    if (latest.current.keyed !== key) return;
-    window.setTimeout(() => {
-      if (latest.current.keyed === key && document.activeElement?.getAttribute("data-move") !== key) dropKeyed();
-    }, 0);
+    move.step(dir);
   };
 
   // ---------- Saving ----------
@@ -289,10 +195,10 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
   };
   const anySize = groups.some((g) => g.services.some((s) => s.size !== undefined));
 
-  const card = (s: EditorService, layout: TileLayout, base: number) => {
+  const card = (s: EditorService, layout: TileLayout) => {
     const service = live.get(s._key);
     return service && settings ? (
-      <ServiceCard service={service} settings={settings} tile={layout} base={base} inert />
+      <ServiceCard service={service} settings={settings} tile={layout} inert />
     ) : (
       <div data-tile-card="" inert className="glass relative flex h-full min-w-0 flex-col gap-3 rounded-2xl p-4">
         <div className="flex items-center gap-3">
@@ -309,11 +215,10 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
     if (!p) return null;
     const g = shown[p.g];
     const s = g.services[p.i];
-    const base = baseOf(g);
-    const layout = resolveTile(s.size, base);
+    const layout = resolveTile(s.size, baseOf(g));
     return (
       <div className="tile-slot tile-floating" data-fixed={typeof layout.height === "number" ? "" : undefined}>
-        {card(s, layout, base)}
+        {card(s, layout)}
       </div>
     );
   })();
@@ -340,7 +245,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
         onDragStart={onDragStart}
         onDragMove={onDragMove}
         onDragEnd={onDragEnd}
-        onDragCancel={onDragCancel}
+        onDragCancel={move.cancel}
         accessibility={{
           screenReaderInstructions: {
             draggable: t("To pick up an item, press Space or Enter. Use the arrow keys to move it, then Space or Enter to drop it, or Escape to cancel."),
@@ -384,7 +289,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
                       base={base}
                       editing
                       onResize={(id, layout) => saveTile(id, (s) => withSize(s, toSizeConfig(layout, base)))}
-                      render={(item, layout) => card(item.service, layout, base)}
+                      render={(item, layout) => card(item.service, layout)}
                       editLayer={(item) => (
                         <TileTools
                           id={item.id}
@@ -393,7 +298,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
                           disabled={drag?.type === "group" || (!!keyed && keyed !== item.id)}
                           visible={restricted(item.service.visible)}
                           onKey={(e) => onTileKey(item.id, e)}
-                          onBlur={() => onTileBlur(item.id)}
+                          onBlur={(e) => move.blur(item.id, e.relatedTarget)}
                           onEdit={() => {
                             const p = findTile(groups, item.id);
                             if (p) props.onEditService(p.g, p.i);
@@ -483,7 +388,7 @@ function TileTools(props: {
   disabled: boolean;
   visible?: string;
   onKey: (e: KeyboardEvent<HTMLElement>) => void;
-  onBlur: () => void;
+  onBlur: (e: FocusEvent<HTMLElement>) => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {

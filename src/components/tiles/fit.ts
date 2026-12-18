@@ -23,7 +23,7 @@ function contentBottom(card: HTMLElement): number {
   return bottom;
 }
 
-export function overflows(card: HTMLElement): boolean {
+function overflows(card: HTMLElement): boolean {
   const pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
   return contentBottom(card) > card.clientHeight - pad + 1;
 }
@@ -37,7 +37,7 @@ const listRows = (card: HTMLElement) =>
   [...card.querySelectorAll<HTMLElement>("[data-fit-list]")].map((ul) => ({ ul, rows: [...ul.children] as HTMLElement[] }));
 
 /** Show everything (fit-height tiles), or drop parts in order until the content fits the card's height. */
-export function fitCard(card: HTMLElement, fixed: boolean, more: (n: number) => string) {
+function fitCard(card: HTMLElement, fixed: boolean, more: (n: number) => string) {
   reset(card);
   if (!fixed || !overflows(card)) return;
   for (const level of ["1", "2"]) {
@@ -51,6 +51,12 @@ export function fitCard(card: HTMLElement, fixed: boolean, more: (n: number) => 
       if (!overflows(card)) return;
     }
   }
+}
+
+/** Fit the card's content to its height (or show everything), and fade its bottom edge if the essentials still overflow. */
+export function fitTo(card: HTMLElement, fixed: boolean, more: (n: number) => string) {
+  fitCard(card, fixed, more);
+  card.toggleAttribute("data-clipped", fixed && overflows(card));
 }
 
 /** Smallest height that still shows the essentials at the card's current width. Leaves the card as it found it. */

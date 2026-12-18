@@ -77,13 +77,6 @@ export function resizeTile(t: TileLayout, next: { cols?: number; height?: "fit" 
 
 export const sameTile = (a: TileLayout, b: TileLayout) => a.cols === b.cols && a.height === b.height && a.full === b.full;
 
-/** Which content a tile shows, in the words of the old presets: wide adds fields and charts, tall/large lists. */
-export function tileShape(t: TileLayout, base: number): TileSize {
-  const wide = t.cols > base && t.cols >= wideCols(base);
-  if (t.full) return wide ? "large" : "tall";
-  return wide ? "wide" : "small";
-}
-
 /**
  * A fit-height tile with the full content can only be written as the presets tall (default width) or
  * large (twice that). At any other width it keeps its look by taking its current height as a fixed one.

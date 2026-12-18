@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot } from "./helpers";
+import { APP, shot } from "./helpers";
 
 test.describe.serial("travel log", () => {
   test("a trip with two cities colours two countries on the globe", async ({ page }) => {
@@ -46,7 +46,7 @@ test.describe.serial("travel log", () => {
 
   test("other people can't read my travel log", async ({ browser }) => {
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const res = await anon.request.get("http://localhost:3300/api/travel");
+    const res = await anon.request.get(`${APP}/api/travel`);
     expect(res.status()).toBe(401);
     await anon.close();
   });
