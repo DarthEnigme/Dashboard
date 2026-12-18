@@ -1,48 +1,39 @@
+import type { CustomTheme, Gradient, ThemeColors } from "./config/schema";
+
+export type { CustomTheme, Gradient, ThemeColors };
+
 /** Card styles. A theme picks one (custom themes in the theme editor); the cardStyle setting can override it. */
 export const stylePresets = ["glass", "liquid", "aero", "neon"] as const;
 export type CardStyle = (typeof stylePresets)[number];
 
-export interface Gradient {
-  base: string;
-  blobs: [string, string, string];
-  /**
-   * Top-to-bottom colour stops ([colour, position in %]): drawn as a true linear gradient with
-   * exactly these stops, instead of glows over the base. base and blobs are then taken from them.
-   */
-  stops?: [string, number][];
-}
+/** A colour stop of a true gradient: [colour, position in %]. */
+export type Stop = [string, number];
 
 /** A top-to-bottom gradient; colours without a position are spread evenly. */
-function linear(...colors: (string | [string, number])[]): Gradient {
-  const stops = colors.map((c, i): [string, number] => (Array.isArray(c) ? c : [c, Math.round((i * 100) / (colors.length - 1))]));
-  const c = stops.map((s) => s[0]);
-  // blobs: the colourful middle of the gradient (the "auto" accent takes the first).
-  return { base: c[0], blobs: [c[1], c[Math.floor(c.length / 2)], c[c.length - 2]], stops };
+function linear(...colors: (string | Stop)[]): Gradient {
+  return { stops: colors.map((c, i): Stop => (Array.isArray(c) ? c : [c, Math.round((i * 100) / (colors.length - 1))])) };
 }
 
-/** The CSS for a gradient with stops. */
-export const linearGradientCss = (g: Gradient, angle = 180) =>
-  `linear-gradient(${angle}deg, ${(g.stops ?? []).map(([c, p]) => `${c} ${p}%`).join(", ")})`;
+/** The CSS for a true gradient's stops. */
+export const linearGradientCss = (stops: Stop[], angle = 180) => `linear-gradient(${angle}deg, ${stops.map(([c, p]) => `${c} ${p}%`).join(", ")})`;
 
-/** The background of a custom theme without a gradient of its own (glows on a deep blue). */
-export const CUSTOM_FALLBACK_GRADIENT: Gradient = { base: "#090a18", blobs: ["#7c3aed", "#06b6d4", "#10b981"] };
+/**
+ * The three glows of a gradient: its own, or for a true gradient the colourful middle of its stops.
+ * The "auto" accent takes the first.
+ */
+export function gradientGlows(g: Gradient): [string, string, string] {
+  if (!g.stops) return g.blobs;
+  const c = g.stops.map((s) => s[0]);
+  return [c[1], c[Math.floor(c.length / 2)], c[c.length - 2]];
+}
+
+/** The background of a custom theme without a gradient of its own (glows over its page colour). */
+export const CUSTOM_FALLBACK_GRADIENT: Gradient = { blobs: ["#7c3aed", "#06b6d4", "#10b981"] };
 
 /**
  * A colour palette from a few colours: the page, the card surface, text, accent and status colours.
  * The built-in themes (one palette per mode) and the themes made in Settings go through themeVars().
  */
-export interface ThemeColors {
-  page: string;
-  /** Card colour; drawn at `surfaceOpacity` so the background still shows through glass styles. */
-  surface: string;
-  fg: string;
-  accent?: string;
-  ok?: string;
-  warn?: string;
-  err?: string;
-  surfaceOpacity?: number;
-}
-
 export interface PaletteTheme {
   label: string;
   base: "dark" | "light";
@@ -70,6 +61,8 @@ export interface BuiltInTheme {
 
 const DARK_STATUS = { ok: "#34d399", warn: "#fbbf24", err: "#fb7185" };
 const LIGHT_STATUS = { ok: "#047857", warn: "#a16207", err: "#be123c" };
+/** Status colours of a palette without its own. */
+const DEFAULT_STATUS = { dark: DARK_STATUS, light: { ok: "#059669", warn: "#d97706", err: "#e11d48" } };
 
 /*
  * The sky and nature themes draw a true top-to-bottom gradient with exactly the stops they were
@@ -145,7 +138,7 @@ export const builtInThemes: Record<string, BuiltInTheme> = {
   matcha: {
     label: "Matcha Latte",
     style: "glass",
-    gradient: { base: "#07100b", blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
+    gradient: { blobs: ["#3d7a4b", "#8bbf6a", "#d8c3a0"] },
     dark: { page: "#07100b", surface: "#101a14", fg: "#eef3ee", accent: "#7cc48a", ...DARK_STATUS, surfaceOpacity: 0.55 },
     light: { page: "#eef2ea", surface: "#fafcf8", fg: "#12201a", accent: "#2f7a43", ok: "#059669", warn: "#b45309", err: "#e11d48", surfaceOpacity: 0.6 },
   },
@@ -194,35 +187,6 @@ export function migratePrefsLook<T extends { theme?: unknown; mode?: unknown }>(
   return { ...rest, mode: look.mode ?? theme } as T;
 }
 
-/**
- * A theme made in Settings → Appearance (stored in settings.yaml under customThemes). With `dark` and
- * `light` it follows the mode like a built-in theme; a theme with one palette (`colors`, as older themes have)
- * is drawn with it whatever the mode.
- */
-export interface CustomTheme {
-  id: string;
-  label: string;
-  /** The mode its gradient is designed for (drawn as is); for a one-palette theme, that palette's mode. */
-  base: "dark" | "light";
-  /** The one palette of an older theme: used in every mode unless both dark and light are set. */
-  colors?: ThemeColors;
-  dark?: ThemeColors;
-  light?: ThemeColors;
-  /** Card style; glass when missing. */
-  style?: CardStyle;
-  gradient?: Gradient;
-  /** How much of the page colour covers the gradient in the mode it wasn't designed for (0–1). */
-  wash?: { dark?: number; light?: number };
-}
-
-/** The palettes a custom theme has: `colors` stands for its base mode when that one isn't set. */
-export function customPalettes(t: CustomTheme): { dark?: ThemeColors; light?: ThemeColors } {
-  return {
-    dark: t.dark ?? (t.base === "dark" ? t.colors : undefined),
-    light: t.light ?? (t.base === "light" ? t.colors : undefined),
-  };
-}
-
 /** A two-palette custom theme with no wash of its own: its gradient is half covered in the other mode. */
 const CUSTOM_WASH = 0.5;
 
@@ -234,21 +198,25 @@ const customOf = (theme: string, custom: CustomTheme[]) =>
 /** Whether a theme setting names a built-in theme or a custom theme that still exists. */
 export const themeExists = (theme: string, custom: CustomTheme[] = []) => Object.hasOwn(builtInThemes, theme) || !!customOf(theme, custom);
 
-const mix = (color: string, pct: number, other = "transparent") => `color-mix(in srgb, ${color} ${Math.round(pct * 10) / 10}%, ${other})`;
+const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${Math.round(pct * 10) / 10}%, transparent)`;
 
-/** The CSS variables for a palette; with `withAccent`, the palette's accent too (accent: theme). */
-export function themeVars(p: PaletteTheme, withAccent = false): Record<string, string> {
+/** How opaque cards are in a palette without its own card opacity. */
+export const defaultSurfaceOpacity = (base: "dark" | "light") => (base === "light" ? 0.6 : 0.55);
+
+/**
+ * The CSS variables for a palette: its colours, its accent (the page's own accent setting overrides it
+ * inline) and the neutrals derived from them. The card styles (looks.css) build the panes from
+ * --surface and --surface-opacity.
+ */
+export function themeVars(p: PaletteTheme): Record<string, string> {
   const c = p.colors;
-  const op = Math.min(1, Math.max(0, c.surfaceOpacity ?? (p.base === "light" ? 0.6 : 0.55))) * 100;
-  const vars: Record<string, string> = {
+  const status = DEFAULT_STATUS[p.base];
+  return {
     "--page": c.page,
     "--surface": c.surface,
+    "--surface-opacity": String(Math.min(1, Math.max(0, c.surfaceOpacity ?? defaultSurfaceOpacity(p.base)))),
     "--fg": c.fg,
     "--fg-muted": mix(c.fg, 64),
-    "--glass": mix(c.surface, op),
-    "--glass-hover": mix(c.surface, Math.min(100, op + 18)),
-    "--glass-border": mix(c.fg, 14),
-    "--glass-highlight": mix(c.fg, 9),
     "--scrim": mix(c.page, 25),
     "--chip": mix(c.page, 35),
     "--chip-ring": mix(c.fg, 6),
@@ -258,12 +226,11 @@ export function themeVars(p: PaletteTheme, withAccent = false): Record<string, s
     "--dialog": mix(c.page, 92),
     "--grid": mix(c.fg, 8),
     "--axis": mix(c.fg, 18),
+    "--ok": c.ok ?? status.ok,
+    "--warn": c.warn ?? status.warn,
+    "--err": c.err ?? status.err,
+    ...accentVars(c.accent ?? DEFAULT_ACCENT),
   };
-  if (c.ok) vars["--ok"] = c.ok;
-  if (c.warn) vars["--warn"] = c.warn;
-  if (c.err) vars["--err"] = c.err;
-  if (withAccent) Object.assign(vars, accentVars(c.accent ?? DEFAULT_ACCENT));
-  return vars;
 }
 
 /** Everything a theme setting brings in a mode: what the page, the background and the icons draw. */
@@ -288,10 +255,9 @@ export interface ResolvedTheme {
 export function resolveTheme(theme: string, mode: Mode = "dark", custom: CustomTheme[] = []): ResolvedTheme {
   const c = customOf(theme, custom);
   if (c) {
-    const p = customPalettes(c);
     const look = { style: c.style ?? "glass", gradient: c.gradient ?? CUSTOM_FALLBACK_GRADIENT };
-    const one = (base: "dark" | "light"): PaletteTheme => ({ label: c.label, base, colors: p[base]! });
-    if (!p.dark || !p.light) return { theme: c.base, palette: one(c.base), ...look, wash: { dark: 0, light: 0 } };
+    const one = (base: "dark" | "light"): PaletteTheme => ({ label: c.label, base, colors: c[base]! });
+    if (!c.dark || !c.light) return { theme: c.base, palette: one(c.base), ...look, wash: { dark: 0, light: 0 } };
     const other = c.base === "dark" ? "light" : "dark";
     const wash = { dark: 0, light: 0, [other]: c.wash?.[other] ?? CUSTOM_WASH };
     return withMode(mode, one, { ...look, wash });
@@ -315,7 +281,7 @@ function withMode(mode: Mode, palette: (base: "dark" | "light") => PaletteTheme,
  */
 export function accentOf(accent: string, r: ResolvedTheme): string {
   if (accent === "theme") return r.palette.colors.accent ?? DEFAULT_ACCENT;
-  if (accent === "auto") return r.gradient.blobs[0] ?? DEFAULT_ACCENT;
+  if (accent === "auto") return gradientGlows(r.gradient)[0];
   return accent;
 }
 
@@ -328,17 +294,20 @@ export function cardStyleOf(setting: string | undefined, r: ResolvedTheme): Card
   return (stylePresets as readonly string[]).includes(setting ?? "") ? (setting as CardStyle) : r.style;
 }
 
-const block = (sel: string, vars: Record<string, string>) => `${sel}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+/** The palette's variables in its mode: its colours, and the wash over the gradient. */
+function modeBlock(p: PaletteTheme, wash: number): string {
+  const vars = { ...themeVars(p), "--wash": mix(p.colors.page, wash * 100) };
+  return `:root{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+}
 
 /**
- * The stylesheet for a resolved theme. `[data-palette]` on <html> outranks the light/dark token sets;
- * in system mode the light palette takes over when the device is light. With `withAccent` (accent:
- * theme) the palette's accent comes along, in each mode.
+ * The stylesheet for a resolved theme: the palette in its mode (in system mode, the light palette when
+ * the device is light). It sits in the `palette` cascade layer, so every unlayered rule wins over it:
+ * the card styles (looks.css) build on the palette, and reduced transparency and printing override both.
  */
-export function paletteCss(r: ResolvedTheme, withAccent = false): string {
-  let css = block(":root[data-palette]", themeVars(r.palette, withAccent));
-  if (r.lightPalette) css += `@media (prefers-color-scheme: light){${block(":root[data-palette]", themeVars(r.lightPalette, withAccent))}}`;
-  return css + ":root[data-palette] .bg-preset{background:var(--page)}";
+export function paletteCss(r: ResolvedTheme): string {
+  const light = r.lightPalette ? `@media (prefers-color-scheme: light){${modeBlock(r.lightPalette, r.wash.light)}}` : "";
+  return `@layer palette{${modeBlock(r.palette, r.wash[r.palette.base])}${light}}`;
 }
 
 /** Relative luminance (WCAG) of a hex colour or an hsl() one; NaN for anything else. */

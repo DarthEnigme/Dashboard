@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, Copy, Download, FileUp, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
-import { builtInThemes, contrastRatio, CUSTOM_PREFIX, customPalettes, DEFAULT_THEME, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Mode, type ThemeColors } from "@/lib/theme";
+import { z } from "zod";
+import { builtInThemes, contrastRatio, CUSTOM_PREFIX, DEFAULT_ACCENT, DEFAULT_THEME, defaultSurfaceOpacity, resolveTheme, type CardStyle, type CustomTheme, type Mode, type ThemeColors } from "@/lib/theme";
+import { customThemeSchema } from "@/lib/config/schema";
 import { modeLabels, StylePicker } from "./LookPickers";
 import { inputBase, inputClass } from "../edit/FieldInput";
 import { useT } from "@/i18n/client";
@@ -39,31 +41,28 @@ function download(name: string, data: unknown) {
   URL.revokeObjectURL(url);
 }
 
-/** A palette with at least its page, card and text colours. */
-const palette = (c: unknown): ThemeColors | undefined => {
-  const p = c as Partial<ThemeColors> | undefined;
-  return p && typeof p === "object" && p.page && p.surface && p.fg ? (p as ThemeColors) : undefined;
-};
+const themeList = z.array(customThemeSchema);
 
 /**
- * Accepts one theme or a list, as exported here: with a dark and a light palette, or one palette in
- * `colors` (older exports). Ids are made unique against the existing ones.
+ * Accepts one theme or a list, as exported here (older exports, with one palette in `colors`, too),
+ * checked like settings.yaml. Ids are made unique against the existing ones.
  */
 export function parseThemeImport(text: string, taken: string[]): CustomTheme[] {
-  const data = JSON.parse(text) as unknown;
-  const list = (Array.isArray(data) ? data : [data]) as Partial<CustomTheme>[];
-  const out: CustomTheme[] = [];
-  for (const t of list) {
-    if (!t || typeof t !== "object") throw new Error("Not a Dashboard theme");
-    const base = t.base === "light" ? "light" : "dark";
-    const sets = { colors: palette(t.colors), dark: palette(t.dark), light: palette(t.light) };
-    if (!(sets[base] ?? sets.colors)) throw new Error("Not a Dashboard theme: needs colors (or dark and light) with page, surface and fg");
-    const id = uniqueId(t.id ?? t.label ?? "theme", [...taken, ...out.map((o) => o.id)]);
-    const style = (stylePresets as readonly string[]).includes(t.style ?? "") ? (t.style as CardStyle) : undefined;
-    const theme: CustomTheme = { id, label: String(t.label ?? id).slice(0, 40), base };
-    for (const [key, value] of Object.entries(sets)) if (value) theme[key as "colors"] = value;
-    out.push({ ...theme, ...(style ? { style } : {}), ...(t.gradient ? { gradient: t.gradient } : {}), ...(t.wash && typeof t.wash === "object" ? { wash: t.wash } : {}) });
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("Not a Dashboard theme: not JSON");
   }
+  const parsed = themeList.safeParse(Array.isArray(data) ? data : [data]);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    // For one theme, the path starts at its fields.
+    const where = issue.path.slice(Array.isArray(data) ? 0 : 1).join(".");
+    throw new Error(`Not a Dashboard theme: ${where ? `${where}: ` : ""}${issue.message}`);
+  }
+  const out: CustomTheme[] = [];
+  for (const t of parsed.data) out.push({ ...t, id: uniqueId(t.id, [...taken, ...out.map((o) => o.id)]) });
   return out;
 }
 
@@ -111,7 +110,7 @@ export function ThemeEditor({
       dark: { ...dark.colors },
       light: { ...light!.colors },
       style,
-      gradient: { base: g.base, blobs: [...g.blobs], ...(g.stops ? { stops: g.stops.map(([c, p]): [string, number] => [c, p]) } : {}) },
+      gradient: structuredClone(g),
       ...(wash.dark || wash.light ? { wash: { ...wash } } : {}),
     };
     onChange([...themes, t]);
@@ -138,9 +137,8 @@ export function ThemeEditor({
         <ul className="flex flex-col gap-2">
           {themes.map((th) => {
             const active = current === `${CUSTOM_PREFIX}${th.id}`;
-            const sets = customPalettes(th);
-            const both = !!(sets.dark && sets.light);
-            const shown = (both && mode !== "system" ? sets[mode] : sets[th.base]) ?? ({} as ThemeColors);
+            const both = !!(th.dark && th.light);
+            const shown = (both && mode !== "system" ? th[mode] : th[th.base])!;
             return (
               <li key={th.id} className="rounded-2xl ring-1 ring-line" data-custom-theme={th.id}>
                 <div className="flex flex-wrap items-center gap-2 p-2">
@@ -252,20 +250,16 @@ function IconButton({ label, onClick, pressed, disabled, children }: { label: st
 
 function ThemeForm({ theme, mode, onChange }: { theme: CustomTheme; mode: Mode; onChange: (patch: Partial<CustomTheme>) => void }) {
   const t = useT();
-  const sets = customPalettes(theme);
-  const both = !!(sets.dark && sets.light);
+  const both = !!(theme.dark && theme.light);
   // The palette being edited: the previewed mode's, when the theme has both.
   const [edit, setEdit] = useState<"dark" | "light">(both && mode !== "system" ? mode : theme.base);
-  const c = sets[edit];
-  // Write the palette where the theme keeps it: its own key, or colors for an older one-palette theme.
-  const setColors = (colors: ThemeColors) => onChange({ [theme[edit] ? edit : "colors"]: colors });
-  const setColor = (key: keyof ThemeColors, v: string | number | undefined) => c && setColors({ ...c, [key]: v });
-  // An older theme gets the other palette: it starts from the default theme's, and the theme keeps both.
-  const addPalette = () =>
-    onChange({ colors: undefined, [theme.base]: sets[theme.base], [edit]: { ...builtInThemes[DEFAULT_THEME][edit] } });
+  const c = theme[edit];
+  const setColor = (key: keyof ThemeColors, v: string | number | undefined) => c && onChange({ [edit]: { ...c, [key]: v } });
+  // A one-palette theme gets the other palette: it starts from the default theme's.
+  const addPalette = () => onChange({ [edit]: { ...builtInThemes[DEFAULT_THEME][edit] } });
   // A one-palette theme moved to the other mode: its palette goes along.
   const moveBase = (base: "dark" | "light") => {
-    onChange({ base, colors: sets[theme.base], dark: undefined, light: undefined });
+    onChange({ base, [base]: theme[theme.base], [theme.base]: undefined });
     setEdit(base);
   };
   const g = theme.gradient;
@@ -331,8 +325,8 @@ function ThemeForm({ theme, mode, onChange }: { theme: CustomTheme; mode: Mode; 
             type="checkbox"
             checked={!!g}
             onChange={(e) => {
-              const p = c ?? sets[theme.base]!;
-              onChange({ gradient: e.target.checked ? { base: p.page, blobs: [p.accent ?? "#8b5cf6", p.surface, p.ok ?? p.fg] } : undefined });
+              const p = c ?? theme[theme.base]!;
+              onChange({ gradient: e.target.checked ? { blobs: [p.accent ?? DEFAULT_ACCENT, p.surface, p.ok ?? p.fg] } : undefined });
             }}
             className="accent-[var(--accent)]"
           />
@@ -350,15 +344,14 @@ function ThemeForm({ theme, mode, onChange }: { theme: CustomTheme; mode: Mode; 
                 onChange={(v) => {
                   const stops = g.stops!.map((s): [string, number] => [s[0], s[1]]);
                   stops[i] = [v ?? color, at];
-                  const c = stops.map((s) => s[0]);
-                  onChange({ gradient: { base: c[0], blobs: [c[1], c[Math.floor(c.length / 2)], c[c.length - 2]], stops } });
+                  onChange({ gradient: { stops } });
                 }}
               />
             ))}
           </div>
         ) : g && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <ColorInput label={t("Gradient base")} value={g.base} onChange={(v) => onChange({ gradient: { ...g, base: v ?? g.base } })} />
+          // Three glows over the page colour.
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {g.blobs.map((b, i) => (
               <ColorInput
                 key={i}
@@ -367,7 +360,7 @@ function ThemeForm({ theme, mode, onChange }: { theme: CustomTheme; mode: Mode; 
                 onChange={(v) => {
                   const blobs = [...g.blobs] as [string, string, string];
                   blobs[i] = v ?? b;
-                  onChange({ gradient: { ...g, blobs } });
+                  onChange({ gradient: { blobs } });
                 }}
               />
             ))}
@@ -400,11 +393,11 @@ function PaletteFields({ colors: c, base, setColor }: { colors: ThemeColors; bas
             min={0}
             max={1}
             step={0.05}
-            value={c.surfaceOpacity ?? (base === "light" ? 0.6 : 0.55)}
+            value={c.surfaceOpacity ?? defaultSurfaceOpacity(base)}
             onChange={(e) => setColor("surfaceOpacity", Number(e.target.value))}
             className="h-8 flex-1 accent-[var(--accent)]"
           />
-          <span className="w-12 text-right text-sm text-fg tabular-nums">{Math.round((c.surfaceOpacity ?? (base === "light" ? 0.6 : 0.55)) * 100)}%</span>
+          <span className="w-12 text-right text-sm text-fg tabular-nums">{Math.round((c.surfaceOpacity ?? defaultSurfaceOpacity(base)) * 100)}%</span>
         </div>
       </label>
 

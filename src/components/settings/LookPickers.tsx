@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type CSSProperties } from "react";
-import { accentOf, accentVars, builtInThemes, cardStyleOf, CUSTOM_PREFIX, customPalettes, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
+import { accentOf, accentVars, builtInThemes, cardStyleOf, CUSTOM_PREFIX, glowAmount, glowAttr, linearGradientCss, modes, paletteCss, resolveTheme, stylePresets, type CardStyle, type CustomTheme, type Gradient, type Mode } from "@/lib/theme";
 import type { PreviewLook } from "@/lib/look";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
@@ -31,9 +31,8 @@ function applyLook(root: HTMLElement, look: PreviewLook) {
   const themeAccent = look.accent === "theme";
   root.dataset.theme = r.theme;
   root.dataset.style = cardStyleOf(look.cardStyle, r);
-  root.dataset.palette = "";
   const sheet = document.getElementById("page-palette");
-  if (sheet) sheet.textContent = paletteCss(r, themeAccent);
+  if (sheet) sheet.textContent = paletteCss(r);
   if (themeAccent) for (const v of ["--accent", "--on-accent"]) root.style.removeProperty(v);
   else if (look.accent !== "auto" || !look.wallpaper) for (const [v, value] of Object.entries(accentVars(accentOf(look.accent, r)))) root.style.setProperty(v, value);
   setGlow(root, look.glow);
@@ -44,11 +43,11 @@ const PREVIEW_VARS = ["--accent", "--on-accent", "--glow", "--font-choice"];
 
 /** Remember the page's look as it is now; the returned function puts it back. */
 function snapshotLook(root: HTMLElement): () => void {
-  const { theme, palette, style, glow } = root.dataset;
+  const { theme, style, glow } = root.dataset;
   const vars = PREVIEW_VARS.map((v) => [v, root.style.getPropertyValue(v)] as const);
   const css = document.getElementById("page-palette")?.textContent ?? "";
   return () => {
-    for (const [key, value] of Object.entries({ theme, palette, style, glow })) {
+    for (const [key, value] of Object.entries({ theme, style, glow })) {
       if (value === undefined) delete root.dataset[key];
       else root.dataset[key] = value;
     }
@@ -125,11 +124,11 @@ const fitColumns = (minRem: number, max: number): CSSProperties => ({
   gridTemplateColumns: `repeat(auto-fill, minmax(max(${minRem}rem, calc((100% - ${max - 1} * 0.75rem) / ${max})), 1fr))`,
 });
 
-/** A small picture of a gradient, as the background draws it. */
-export const gradientSwatch = (g: Gradient): CSSProperties => ({
+/** A small picture of a gradient, as the background draws it: a true gradient, or its glows over the page colour. */
+const gradientSwatch = (g: Gradient, page: string): CSSProperties => ({
   background: g.stops
-    ? linearGradientCss(g)
-    : `radial-gradient(circle at 20% 25%, ${g.blobs[0]} 0, transparent 55%), radial-gradient(circle at 85% 80%, ${g.blobs[1]} 0, transparent 55%), radial-gradient(circle at 50% 50%, ${g.blobs[2]} 0, transparent 60%), ${g.base}`,
+    ? linearGradientCss(g.stops)
+    : `radial-gradient(circle at 20% 25%, ${g.blobs[0]} 0, transparent 55%), radial-gradient(circle at 85% 80%, ${g.blobs[1]} 0, transparent 55%), radial-gradient(circle at 50% 50%, ${g.blobs[2]} 0, transparent 60%), ${page}`,
 });
 
 /**
@@ -149,15 +148,12 @@ export function ThemePicker({ value, mode, custom, onChange }: { value: string; 
           const note = [t(styleNotes[style])];
           // A custom theme with one palette uses it whatever the mode: say which.
           const own = custom.find((c) => `${CUSTOM_PREFIX}${c.id}` === id);
-          const sets = own && customPalettes(own);
-          if (sets) note.unshift(t("Custom"), ...(sets.dark && sets.light ? [] : [palette.base === "light" ? t("Light") : t("Dark")]));
+          if (own) note.unshift(t("Custom"), ...(own.dark && own.light ? [] : [palette.base === "light" ? t("Light") : t("Dark")]));
           return (
             <label key={id} className="min-w-0 cursor-pointer" data-theme-option={id}>
               <input type="radio" name="theme" value={id} checked={value === id} onChange={() => onChange(id)} className="peer sr-only" />
               <div className="overflow-hidden rounded-2xl ring-1 ring-line transition peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(gradient)}>
-                  {/* Light themes draw their glows over the bright page; a true gradient is shown as is. */}
-                  {palette.base === "light" && !gradient.stops && <span className="absolute inset-0" style={{ background: c.page, opacity: 0.55 }} />}
+                <div aria-hidden className="relative flex h-20 items-end p-2.5" style={gradientSwatch(gradient, c.page)}>
                   <span className="relative flex h-9 w-full items-center gap-1.5 rounded-lg px-2" style={{ background: c.surface, color: c.fg, opacity: 0.95 }}>
                     {[c.accent, c.ok, c.err].map((color, i) => (
                       <span key={i} className="h-2 w-5 rounded-sm" style={{ background: color ?? "transparent" }} />

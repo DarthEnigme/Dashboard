@@ -56,13 +56,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings = await personal(loadConfig().settings);
   const locale = await getLocale();
   const look = resolveTheme(settings.theme, settings.mode, settings.customThemes);
-  // accent: theme comes from the palette stylesheet (so it can change with the device in system mode).
+  // The palette stylesheet brings the theme's accent (it can change with the device in system mode);
+  // any other accent setting is set inline, over it.
   const themeAccent = settings.accent === "theme";
   return (
     <html
       lang={locale}
       data-theme={look.theme}
-      data-palette=""
       data-style={cardStyleOf(settings.cardStyle, look)}
       data-glow={glowAttr(settings.glow)}
       data-build={buildInfo().buildId}
@@ -70,8 +70,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       style={{ ...(themeAccent ? {} : accentVars(accentOf(settings.accent, look))), "--glow": glowAmount(settings.glow) / 100, "--font-choice": fontFamily(settings.font) } as CSSProperties}
     >
       <body>
-        {/* The theme's colours in its mode (and its accent); the settings preview rewrites it in place. */}
-        <style id="page-palette">{paletteCss(look, themeAccent)}</style>
+        {/* The theme's colours and accent in its mode; the settings preview rewrites it in place. */}
+        <style id="page-palette">{paletteCss(look)}</style>
         <I18nProvider locale={locale}>
           <PointerLight />
           <BrandingProvider value={{ logo: settings.errorPages.logo ? settings.logo : undefined, errorHeading: settings.errorPages.errorHeading, errorMessage: settings.errorPages.errorMessage }}>

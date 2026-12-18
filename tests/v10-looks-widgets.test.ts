@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { settingsSchema } from "@/lib/config/schema";
-import { accentOf, builtInThemes, contrastRatio, DEFAULT_THEME, linearGradientCss, onAccent, resolveTheme, stylePresets } from "@/lib/theme";
+import { accentOf, builtInThemes, contrastRatio, DEFAULT_THEME, gradientGlows, linearGradientCss, onAccent, resolveTheme, stylePresets } from "@/lib/theme";
 import { fontFamily, fontIds, fonts } from "@/lib/fonts";
 import { mapColor, resolveMapColors } from "@/lib/travel/colors";
 import { nextTrip } from "@/lib/travel/nextTrip";
@@ -58,7 +58,7 @@ describe("built-in themes", () => {
         expect(contrastRatio(c.surface, mode === "dark" ? "#000000" : "#ffffff"), `${id} ${mode} surface`).toBeLessThan(3);
       }
       expect(stylePresets, id).toContain(th.style);
-      expect(th.gradient.blobs, id).toHaveLength(3);
+      expect(gradientGlows(th.gradient), id).toHaveLength(3);
       expect(settingsSchema.safeParse({ theme: id }).success, id).toBe(true);
     }
     expect(DEFAULT_THEME).toBe("violet-daybreak");
@@ -77,9 +77,10 @@ describe("built-in themes", () => {
     };
     for (const [id, stops] of Object.entries(expected)) {
       const look = resolveTheme(id);
-      expect(linearGradientCss(look.gradient), id).toBe(`linear-gradient(180deg, ${stops.join(", ")})`);
-      // The auto accent comes from the gradient.
-      expect(accentOf("auto", look)).toBe(look.gradient.blobs[0]);
+      expect(look.gradient.stops, id).toBeDefined();
+      expect(linearGradientCss(look.gradient.stops!), id).toBe(`linear-gradient(180deg, ${stops.join(", ")})`);
+      // The auto accent comes from the gradient: the colour after its first stop.
+      expect(accentOf("auto", look)).toBe(stops[1].split(" ")[0]);
     }
   });
 

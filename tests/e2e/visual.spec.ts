@@ -83,11 +83,11 @@ test.describe.serial("visual", () => {
   test("matcha latte, dark and light", async ({ page }) => {
     setSetting("theme", "matcha");
     await page.goto("/");
-    await expect(page.locator('html[data-theme="dark"][data-palette][data-style="glass"]')).toBeAttached();
+    await expect(page.locator('html[data-theme="dark"][data-style="glass"]')).toBeAttached();
     await shot(page, "07-theme-matcha", { fullPage: false });
     setSetting("mode", "light");
     await page.goto("/");
-    await expect(page.locator('html[data-theme="light"][data-palette]')).toBeAttached();
+    await expect(page.locator('html[data-theme="light"]')).toBeAttached();
     await shot(page, "07-theme-matcha-light", { fullPage: false });
     setSetting("theme", "dark");
     setSetting("mode", "dark");
@@ -100,7 +100,7 @@ test.describe.serial("visual", () => {
       for (const mode of ["dark", "light"]) {
         setSetting("mode", mode);
         await page.goto("/");
-        await expect(page.locator(`html[data-palette][data-theme="${mode}"]`)).toBeAttached();
+        await expect(page.locator(`html[data-theme="${mode}"]`)).toBeAttached();
         await expect(page.locator(".bg-linear")).toHaveCSS("background-image", /^linear-gradient\(/);
         await expect(page.locator(".blob")).toHaveCount(0);
         await shot(page, `08-theme-${theme}-${mode}`, { fullPage: false });
@@ -113,7 +113,7 @@ test.describe.serial("visual", () => {
   test("a removed theme in settings.yaml still loads, as dark", async ({ page }) => {
     setSetting("theme", "oled");
     await page.goto("/");
-    await expect(page.locator('html[data-theme="dark"][data-palette]')).toBeAttached();
+    await expect(page.locator('html[data-theme="dark"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
     await expect(page.getByRole("heading", { name: "Homelab" })).toBeVisible();
     setSetting("theme", "dark");
