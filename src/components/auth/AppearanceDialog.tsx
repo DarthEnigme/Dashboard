@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { RotateCcw, Trash2, Upload } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
-import { fontFamily, fontIds } from "@/lib/fonts";
-import type { Settings, UserPrefs } from "@/lib/config/schema";
-import { glowAmount, resolveTheme, type CustomTheme } from "@/lib/theme";
+import { fontIds } from "@/lib/fonts";
+import type { UserPrefs } from "@/lib/config/schema";
+import { DEFAULT_ACCENT, glowAmount, resolveTheme } from "@/lib/theme";
+import { lookOf, pickTheme, withPrefs, type LookSettings } from "@/lib/look";
 import { Dialog } from "../edit/Dialog";
 import { inputClass, uploadFile } from "../edit/FieldInput";
 import { ModePicker, StylePicker, ThemePicker, useLookPreview } from "../settings/LookPickers";
@@ -14,8 +15,7 @@ import { useT } from "@/i18n/client";
 
 const KEY = "/api/profile/prefs";
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
-type Defaults = Pick<Settings, "language" | "theme" | "mode" | "accent" | "cardStyle" | "glow" | "font" | "background"> &{ customThemes: CustomTheme[] };
-type Answer = { prefs: UserPrefs; defaults: Defaults };
+type Answer = { prefs: UserPrefs; defaults: LookSettings };
 type Bg = NonNullable<UserPrefs["background"]>;
 
 /**
@@ -35,22 +35,11 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
 
   const d = data?.defaults;
   const p = draft ?? {};
-  const look = d && {
-    theme: p.theme ?? d.theme,
-    mode: p.mode ?? d.mode,
-    accent: p.accent ?? d.accent,
-    cardStyle: p.cardStyle ?? d.cardStyle,
-    glow: p.glow ?? d.glow,
-    font: p.font ?? d.font,
-    language: p.language ?? d.language,
-    brightness: p.background?.brightness ?? d.background.brightness,
-    blur: p.background?.blur ?? d.background.blur,
-  };
+  // Yours over the dashboard's, as the page will draw it.
+  const look = d && withPrefs(d, p);
 
   // Live preview on the page; the look it had comes back when this closes without saving.
-  const keepLook = useLookPreview(
-    draft && look && d && { theme: look.theme, mode: look.mode, custom: d.customThemes, accent: look.accent, cardStyle: look.cardStyle, glow: look.glow, font: fontFamily(look.font), wallpaper: p.background?.image ?? d.background.image },
-  );
+  const keepLook = useLookPreview(draft && look && lookOf(look));
 
   const set = (patch: UserPrefs) => setDraft({ ...p, ...patch });
   const setBg = (patch: Bg) => setDraft({ ...p, background: { ...p.background, ...patch } });
@@ -127,12 +116,12 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
           <p className="-mt-1 text-sm text-muted">{t("Only for you. Anything you leave alone follows the dashboard's settings.")}</p>
           <ModePicker value={look.mode} onChange={(v) => set({ mode: v })} />
           {/* A theme brings its accent. */}
-          <ThemePicker value={look.theme} mode={look.mode} custom={d.customThemes} onChange={(v) => set({ theme: v, accent: "theme" })} />
+          <ThemePicker value={look.theme} mode={look.mode} custom={look.customThemes} onChange={(v) => set(pickTheme(v))} />
           {/* Not reset by picking a theme: a style picked here stays across themes. */}
           <StylePicker
             name="card-style"
             value={look.cardStyle}
-            themeStyle={resolveTheme(look.theme, look.mode, d.customThemes).style}
+            themeStyle={resolveTheme(look.theme, look.mode, look.customThemes).style}
             onChange={(v) => set({ cardStyle: v as UserPrefs["cardStyle"] })}
           />
           <p className="-mt-2 text-xs text-muted/80">{t("“Theme's” follows the card style the theme brings. A style picked here stays when you pick another theme.")}</p>
@@ -150,13 +139,13 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
                   {t("From the wallpaper")}
                 </label>
                 <label className="flex items-center gap-1.5">
-                  <input type="radio" name="accent-kind" checked={HEX.test(look.accent)} onChange={() => set({ accent: "#8b5cf6" })} />
+                  <input type="radio" name="accent-kind" checked={HEX.test(look.accent)} onChange={() => set({ accent: DEFAULT_ACCENT })} />
                   {t("Own colour")}
                 </label>
                 <input
                   type="color"
                   aria-label={t("Own accent colour")}
-                  value={HEX.test(look.accent) ? look.accent : "#8b5cf6"}
+                  value={HEX.test(look.accent) ? look.accent : DEFAULT_ACCENT}
                   onChange={(e) => set({ accent: e.target.value })}
                   className="h-8 w-10 cursor-pointer rounded-lg bg-transparent"
                 />
@@ -218,15 +207,15 @@ export function AppearanceDialog({ onClose }: { onClose: () => void }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className={label}>
-                  {t("Image brightness")} · {look.brightness}
+                  {t("Image brightness")} · {look.background.brightness}
                 </span>
-                <input type="range" min={0} max={1} step={0.05} value={look.brightness} onChange={(e) => setBg({ brightness: Number(e.target.value) })} className="accent-[var(--accent)]" />
+                <input type="range" min={0} max={1} step={0.05} value={look.background.brightness} onChange={(e) => setBg({ brightness: Number(e.target.value) })} className="accent-[var(--accent)]" />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className={label}>
-                  {t("Image blur (px)")} · {look.blur}
+                  {t("Image blur (px)")} · {look.background.blur}
                 </span>
-                <input type="range" min={0} max={40} step={1} value={look.blur} onChange={(e) => setBg({ blur: Number(e.target.value) })} className="accent-[var(--accent)]" />
+                <input type="range" min={0} max={40} step={1} value={look.background.blur} onChange={(e) => setBg({ blur: Number(e.target.value) })} className="accent-[var(--accent)]" />
               </label>
             </div>
           </fieldset>

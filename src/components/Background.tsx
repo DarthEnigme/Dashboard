@@ -27,13 +27,14 @@ export function Background({ settings }: { settings: ClientSettings }) {
         />
       ) : preset.stops ? (
         // A true gradient with the theme's exact stops (no glows, no scrim), softened by the page colour
-        // in the mode it wasn't designed for (the CSS picks the amount by data-theme and the device).
+        // in the mode it wasn't designed for (--wash, from the palette stylesheet).
         <>
-          <div className="bg-linear absolute inset-0" style={{ background: linearGradientCss(preset) }} />
-          {(wash.dark > 0 || wash.light > 0) && <div className="bg-wash absolute inset-0" style={{ "--wash-dark": wash.dark, "--wash-light": wash.light } as CSSProperties} />}
+          <div className="bg-linear absolute inset-0" style={{ background: linearGradientCss(preset.stops) }} />
+          {(wash.dark > 0 || wash.light > 0) && <div className="absolute inset-0" style={{ background: "var(--wash)" }} />}
         </>
       ) : (
-        <div className="bg-preset absolute inset-0" style={{ "--preset-base": preset.base } as CSSProperties}>
+        // Glows over the page colour.
+        <div className="absolute inset-0" style={{ background: "var(--page)" }}>
           {preset.blobs.map((color, i) => (
             <div key={i} className="blob" style={{ ...blobLayout[i], background: color }} />
           ))}

@@ -293,7 +293,6 @@ export const core: Record<string, string> = {
   "Good night": "Bonne nuit",
   "Gotify app token": "Jeton d’application Gotify",
   "Gotify server URL": "URL du serveur Gotify",
-  "Gradient base": "Fond du dégradé",
   "Grid and editing.": "Grille et modification.",
   "Group name": "Nom du groupe",
   Groups: "Groupes",

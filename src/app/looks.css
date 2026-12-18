@@ -1,40 +1,215 @@
 /*
- * The neon card style. Loaded after globals.css, so rules here win over equally specific ones.
+ * Card styles. Each one turns the theme's palette (lib/theme.ts paletteCss, in the `palette` cascade
+ * layer, so these unlayered rules always win over it) into panes: the fill from --surface at
+ * --surface-opacity, the edge, the highlight, the blur and the shadow. Every rule is written for both
+ * modes: light-dark() picks by the palette's color-scheme. Reduced transparency, at the end, wins
+ * over every style. Loaded after globals.css.
+ *
+ * The rules match any [data-style], not only <html>: the card style picker draws each option in its own
+ * style inside a page of another one.
  */
 
-/* ---------- Neon: dark glass with a glowing accent edge ---------- */
+/* ---------- Glass, the default: frosted panes of the card colour ---------- */
+
+:root,
+[data-style] {
+  --glass: color-mix(in srgb, var(--surface) calc(var(--surface-opacity) * 100%), transparent);
+  --glass-hover: color-mix(in srgb, var(--surface) calc(min(1, var(--surface-opacity) + 0.18) * 100%), transparent);
+  --glass-border: color-mix(in srgb, var(--fg) 14%, transparent);
+  --glass-highlight: color-mix(in srgb, var(--fg) 9%, transparent);
+  --glass-filter: blur(22px) saturate(170%);
+  --glass-shadow: 0 10px 40px -12px light-dark(rgb(30 41 99 / 0.25), rgb(0 0 0 / 0.55));
+}
+
+/*
+ * ---------- Liquid glass ----------
+ * A clear, saturated pane tinted with the accent, with a bright rim, an inner glow at the edges and a
+ * specular highlight that follows the pointer. Hovering turns the rim into a ring of colour that turns
+ * with the pointer (--ang) and lets the accent glow out. Chromium also bends the backdrop at the edges
+ * with an SVG displacement filter ([data-refract]) on raised surfaces and the hovered tile.
+ */
+[data-style="liquid"] {
+  --glass: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--accent) 8%) calc(var(--surface-opacity) * 100%), transparent);
+  --glass-hover: color-mix(in oklab, color-mix(in oklab, var(--surface), var(--accent) 12%) calc(min(1, var(--surface-opacity) + 0.18) * 100%), transparent);
+  --glass-filter: blur(9px) saturate(190%) brightness(1.06);
+  --glass-shadow:
+    0 18px 50px -18px light-dark(transparent, rgb(0 0 0 / 0.6)),
+    0 18px 50px -20px light-dark(rgb(30 41 99 / 0.35), transparent),
+    0 2px 6px -2px light-dark(rgb(30 41 99 / 0.12), rgb(0 0 0 / 0.25));
+  --liquid-spec: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.16));
+  --liquid-rim-a: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.6));
+  --liquid-rim-b: light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.06));
+  --liquid-rim-c: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.32));
+  --liquid-inner-top: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.35));
+  --liquid-inner-edge: light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.1));
+}
+[data-style="liquid"] .glass {
+  --liquid-fill: var(--glass);
+  --liquid-bg:
+    radial-gradient(130% 90% at var(--mx) var(--my), var(--liquid-spec), transparent 55%) padding-box,
+    linear-gradient(var(--liquid-fill), var(--liquid-fill)) padding-box,
+    linear-gradient(135deg, var(--liquid-rim-a), var(--liquid-rim-b) 40%, var(--liquid-rim-b) 60%, var(--liquid-rim-c)) border-box;
+  background: var(--liquid-bg);
+  border-color: transparent;
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 1px var(--liquid-inner-top),
+    inset 0 0 14px var(--liquid-inner-edge),
+    inset 0 -10px 18px -14px var(--liquid-inner-top);
+}
+/* The colour rim: sits on the border, brightest where the pointer is. */
+[data-style="liquid"] .glass::after {
+  padding: 1.5px;
+  background:
+    radial-gradient(14rem circle at var(--mx) var(--my), rgb(255 255 255 / 0.9), transparent 65%),
+    conic-gradient(
+      from var(--ang),
+      var(--accent),
+      color-mix(in oklab, var(--accent) 40%, #5eead4) 25%,
+      color-mix(in oklab, var(--accent) 30%, #f0abfc) 55%,
+      color-mix(in oklab, var(--accent) 50%, #93c5fd) 80%,
+      var(--accent)
+    );
+  background-blend-mode: soft-light, normal;
+  transition: opacity 350ms ease;
+}
+[data-style="liquid"][data-glow="none"] .glass::after {
+  background: radial-gradient(14rem circle at var(--mx) var(--my), rgb(255 255 255 / 0.7), transparent 65%);
+}
+[data-style="liquid"] .glass[data-lit]::after {
+  opacity: max(var(--glow-edge), 0.5);
+}
+/* Refraction is costly: only on raised surfaces and the tile under the pointer. */
+[data-style="liquid"][data-refract] :is(.glass-lens, .glass-interactive:hover, [role="dialog"].glass, [role="dialog"] .glass) {
+  /* --lens: a filter made for this pane's size and corners (components/liquidLens.ts). */
+  backdrop-filter: var(--lens, url(#liquid-refract)) var(--glass-filter);
+}
+[data-style="liquid"] .glass-interactive {
+  transition:
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 300ms ease,
+    --mx 220ms ease-out,
+    --my 220ms ease-out;
+}
+[data-style="liquid"] .glass-interactive:hover {
+  --liquid-fill: var(--glass-hover);
+  background: var(--liquid-bg);
+  border-color: transparent;
+  box-shadow:
+    var(--glass-shadow),
+    var(--glow-shadow),
+    inset 0 1px 1px var(--liquid-inner-top),
+    inset 0 0 18px var(--liquid-inner-edge),
+    inset 0 -10px 18px -14px var(--liquid-inner-top);
+  transform: translateY(-2px) scale(1.012);
+}
+[data-style="liquid"] .glass-interactive:active {
+  transform: scale(0.985);
+  transition-duration: 120ms;
+}
+/*
+ * Active pill of a segmented control: a small lens of tinted glass instead of a flat fill. Nearly opaque,
+ * so its label (--on-accent) stays readable whatever is behind it.
+ */
+[data-style="liquid"] .tab-pill {
+  background: color-mix(in oklab, var(--accent) 92%, transparent);
+  box-shadow:
+    0 6px 18px -6px color-mix(in oklab, var(--accent) 70%, transparent),
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    inset 0 -4px 8px -4px rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(4px) saturate(180%);
+}
+
+/*
+ * ---------- Frutiger Aero ----------
+ * Glossy, bubbly glass: sky-tinted panes, a hard-stop sheen over the top half, a sky-blue rim and a soft
+ * aqua glow rising from the bottom; buttons get the classic gel shine. Works over any background.
+ */
+[data-style="aero"] {
+  --glass: color-mix(in oklab, color-mix(in oklab, var(--surface), rgb(120 200 255) 18%) calc(var(--surface-opacity) * 100%), transparent);
+  --glass-hover: color-mix(in oklab, color-mix(in oklab, var(--surface), rgb(140 215 255) 24%) calc(min(1, var(--surface-opacity) + 0.18) * 100%), transparent);
+  --glass-border: light-dark(rgb(255 255 255 / 0.85), rgb(190 235 255 / 0.5));
+  --glass-highlight: rgb(255 255 255 / 0.75);
+  --glass-filter: blur(14px) saturate(160%);
+  --glass-shadow:
+    0 12px 32px -12px light-dark(transparent, rgb(0 30 70 / 0.55)),
+    0 12px 30px -12px light-dark(rgb(0 70 140 / 0.35), transparent),
+    0 0 0 1px light-dark(rgb(60 160 230 / 0.25), rgb(90 190 255 / 0.18));
+  --aero-sheen-top: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.3));
+  --aero-sheen-bottom: light-dark(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06));
+  --aero-glow: light-dark(rgb(80 200 255 / 0.25), rgb(90 220 255 / 0.28));
+}
+[data-style="aero"]:not([data-glow="none"]) {
+  --glow-shadow: 0 0 0 1px rgb(150 230 255 / 0.35), 0 10px 36px -8px color-mix(in oklab, var(--accent) 55%, rgb(80 220 255 / 0.6));
+}
+[data-style="aero"] .glass {
+  --aero-fill: var(--glass);
+  background:
+    linear-gradient(180deg, var(--aero-sheen-top), var(--aero-sheen-bottom) 46%, transparent 50%),
+    radial-gradient(120% 70% at 50% 120%, var(--aero-glow), transparent 70%),
+    linear-gradient(var(--aero-fill), var(--aero-fill));
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 14px rgb(255 255 255 / 0.1);
+}
+[data-style="aero"] .glass-interactive:hover {
+  --aero-fill: var(--glass-hover);
+  background:
+    linear-gradient(180deg, var(--aero-sheen-top), var(--aero-sheen-bottom) 46%, transparent 50%),
+    radial-gradient(120% 70% at 50% 120%, var(--aero-glow), transparent 70%),
+    linear-gradient(var(--aero-fill), var(--aero-fill));
+  box-shadow:
+    var(--glass-shadow),
+    var(--glow-shadow),
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 18px rgb(255 255 255 / 0.16);
+}
+/* Gel buttons and pills */
+[data-style="aero"] :is(.bg-accent, .tab-pill) {
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.15) 48%, transparent 52%),
+    radial-gradient(80% 60% at 50% 110%, rgb(255 255 255 / 0.35), transparent 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -1px 2px rgb(0 0 0 / 0.15),
+    0 3px 10px -3px color-mix(in oklab, var(--accent) 70%, transparent);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+
+/* ---------- Neon: the theme's panes with a glowing accent edge ---------- */
 
 [data-style="neon"] {
-  --glass: rgb(8 6 20 / 0.55);
-  --glass-hover: rgb(14 10 32 / 0.68);
   --glass-border: color-mix(in oklab, var(--accent) 60%, transparent);
   --glass-highlight: transparent;
   --glass-filter: blur(10px) saturate(140%);
   --glass-shadow:
-    0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent),
-    0 0 18px -4px color-mix(in oklab, var(--accent) 55%, transparent),
-    inset 0 0 24px -12px color-mix(in oklab, var(--accent) 75%, transparent);
+    0 0 0 1px light-dark(color-mix(in oklab, var(--accent) 25%, transparent), color-mix(in oklab, var(--accent) 22%, transparent)),
+    0 0 18px -4px light-dark(transparent, color-mix(in oklab, var(--accent) 55%, transparent)),
+    0 6px 20px -8px light-dark(color-mix(in oklab, var(--accent) 45%, transparent), transparent),
+    inset 0 0 24px -12px light-dark(transparent, color-mix(in oklab, var(--accent) 75%, transparent));
   --glow-ring: var(--accent);
 }
 [data-style="neon"]:not([data-glow="none"]) {
   --glow-shadow: 0 0 30px -2px color-mix(in oklab, var(--accent) 80%, transparent);
 }
-[data-theme="light"][data-style="neon"] {
-  --glass: rgb(255 255 255 / 0.72);
-  --glass-hover: rgb(255 255 255 / 0.86);
-  --glass-shadow:
-    0 0 0 1px color-mix(in oklab, var(--accent) 25%, transparent),
-    0 6px 20px -8px color-mix(in oklab, var(--accent) 45%, transparent);
-}
-@media (prefers-color-scheme: light) {
-  [data-theme="system"][data-style="neon"] {
-    --glass: rgb(255 255 255 / 0.72);
-    --glass-hover: rgb(255 255 255 / 0.86);
-    --glass-shadow:
-      0 0 0 1px color-mix(in oklab, var(--accent) 25%, transparent),
-      0 6px 20px -8px color-mix(in oklab, var(--accent) 45%, transparent);
-  }
-}
 [data-style="neon"] h1 {
   filter: drop-shadow(0 0 14px color-mix(in oklab, var(--accent) 60%, transparent));
+}
+
+/* ---------- Anyone who asks for less transparency gets near-solid panes in every style ---------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-style] {
+    --glass: var(--dialog);
+    --glass-hover: var(--dialog);
+    --glass-filter: none;
+  }
+  [data-style="liquid"] .glass,
+  [data-style="aero"] .glass {
+    background: var(--dialog);
+    backdrop-filter: none;
+  }
 }

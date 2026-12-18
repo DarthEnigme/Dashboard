@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { COUNTRIES, countryIndex, DOTS } from "@/lib/travel/geo";
 import { resolveMapColors, type MapColors } from "@/lib/travel/colors";
+import { DEFAULT_ACCENT } from "@/lib/theme";
 import { useWidth } from "../charts/common";
 import { useT } from "@/i18n/client";
 
@@ -81,14 +82,14 @@ export function Globe({ visited, lived, wanted, cities, selected, onSelect, flat
     if (!ctx) return;
     let raf = 0;
     let last = performance.now();
-    let colors: Paint = { fg: "#fff", ...resolveMapColors(setting, "#8b5cf6") };
+    let colors: Paint = { fg: "#fff", ...resolveMapColors(setting, DEFAULT_ACCENT) };
     let colorAt = 0;
 
     const draw = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
       if (now - colorAt > 500) {
-        colors = { fg: cssColor(el, "--fg", "#f4f4f5"), ...resolveMapColors(setting, cssColor(el, "--accent", "#8b5cf6")) };
+        colors = { fg: cssColor(el, "--fg", "#f4f4f5"), ...resolveMapColors(setting, cssColor(el, "--accent", DEFAULT_ACCENT)) };
         colorAt = now;
       }
       const v = view.current;

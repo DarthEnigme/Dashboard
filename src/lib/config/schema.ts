@@ -23,9 +23,14 @@ const themeSetting = z.string().refine((t) => themeIds.includes(t) || customRef.
 /** An accent: a colour, "theme" for the theme's own, or "auto" to take it from the wallpaper. */
 const accentSetting = z.string().regex(/^(theme|auto|#[0-9a-f]{3}([0-9a-f]{3})?)$/i, "a colour like #1e1e2e, theme or auto");
 
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+
 const hex = z.string().regex(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i, "a colour like #1e1e2e");
-const themeColors = z.object({
+/** A palette from a few colours (lib/theme.ts themeVars derives the rest). */
+export const themeColorsSchema = z.object({
   page: hex,
+  /** Card colour; drawn at `surfaceOpacity` so the background still shows through. */
   surface: hex,
   fg: hex,
   accent: hex.optional(),
@@ -34,34 +39,63 @@ const themeColors = z.object({
   err: hex.optional(),
   surfaceOpacity: z.number().min(0).max(1).optional(),
 });
-const wash = z.number().min(0).max(1).optional();
+export type ThemeColors = z.infer<typeof themeColorsSchema>;
+
 /**
- * A custom theme: a dark and a light palette (it then follows the mode), or one palette in `colors` (older
- * themes, drawn with it in every mode). `colors` stands for the base mode when that one isn't set.
+ * A theme's background: a true top-to-bottom gradient with exactly these stops ([colour, %]), or three
+ * glows over the page colour. Older files also stored a base colour, and glows next to the stops; those
+ * are dropped when read.
  */
-const customThemeSchema = z
-  .object({
-    id: z.string().regex(/^[a-z0-9-]+$/, "lowercase letters, digits and dashes"),
-    label: z.string().min(1).max(40),
-    /** The mode its gradient is designed for; for a one-palette theme, that palette's mode. */
-    base: z.enum(["dark", "light"]).default("dark"),
-    colors: themeColors.optional(),
-    dark: themeColors.optional(),
-    light: themeColors.optional(),
-    /** Card style of the theme; older custom themes, without one, use glass. */
-    style: z.enum(stylePresets).optional(),
-    gradient: z
-      .object({
-        base: hex,
-        blobs: z.tuple([hex, hex, hex]),
-        /** Top-to-bottom stops ([colour, %]): drawn as a true gradient instead of glows. */
-        stops: z.array(z.tuple([hex, z.number().min(0).max(100)])).min(2).max(8).optional(),
-      })
-      .optional(),
-    /** How much of the page colour covers the gradient in the other mode (0–1). */
-    wash: z.object({ dark: wash, light: wash }).optional(),
-  })
-  .refine((t) => !!(t[t.base] ?? t.colors), { message: "needs colors, or a palette for its base mode", path: ["colors"] });
+export const gradientSchema = z.union([
+  z.object({ stops: z.array(z.tuple([hex, z.number().min(0).max(100)])).min(2).max(8) }),
+  z.object({ blobs: z.tuple([hex, hex, hex]), stops: z.undefined().optional() }),
+]);
+export type Gradient = z.infer<typeof gradientSchema>;
+
+const wash = z.number().min(0).max(1).optional();
+
+/**
+ * Read an older custom theme as it is now: its one palette in `colors` is the palette of its base mode
+ * (unless that one is set too), and its gradient loses what was derived (a base colour; glows next to
+ * stops). Settings → Appearance reads the file through this too, so saving there writes the new form.
+ */
+export function migrateCustomTheme(v: unknown): unknown {
+  if (!isObj(v)) return v;
+  const { colors, ...t } = v;
+  const base = t.base === "light" ? "light" : "dark";
+  if (colors !== undefined && t[base] === undefined) t[base] = colors;
+  if (isObj(t.gradient)) {
+    const { stops, blobs } = t.gradient;
+    t.gradient = stops !== undefined ? { stops } : { blobs };
+  }
+  return t;
+}
+
+/**
+ * A custom theme: a palette for its base mode, and one for the other mode if it follows the mode (with
+ * only one, that one is used in every mode).
+ */
+export const customThemeSchema = z.preprocess(
+  migrateCustomTheme,
+  z
+    .object({
+      id: z.string().regex(/^[a-z0-9-]+$/, "lowercase letters, digits and dashes"),
+      label: z.string().min(1).max(40),
+      /** The mode its gradient is designed for; for a one-palette theme, that palette's mode. */
+      base: z.enum(["dark", "light"]).default("dark"),
+      dark: themeColorsSchema.optional(),
+      light: themeColorsSchema.optional(),
+      /** Card style of the theme; older custom themes, without one, use glass. */
+      style: z.enum(stylePresets).optional(),
+      gradient: gradientSchema.optional(),
+      /** How much of the page colour covers the gradient in the other mode (0–1). */
+      wash: z.object({ dark: wash, light: wash }).optional(),
+    })
+    .superRefine((t, ctx) => {
+      if (!t[t.base]) ctx.addIssue({ code: "custom", message: `needs a palette for its base mode (${t.base})`, path: [t.base] });
+    }),
+);
+export type CustomTheme = z.infer<typeof customThemeSchema>;
 /** In Date#getDay() order. */
 export const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export const visibilities = ["public", "users", "admins"] as const;
@@ -139,9 +173,6 @@ export const authSchema = z
   .prefault({});
 export type AuthConfig = z.infer<typeof authSchema>;
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-
 /** Card style and gradient keys from before 0.9.1 (the theme brings them now): dropped, not refused. */
 function dropOldLookKeys(o: Obj): Obj {
   const { style: _style, ...rest } = o; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -162,6 +193,7 @@ function dropOldLookKeys(o: Obj): Obj {
 export function migrateSettings(v: unknown): unknown {
   if (!isObj(v)) return v;
   const out = dropOldLookKeys(migrateLook(v));
+  if (Array.isArray(out.customThemes)) out.customThemes = out.customThemes.map(migrateCustomTheme);
   if ("mode" in v) return out;
   const accent = typeof out.accent === "string" && out.accent.toLowerCase() === DEFAULT_ACCENT ? "theme" : out.accent;
   return { ...out, mode: out.mode ?? "dark", ...(accent === undefined ? {} : { accent }) };

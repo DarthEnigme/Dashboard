@@ -20,7 +20,7 @@ test.describe.serial("settings page", () => {
     await expect(page).toHaveURL(/#appearance$/);
     await page.locator('[data-theme-option="matcha"]').click();
     // Previewed immediately (colours, card style and gradient), not yet written.
-    await expect(page.locator('html[data-palette][data-style="glass"]')).toBeAttached();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
     await expect(page.locator(".blob").first()).toHaveCSS("background-color", "rgb(61, 122, 75)");
     expect(readConfig("settings")).toMatch(/^theme: dark$/m);
     await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("1 unsaved change");
@@ -35,14 +35,15 @@ test.describe.serial("settings page", () => {
     expect(readConfig("settings")).toContain("# e2e fixture");
 
     await page.getByRole("link", { name: "Dashboard" }).click();
-    await expect(page.locator("html[data-palette]")).toBeAttached();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
   });
 
   test("the Matcha Latte theme brings its card style and accent; discard undoes it", async ({ page }) => {
     setSetting("theme", "dark");
     await page.goto("/settings#appearance");
     await page.locator('[data-theme-option="matcha"]').click();
-    await expect(page.locator('html[data-palette][data-style="glass"]')).toBeAttached();
+    await expect(page.locator('html[data-style="glass"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim())).toBe("#7cc48a");
     await shot(page, "62-settings-look-matcha", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
@@ -65,7 +66,7 @@ test.describe.serial("settings page", () => {
     await page.goto("/settings#appearance");
     await page.getByRole("button", { name: "New theme" }).click();
     // Started from Violet Daybreak: its card style came along.
-    await expect(page.locator('html[data-palette][data-style="liquid"]')).toBeAttached();
+    await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
     await page.locator("[data-custom-theme]").getByRole("radio", { name: /neon/i }).check({ force: true });
     await expect(page.locator('html[data-style="neon"]')).toBeAttached();
     await shot(page, "64-settings-custom-neon", { fullPage: false });

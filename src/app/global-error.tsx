@@ -1,5 +1,7 @@
 "use client";
 
+import { DEFAULT_ACCENT } from "@/lib/theme";
+
 /**
  * Last resort: the root layout itself failed (a broken settings file, no database), so there is
  * no theme, no stylesheet and no translations to rely on. Plain markup, both languages.
@@ -15,7 +17,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
             <br />
             Le tableau de bord n&apos;a pas pu démarrer. Le journal du serveur contient les détails.
           </p>
-          <button type="button" onClick={reset} style={{ marginTop: 12, height: 40, padding: "0 20px", border: 0, borderRadius: 12, background: "#8b5cf6", color: "#fff", fontWeight: 600, cursor: "pointer" }}>
+          <button type="button" onClick={reset} style={{ marginTop: 12, height: 40, padding: "0 20px", border: 0, borderRadius: 12, background: DEFAULT_ACCENT, color: "#fff", fontWeight: 600, cursor: "pointer" }}>
             Try again · Réessayer
           </button>
         </div>

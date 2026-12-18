@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readConfig, setSetting, shot, writeConfig } from "./helpers";
 
 test.describe.serial("appearance", () => {
@@ -31,7 +31,7 @@ test.describe.serial("appearance", () => {
     const row = page.locator('[data-custom-theme="my-violet-daybreak"]');
     await expect(row).toContainText("In use");
     await expect(row).toContainText("Dark and light");
-    await expect(page.locator('html[data-palette][data-theme="light"]')).toBeAttached();
+    await expect(page.locator('html[data-theme="light"]')).toBeAttached();
 
     await row.getByLabel("Name").fill("Mint paper");
     // Low contrast text is flagged.
@@ -62,7 +62,7 @@ test.describe.serial("appearance", () => {
     expect(yaml).toMatch(/^\s+light:$/m);
 
     await page.goto("/");
-    await expect(page.locator('html[data-palette][data-theme="light"]')).toBeAttached();
+    await expect(page.locator('html[data-theme="light"]')).toBeAttached();
     await shot(page, "75-custom-theme-dashboard", { fullPage: false });
     writeConfig("settings", original);
   });
@@ -97,7 +97,7 @@ test.describe.serial("appearance", () => {
   test("built-in colour themes: Matcha Latte", async ({ page }) => {
     await page.goto("/settings#appearance");
     await page.locator('[data-theme-option="matcha"]').click();
-    await expect(page.locator('html[data-palette][data-theme="dark"][data-style="glass"]')).toBeAttached();
+    await expect(page.locator('html[data-theme="dark"][data-style="glass"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
     await shot(page, "71-look-matcha", { fullPage: false });
     await page.getByRole("button", { name: "Discard" }).click();
@@ -146,9 +146,9 @@ test.describe.serial("appearance", () => {
     expect(yaml).not.toMatch(/^style:/m);
 
     await page.reload();
-    await expect(page.locator('html[data-palette][data-style="neon"]')).toBeAttached();
+    await expect(page.locator('html[data-style="neon"]')).toBeAttached();
     await page.goto("/");
-    await expect(page.locator('html[data-palette][data-style="neon"]')).toBeAttached();
+    await expect(page.locator('html[data-style="neon"]')).toBeAttached();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#07100b");
     writeConfig("settings", original);
   });
@@ -311,7 +311,7 @@ test("your own look can use another card style", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Your appearance" })).toHaveCount(0);
   await page.goto("/");
-  await expect(page.locator('html[data-palette][data-style="aero"]')).toBeAttached();
+  await expect(page.locator('html[data-style="aero"]')).toBeAttached();
   const mine = (await (await page.request.get("/api/profile/prefs")).json()) as { prefs: { theme?: string; cardStyle?: string }; defaults: { cardStyle: string } };
   expect(mine.prefs).toMatchObject({ theme: "star-river", cardStyle: "aero" });
   expect(mine.defaults.cardStyle).toBe("theme");
@@ -319,4 +319,68 @@ test("your own look can use another card style", async ({ page }) => {
   expect(reset.ok()).toBe(true);
   await page.goto("/");
   await expect(page.locator('html[data-style="liquid"]')).toBeAttached();
+});
+
+/**
+ * A colour token as the page draws it (light-dark() and color-mix() resolved): read through a probe
+ * element in <body>, optionally with its own card style.
+ */
+function token(page: Page, value: string, style?: string) {
+  return page.evaluate(
+    ([value, style]) => {
+      const probe = document.createElement("div");
+      if (style) probe.dataset.style = style;
+      probe.style.color = value;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    },
+    [value, style] as const,
+  );
+}
+
+// The card styles change the theme's palette, and reduced transparency wins over both.
+test.describe.serial("card styles over the palette", () => {
+  let original = "";
+  test.beforeAll(() => {
+    original = readConfig("settings");
+  });
+  test.afterAll(() => writeConfig("settings", original));
+
+  test("neon cards get an accent-coloured edge", async ({ page }) => {
+    setSetting("theme", "violet-daybreak");
+    setSetting("cardStyle", "neon");
+    await page.goto("/");
+    await expect(page.locator('html[data-style="neon"]')).toBeAttached();
+    expect(await token(page, "var(--glass-border)")).toBe(await token(page, "color-mix(in oklab, var(--accent) 60%, transparent)"));
+  });
+
+  for (const style of ["aero", "liquid"]) {
+    test(`${style} cards are tinted, unlike glass`, async ({ page }) => {
+      setSetting("theme", "violet-daybreak");
+      setSetting("cardStyle", style);
+      for (const mode of ["dark", "light"]) {
+        setSetting("mode", mode);
+        await page.goto("/");
+        await expect(page.locator(`html[data-style="${style}"][data-theme="${mode}"]`)).toBeAttached();
+        expect(await token(page, "var(--glass)"), mode).not.toBe(await token(page, "var(--glass)", "glass"));
+      }
+    });
+  }
+
+  test("reduced transparency gives every style solid panes", async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    setSetting("theme", "violet-daybreak");
+    setSetting("mode", "dark");
+    for (const style of ["glass", "liquid", "aero", "neon"]) {
+      setSetting("cardStyle", style);
+      await page.goto("/");
+      await expect(page.locator(`html[data-style="${style}"]`)).toBeAttached();
+      expect(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches)).toBe(true);
+      expect(await token(page, "var(--glass)"), style).toBe(await token(page, "var(--dialog)"));
+      expect(await token(page, "var(--glass-hover)"), style).toBe(await token(page, "var(--dialog)"));
+    }
+  });
 });
