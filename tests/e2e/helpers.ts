@@ -6,6 +6,10 @@ export const CONFIG_DIR = path.join(__dirname, ".config");
 export const SHOTS_DIR = path.join(__dirname, "..", "..", "test-results", "shots");
 
 /** Full-page screenshot for manual review (test-results/shots/<name>.png). */
+/** The app under test (scripts/e2e-app.mjs listens on E2E_PORT). */
+export const APP_PORT = process.env.E2E_PORT ?? "3300";
+export const APP = `http://localhost:${APP_PORT}`;
+
 export async function shot(page: Page, name: string, opts: { fullPage?: boolean } = {}) {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   // Let fonts, icons and entrance animations settle. The live-reload event stream never closes,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readConfig, setSetting, shot, writeConfig } from "./helpers";
+import { APP, readConfig, setSetting, shot, writeConfig } from "./helpers";
 
 test.describe.serial("language", () => {
   let original = "";
@@ -33,13 +33,13 @@ test.describe.serial("language", () => {
     setSetting("language", "auto");
     const fr = await browser.newContext({ locale: "fr-FR", storageState: "test-results/.auth/admin.json" });
     const p = await fr.newPage();
-    await p.goto("http://localhost:3300/");
+    await p.goto(`${APP}/`);
     await expect(p.locator("html")).toHaveAttribute("lang", "fr");
     await expect(p.getByPlaceholder("Filtrer les services…")).toBeVisible();
     await fr.close();
     const en = await browser.newContext({ locale: "en-US", storageState: "test-results/.auth/admin.json" });
     const q = await en.newPage();
-    await q.goto("http://localhost:3300/");
+    await q.goto(`${APP}/`);
     await expect(q.locator("html")).toHaveAttribute("lang", "en");
     await expect(q.getByPlaceholder("Filter services…")).toBeVisible();
     await en.close();

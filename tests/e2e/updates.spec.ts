@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot } from "./helpers";
+import { APP, shot } from "./helpers";
 
 // The e2e app checks the mock GitHub API (DASHBOARD_UPDATE_FEED, DASHBOARD_REPO=test/page), where v99.0.0 is
 // the newest stable release. The app doesn't run in Docker, so it can't install it itself.
@@ -32,8 +32,8 @@ test.describe.serial("updates", () => {
     expect((await res.json()).error).toMatch(/isn't running in Docker/);
 
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    expect((await anon.request.get("http://localhost:3300/api/update")).status()).toBe(403);
-    expect((await anon.request.post("http://localhost:3300/api/update/apply", { data: {} })).status()).toBe(403);
+    expect((await anon.request.get(`${APP}/api/update`)).status()).toBe(403);
+    expect((await anon.request.post(`${APP}/api/update/apply`, { data: {} })).status()).toBe(403);
     await anon.close();
   });
 

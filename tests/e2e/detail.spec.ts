@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { shot } from "./helpers";
+import { APP, shot } from "./helpers";
 
 test.describe.serial("service detail and actions", () => {
   test("detail page shows availability, latency and incidents", async ({ page }) => {
@@ -75,13 +75,13 @@ test.describe.serial("service detail and actions", () => {
     // Not offered: win11 is stopped, so "stop" isn't in the list.
     const res = await page.request.post("/api/actions/infra.proxmox", {
       data: { action: "stop", target: "pve1/qemu/103" },
-      headers: { Origin: "http://localhost:3300" },
+      headers: { Origin: APP },
     });
     expect(res.status()).toBe(409);
 
     // An explicitly empty session: the project would otherwise lend this context its admin cookies.
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const r2 = await anon.request.post("http://localhost:3300/api/actions/infra.proxmox", { data: { action: "start", target: "pve1/qemu/103" } });
+    const r2 = await anon.request.post(`${APP}/api/actions/infra.proxmox`, { data: { action: "start", target: "pve1/qemu/103" } });
     expect(r2.status()).toBe(403);
     await anon.close();
   });

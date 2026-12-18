@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { SHOTS_DIR, shot } from "./helpers";
+import { APP, SHOTS_DIR, shot } from "./helpers";
 
 test.describe.serial("finance tracker", () => {
   test("syncs from Firefly III", async ({ page }) => {
@@ -182,10 +182,10 @@ test.describe.serial("finance tracker", () => {
 
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const p = await anon.newPage();
-    await p.goto("http://localhost:3300/");
+    await p.goto(`${APP}/`);
     await expect(p.getByText("Budget", { exact: true })).toBeHidden();
-    expect((await p.request.get("http://localhost:3300/api/finance/summary")).status()).toBe(401);
-    expect((await p.request.get("http://localhost:3300/api/widget/home.budget")).status()).toBe(404);
+    expect((await p.request.get(`${APP}/api/finance/summary`)).status()).toBe(401);
+    expect((await p.request.get(`${APP}/api/widget/home.budget`)).status()).toBe(404);
     await anon.close();
   });
 });
