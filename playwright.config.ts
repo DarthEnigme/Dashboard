@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3300;
+const PORT = Number(process.env.E2E_PORT ?? 3300);
 const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1000 } };
 
 export default defineConfig({
