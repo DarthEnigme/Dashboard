@@ -122,26 +122,31 @@ export function TileGrid<T extends TileItem>({ items, base, render, editing, onR
     if (!lift?.landing || !grid) return;
     const slot = slotOf(grid, lift.id);
     const body = slot && bodyOf(slot);
-    let done = false;
-    const land = () => {
-      if (done) return;
-      done = true;
-      landNow.current = null;
-      if (body) Object.assign(body.style, { left: "", top: "", width: "", height: "" });
-      dispatch({ type: "landed", id: lift.id });
-    };
-    if (!slot || !body) return land();
-    landNow.current = land;
+    const landed = () => dispatch({ type: "landed", id: lift.id });
+    if (!slot || !body) return landed();
     const { left, top } = body.style;
     const anim = glideBox(
       body,
       { left, top, width: `${body.offsetWidth}px`, height: `${body.offsetHeight}px` },
       { left: "0px", top: "0px", width: `${slot.offsetWidth}px`, height: `${slot.offsetHeight}px` },
     );
-    if (!anim) return land();
-    anim.finished.then(land, land);
+    // Back in the flow: cleared in the commit that ends the lift, so no frame shows it half-way.
+    let cleared = false;
+    const clear = () => {
+      if (cleared) return;
+      cleared = true;
+      anim?.cancel();
+      Object.assign(body.style, { left: "", top: "", width: "", height: "" });
+    };
+    landNow.current = () => {
+      clear();
+      landed();
+    };
+    if (anim) anim.finished.then(landed, () => {});
+    else landed();
     return () => {
-      if (!done) anim.cancel();
+      landNow.current = null;
+      clear();
     };
   }, [lift]);
 
