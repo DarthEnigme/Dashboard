@@ -27,7 +27,7 @@ import { baseCols, resolveTile, toSizeConfig, type TileLayout } from "@/lib/conf
 import { Icon } from "../Icon";
 import { ServiceCard } from "../ServiceCard";
 import { TileGrid, type TileItem } from "../tiles/TileGrid";
-import { playTiles, reducedMotion, snapshotTiles } from "../tiles/engine";
+import { play as playTiles, reducedMotion, snapshot as snapshotTiles } from "../tiles/motion";
 import { dropPosition, findTile, keyStep, moveTile, sameArrangement, sideOf, withSize, withoutSizes, type Box, type Direction, type Over } from "../tiles/arrange";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { DiscoveredPanel, type Discovered } from "./DiscoveredPanel";

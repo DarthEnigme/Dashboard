@@ -633,20 +633,22 @@ body {
 }
 
 /*
- * Service grid (components/tiles): 12 columns, 6 on tablets, 2 or 1 on phones. Once packed by script
- * the rows are 8px and each tile spans as many as its height needs, so short tiles stack next to tall ones.
- * Spans come from --w-lg/md/sm on each slot; the gap below a tile is part of its row span.
+ * Service grid (components/tiles): 12 columns, 6 on tablets, 2 or 1 on phones (the script reads
+ * --grid-cols). Once packed by script the rows are --row high and each tile spans as many as its height
+ * needs, so short tiles stack next to tall ones. --gap and --row come from the script; spans from
+ * --w-lg/md/sm on each slot; the gap below a tile is part of its row span.
  */
 .tile-grid {
   --grid-cols: 12;
+  --colw: calc((100% - var(--gap) * (var(--grid-cols) - 1)) / var(--grid-cols));
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--gap);
   grid-auto-flow: row dense;
 }
 .tile-grid[data-packed] {
-  grid-auto-rows: 8px;
+  grid-auto-rows: var(--row);
   row-gap: 0;
 }
 .tile-slot {
@@ -654,6 +656,11 @@ body {
   grid-column: span var(--w-lg, 3);
   align-self: start;
   min-width: 0;
+}
+/* The card and its resize handle: lifted together while the corner is dragged. */
+.tile-body {
+  position: relative;
+  height: 100%;
 }
 @media (max-width: 1023px) {
   .tile-grid {
@@ -681,7 +688,7 @@ body {
 }
 
 /* Content fitted to a fixed height (tiles/fit.ts): charts grow with the tile, dropped parts are hidden. */
-.tile-slot > [data-tile-card] > * {
+.tile-slot [data-tile-card] > * {
   flex-shrink: 0;
 }
 .tile-slot[data-fixed] [data-grow] {
@@ -725,14 +732,14 @@ body {
   background-image: repeating-linear-gradient(
     to right,
     color-mix(in oklab, var(--fg) 4%, transparent) 0 var(--colw),
-    transparent var(--colw) calc(var(--colw) + 1rem)
+    transparent var(--colw) calc(var(--colw) + var(--gap))
   );
 }
-.tile-grid[data-editing] > .tile-slot > [data-tile-card] {
+.tile-grid[data-editing] > .tile-slot > .tile-body > [data-tile-card] {
   outline: 1px dashed color-mix(in oklab, var(--accent) 55%, transparent);
   outline-offset: 3px;
 }
-/* While dragged, the card floats at the pointer and the slot it will drop into shows as a dashed cell. */
+/* While dragged, the card (with its handle) floats at the pointer and the slot it will drop into shows as a dashed cell. */
 .tile-slot[data-resizing] {
   z-index: 5;
 }
@@ -748,9 +755,11 @@ body {
   background: color-mix(in oklab, var(--accent) 9%, transparent);
   pointer-events: none;
 }
-.tile-grid[data-editing] > .tile-slot[data-resizing] > [data-tile-card] {
+.tile-grid[data-editing] > .tile-slot[data-resizing] > .tile-body {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
+}
+.tile-grid[data-editing] > .tile-slot[data-resizing] > .tile-body > [data-tile-card] {
   outline-style: solid;
   outline-color: var(--accent);
   transition: none;
@@ -818,17 +827,6 @@ body[data-tile-resizing] {
 .tile-handle:focus-visible + .tile-size-tag {
   opacity: 1;
 }
-.tile-slot[data-resizing] > .tile-handle,
-.tile-slot[data-resizing] > .tile-size-tag {
-  z-index: 6;
-}
-/* Phones stack tiles at full width: they move but don't resize. */
-@media (max-width: 639px) {
-  .tile-handle,
-  .tile-size-tag {
-    display: none;
-  }
-}
 
 /* Moving tiles in the editor (edit/ServicesLayout): the card is the grip, the tools sit in its top corner. */
 .tile-move {
@@ -850,11 +848,11 @@ body[data-tile-resizing] {
   border: 1.5px dashed color-mix(in oklab, var(--accent) 70%, transparent);
   background: color-mix(in oklab, var(--accent) 9%, transparent);
 }
-.tile-slot:has(> .tile-move[data-moving="pointer"]) > [data-tile-card] {
+.tile-slot:has(> .tile-move[data-moving="pointer"]) > .tile-body {
   opacity: 0;
 }
 /* Moved with the keys: the tile itself is lifted and travels through the grid. */
-.tile-grid[data-editing] > .tile-slot:has(> .tile-move[data-moving="keys"]) > [data-tile-card] {
+.tile-grid[data-editing] > .tile-slot:has(> .tile-move[data-moving="keys"]) > .tile-body > [data-tile-card] {
   outline: 2px solid var(--accent);
   box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55);
 }
