@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -64,7 +65,7 @@ export function parseCustom(data: unknown, mappings: z.infer<typeof schema>["map
   });
 }
 
-export const customapi: Integration<typeof schema> = {
+export const customapi = defineIntegration<typeof schema>({
   type: "customapi",
   label: msg("Custom JSON API"),
   category: "monitoring",
@@ -87,13 +88,13 @@ export const customapi: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     // The URL is used as written (an API may need its trailing slash).
-    const data = await connect(cfg).json<unknown>(cfg.url, {
+    const data = await connect(cfg, { signal }).json<unknown>(cfg.url, {
       method: cfg.method,
       headers: { ...(cfg.body ? { "Content-Type": "application/json" } : {}), ...cfg.headers },
       body: cfg.method === "POST" ? cfg.body : undefined,
     });
     return parseCustom(data, cfg.mappings);
   },
-};
+});

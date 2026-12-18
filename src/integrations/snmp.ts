@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { indexOf, num, snmpGet, snmpWalk, type SnmpTarget, type SnmpValue, type Varbind } from "@/lib/snmp";
-import type { Integration, WidgetField, WidgetResult, WidgetSpark } from "./types";
+import type { WidgetField, WidgetResult, WidgetSpark } from "./types";
+import { defineIntegration } from "./define";
 import { duration, loadStatus, pct } from "./format";
 import { formatMetric, metricField, metricFormats, thresholdSchema } from "./metrics";
 import { msg } from "@/i18n";
@@ -234,7 +235,7 @@ async function customOids(t: SnmpTarget, cfg: Config): Promise<WidgetField[]> {
   });
 }
 
-export const snmpIntegration: Integration<typeof schema> = {
+export const snmpIntegration = defineIntegration<typeof schema>({
   type: "snmp",
   label: msg("SNMP (switches, NAS, printers, UPS\u2026)"),
   category: "network",
@@ -244,7 +245,7 @@ export const snmpIntegration: Integration<typeof schema> = {
   detect: { ports: [161] },
   stability: "stable",
   fields: [
-    { key: "host", label: "Host", placeholder: "10.0.0.2", required: true },
+    { key: "host", label: "Host", placeholder: "10.0.0.2" },
     {
       key: "preset",
       label: "Show",
@@ -281,4 +282,4 @@ export const snmpIntegration: Integration<typeof schema> = {
     const extra = await customOids(t, cfg);
     return { ...base, fields: [...base.fields, ...extra] };
   },
-};
+});

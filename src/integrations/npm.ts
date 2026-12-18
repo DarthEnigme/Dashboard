@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect, type Session } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -60,7 +61,7 @@ const session = (cfg: Cfg): Session => ({
   },
 });
 
-export const npm: Integration<typeof schema> = {
+export const npm = defineIntegration<typeof schema>({
   type: "npm",
   label: msg("Nginx Proxy Manager"),
   category: "network",
@@ -72,14 +73,14 @@ export const npm: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("http://npm:81"),
-    { key: "username", label: "Email", required: true },
-    { key: "password", label: "Password", secret: true, required: true },
+    { key: "username", label: "Email" },
+    { key: "password", label: "Password", secret: true },
     { key: "certDays", label: "Flag certificates expiring within (days)", kind: "number", placeholder: "14" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { session: session(cfg) });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, session: session(cfg) });
     const [proxy, redirects, certs] = await Promise.all([
       c.json<NpmHost[]>("/api/nginx/proxy-hosts"),
       c.json<NpmHost[]>("/api/nginx/redirection-hosts").catch(() => []),
@@ -87,4 +88,4 @@ export const npm: Integration<typeof schema> = {
     ]);
     return parseNpm(proxy, redirects, certs, Date.now(), cfg.certDays);
   },
-};
+});

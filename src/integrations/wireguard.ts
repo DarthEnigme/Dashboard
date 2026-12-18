@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
 import { connect, type Session } from "./client";
@@ -59,8 +60,8 @@ export function parseWireguard(clients: WgClient[], onlineMinutes = 3, now = Dat
 }
 
 /** wg-easy 15: Basic auth on /api/client. wg-easy 14: a session cookie from /api/session, then /api/wireguard/client. */
-async function clients(cfg: Cfg): Promise<WgClient[]> {
-  if (cfg.username) return connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } }).json<WgClient[]>("/api/client");
+async function clients(cfg: Cfg, signal?: AbortSignal): Promise<WgClient[]> {
+  if (cfg.username) return connect(cfg, { signal, auth: { kind: "basic", username: cfg.username, password: cfg.password } }).json<WgClient[]>("/api/client");
   const session: Session = {
     key: cfg.password,
     async login(c) {
@@ -70,11 +71,11 @@ async function clients(cfg: Cfg): Promise<WgClient[]> {
       return { headers: { Cookie: res.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ") } };
     },
   };
-  return connect(cfg, { session }).json<WgClient[]>("/api/wireguard/client");
+  return connect(cfg, { signal, session }).json<WgClient[]>("/api/wireguard/client");
 }
 
 /** WireGuard through wg-easy: connected peers, traffic, and when each peer was last seen. */
-export const wireguard: Integration<typeof schema> = {
+export const wireguard = defineIntegration<typeof schema>({
   type: "wireguard",
   label: msg("WireGuard (wg-easy)"),
   category: "network",
@@ -85,14 +86,14 @@ export const wireguard: Integration<typeof schema> = {
   detect: { ports: [51821], images: ["wg-easy"] },
   stability: "stable",
   fields: [
-    { key: "url", label: "wg-easy URL", placeholder: "http://wg-easy:51821", required: true },
+    { key: "url", label: "wg-easy URL", placeholder: "http://wg-easy:51821" },
     { key: "username", label: "Username", help: "wg-easy 15 and later. Leave empty for wg-easy 14 (password only)." },
-    { key: "password", label: "Password", secret: true, required: true },
+    { key: "password", label: "Password", secret: true },
     { key: "onlineMinutes", label: "Connected = handshake within (minutes)", kind: "number", placeholder: "3" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    return parseWireguard(await clients(cfg), cfg.onlineMinutes);
+  async fetch(cfg, { signal }) {
+    return parseWireguard(await clients(cfg, signal), cfg.onlineMinutes);
   },
-};
+});

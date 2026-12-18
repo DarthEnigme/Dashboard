@@ -4,7 +4,8 @@ import { summarize, type Summary } from "@/lib/finance/aggregate";
 import { allForSummary, listCategories } from "@/lib/finance/store";
 import { ratesForSummary } from "@/lib/finance/rates";
 import { money } from "@/lib/finance/format";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 
 const schema = z.object({
@@ -26,7 +27,7 @@ export function financeResult(s: Summary, main: "donut" | "sankey" = "donut"): W
 }
 
 /** Reads Dashboard's own finance tracker (no external service). */
-export const finance: Integration<typeof schema> = {
+export const finance = defineIntegration<typeof schema>({
   type: "finance",
   label: msg("Finance tracker"),
   category: "finance",
@@ -44,4 +45,4 @@ export const finance: Integration<typeof schema> = {
     const currency = loadConfig().settings.finance.currency;
     return financeResult(summarize(allForSummary(), listCategories(), period, currency, (await ratesForSummary(currency))?.rates), cfg.chart);
   },
-};
+});

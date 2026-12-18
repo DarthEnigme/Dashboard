@@ -9,6 +9,8 @@ const MAX_BYTES = 10 * 1024 * 1024;
 export interface HttpOptions extends Omit<RequestInit, "dispatcher" | "signal"> {
   insecure?: boolean;
   timeoutMs?: number;
+  /** Cancels the request early (the timeout still applies). */
+  signal?: AbortSignal;
   /** Largest body to read (default 10 MB). Reading more fails, unless `truncate` is set. */
   maxBytes?: number;
   /** Past `maxBytes`, end the body there (for checks that only look for text in it). */
@@ -30,11 +32,12 @@ function limit(max: number, truncate: boolean, host: string) {
   });
 }
 
-export async function http(url: string, { insecure, timeoutMs = 8000, maxBytes = MAX_BYTES, truncate = false, ...init }: HttpOptions = {}) {
+export async function http(url: string, { insecure, timeoutMs = 8000, signal, maxBytes = MAX_BYTES, truncate = false, ...init }: HttpOptions = {}) {
+  const timeout = AbortSignal.timeout(timeoutMs);
   const res = await undiciFetch(url, {
     ...init,
     dispatcher: insecure ? insecureAgent : undefined,
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!res.body) return res;
   // undici types its body stream more loosely than node:stream/web does; the chunks are bytes.

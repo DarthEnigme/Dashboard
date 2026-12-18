@@ -120,16 +120,25 @@ export interface IntegrationMeta {
   /** "stable": run against a live server. "experimental": written from the API docs, tested on recorded responses. */
   stability: "stable" | "experimental";
   /**
-   * The editor's form: one field per schema key. `secret: true` fields are masked before the
-   * config reaches the editor; the first secret field's `help` is where to get the key.
+   * The editor's form: one field per schema key, saying how to show it. `secret: true` fields are
+   * masked before the config reaches the editor; the first secret field's `help` is where to get
+   * the key. What is required, which switches are on by default and an enum's options come from
+   * the schema (defineIntegration fills them in: define.ts), so they aren't written here.
    */
   fields: FieldSpec[];
+}
+
+/** What a fetch is run for. */
+export interface FetchContext {
+  serviceName: string;
+  /** Aborted when nobody waits for the answer any more (a connection test that timed out): pass it to connect(). */
+  signal?: AbortSignal;
 }
 
 /** An integration: its metadata next to its schema and code. One per `widget.type`. */
 export interface Integration<C extends z.ZodTypeAny = z.ZodTypeAny> extends IntegrationMeta {
   schema: C;
-  fetch(config: z.infer<C>, ctx: { serviceName: string }): Promise<WidgetResult | WidgetField[]>;
+  fetch(config: z.infer<C>, ctx: FetchContext): Promise<WidgetResult | WidgetField[]>;
   /** Charts for a list row's `target` over a range ("1h", "24h", "7d"). */
   series?(config: z.infer<C>, target: string, range: "1h" | "24h" | "7d"): Promise<SeriesSet>;
   actions?: {

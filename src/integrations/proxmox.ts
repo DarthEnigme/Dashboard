@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, SeriesSet, ServiceAction, WidgetField, WidgetResult } from "./types";
+import type { SeriesSet, ServiceAction, WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -182,11 +183,11 @@ export function proxmoxActions(resources: PveResource[], node?: string): Service
     });
 }
 
-const pve = (cfg: Config) => connect(cfg, { auth: { kind: "header", name: "Authorization", value: `PVEAPIToken=${cfg.username}=${cfg.password}` } });
-const api = <T>(cfg: Config, path: string) => pve(cfg).json<{ data: T }>(`/api2/json${path}`).then((r) => r.data);
+const pve = (cfg: Config, signal?: AbortSignal) => connect(cfg, { signal, auth: { kind: "header", name: "Authorization", value: `PVEAPIToken=${cfg.username}=${cfg.password}` } });
+const api = <T>(cfg: Config, path: string, signal?: AbortSignal) => pve(cfg, signal).json<{ data: T }>(`/api2/json${path}`).then((r) => r.data);
 
 /** Backup files on every backup storage (shared ones once), guests outside backup jobs, failed vzdump tasks. */
-async function backupInfo(cfg: Config, resources: PveResource[]) {
+async function backupInfo(cfg: Config, resources: PveResource[], signal?: AbortSignal) {
   const stores = new Map<string, PveResource>();
   for (const s of resources) {
     if (s.type !== "storage" || s.status !== "available" || !s.content?.split(",").includes("backup")) continue;
@@ -196,16 +197,16 @@ async function backupInfo(cfg: Config, resources: PveResource[]) {
   const files = (
     await Promise.all(
       [...stores.values()].map((s) =>
-        api<BackupFile[]>(cfg, `/nodes/${encodeURIComponent(s.node!)}/storage/${encodeURIComponent(s.storage!)}/content?content=backup`).catch(() => []),
+        api<BackupFile[]>(cfg, `/nodes/${encodeURIComponent(s.node!)}/storage/${encodeURIComponent(s.storage!)}/content?content=backup`, signal).catch(() => []),
       ),
     )
   ).flat();
-  const notBackedUp = (await api<{ vmid: number }[]>(cfg, "/cluster/backup-info/not-backed-up").catch(() => [])).map((g) => g.vmid);
+  const notBackedUp = (await api<{ vmid: number }[]>(cfg, "/cluster/backup-info/not-backed-up", signal).catch(() => [])).map((g) => g.vmid);
   const onlineNodes = resources.filter((r) => r.type === "node" && r.status === "online").map((r) => r.node!);
   const failed = (
     await Promise.all(
       onlineNodes.map((n) =>
-        api<{ starttime: number; status?: string; id?: string }[]>(cfg, `/nodes/${encodeURIComponent(n)}/tasks?typefilter=vzdump&errors=1&limit=20`)
+        api<{ starttime: number; status?: string; id?: string }[]>(cfg, `/nodes/${encodeURIComponent(n)}/tasks?typefilter=vzdump&errors=1&limit=20`, signal)
           .then((ts) => ts.filter((t) => t.status && t.status !== "OK").map((t) => ({ node: n, starttime: t.starttime, status: t.status!, id: t.id || undefined })))
           .catch(() => [] as FailedTask[]),
       ),
@@ -241,7 +242,7 @@ export function rrdCharts(points: RrdPoint[]): SeriesSet {
 
 const TARGET = /^([\w.-]+)\/(qemu|lxc)\/(\d+)$/;
 
-export const proxmox: Integration<typeof schema> = {
+export const proxmox = defineIntegration<typeof schema>({
   type: "proxmox",
   label: msg("Proxmox VE"),
   category: "infrastructure",
@@ -253,21 +254,21 @@ export const proxmox: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("https://pve.local:8006"),
-    { key: "username", label: "API token ID", placeholder: "api@pam!homepage", required: true },
-    { key: "password", label: "API token secret", secret: true, required: true },
+    { key: "username", label: "API token ID", placeholder: "api@pam!homepage" },
+    { key: "password", label: "API token secret", secret: true },
     { key: "node", label: "Node (optional)", placeholder: "pve" },
     selfSigned(),
-    { key: "backups", label: "Show backups", kind: "boolean", default: true, help: "Needs Datastore.Audit on the backup storages." },
+    { key: "backups", label: "Show backups", kind: "boolean", help: "Needs Datastore.Audit on the backup storages." },
     { key: "backupMaxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
   ],
   schema,
-  async fetch(cfg) {
-    const data = await api<PveResource[]>(cfg, "/cluster/resources");
+  async fetch(cfg, { signal }) {
+    const data = await api<PveResource[]>(cfg, "/cluster/resources", signal);
     const result = parseProxmox(data, cfg.node);
     if (!cfg.backups) return result;
     const scoped = cfg.node ? data.filter((r) => r.node === cfg.node) : data;
     try {
-      const info = await backupInfo(cfg, data);
+      const info = await backupInfo(cfg, data, signal);
       if (!info.stores) return result;
       const b = parseBackups(scoped, info.files, info.notBackedUp, info.failed, Date.now() / 1000, cfg.backupMaxAge);
       return { ...result, fields: [...result.fields, b.field], sections: [...(result.sections ?? []), b.section] };
@@ -301,4 +302,4 @@ export const proxmox: Integration<typeof schema> = {
       return action === "snapshot" ? `${what}: snapshot ${snapname} requested` : `${what}: ${action} requested`;
     },
   },
-};
+});

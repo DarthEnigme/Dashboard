@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Integration } from "./types";
+import { defineIntegration } from "./define";
 import { actionDone, containerActions, containerTarget, parseContainers, type ContainerSummary } from "./containers";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -15,8 +15,8 @@ type Cfg = z.infer<typeof schema>;
 
 export type DockhandContainer = Pick<ContainerSummary, "id" | "name" | "state" | "status"> & { image?: string };
 
-const client = (cfg: Cfg) => {
-  const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+const client = (cfg: Cfg, signal?: AbortSignal) => {
+  const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.token } });
   const path = (p: string) => `/api/${p}${p.includes("?") ? "&" : "?"}env=${cfg.env}`;
   return {
     get: <T,>(p: string) => c.json<T>(path(p)),
@@ -25,7 +25,7 @@ const client = (cfg: Cfg) => {
 };
 
 /** Dockhand (dockhand.pro): containers running/stopped/unhealthy, stacks, and per-container start/stop/restart. */
-export const dockhand: Integration<typeof schema> = {
+export const dockhand = defineIntegration<typeof schema>({
   type: "dockhand",
   label: msg("Dockhand"),
   category: "infrastructure",
@@ -40,8 +40,8 @@ export const dockhand: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const api = client(cfg);
+  async fetch(cfg, { signal }) {
+    const api = client(cfg, signal);
     const [containers, stacks] = await Promise.all([
       api.get<DockhandContainer[]>("containers"),
       api.get<unknown[]>("stacks").then((s) => (Array.isArray(s) ? s.length : undefined)).catch(() => undefined),
@@ -65,4 +65,4 @@ export const dockhand: Integration<typeof schema> = {
       return actionDone(c.name, action);
     },
   },
-};
+});

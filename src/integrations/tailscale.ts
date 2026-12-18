@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { keyField } from "./common";
@@ -52,7 +53,7 @@ export function parseTailscale(devices: TsDevice[], now: number, expiryDays: num
   };
 }
 
-export const tailscale: Integration<typeof schema> = {
+export const tailscale = defineIntegration<typeof schema>({
   type: "tailscale",
   label: msg("Tailscale"),
   category: "network",
@@ -68,9 +69,9 @@ export const tailscale: Integration<typeof schema> = {
     { key: "url", label: "API URL", placeholder: "https://api.tailscale.com", help: "Only to go through a proxy, or for Headscale-compatible APIs." },
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.key } });
     const { devices } = await c.json<{ devices: TsDevice[] }>(`/api/v2/tailnet/${encodeURIComponent(cfg.tailnet)}/devices?fields=all`);
     return parseTailscale(devices, Date.now(), cfg.expiryDays);
   },
-};
+});

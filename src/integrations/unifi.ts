@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect, type Session } from "./client";
 import { applianceSettings, urlField, selfSigned } from "./common";
@@ -59,7 +60,7 @@ const session = (cfg: Cfg): Session => ({
   },
 });
 
-export const unifi: Integration<typeof schema> = {
+export const unifi = defineIntegration<typeof schema>({
   type: "unifi",
   label: msg("UniFi Network"),
   category: "network",
@@ -70,14 +71,14 @@ export const unifi: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("https://unifi.local"),
-    { key: "username", label: "Local account username", required: true },
-    { key: "password", label: "Password", secret: true, required: true },
+    { key: "username", label: "Local account username" },
+    { key: "password", label: "Password", secret: true },
     { key: "site", label: "Site", placeholder: "default" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const health = await connect(cfg, { session: session(cfg) }).json<{ data: UnifiHealth[] }>(`/api/s/${encodeURIComponent(cfg.site)}/stat/health`);
+  async fetch(cfg, { signal }) {
+    const health = await connect(cfg, { signal, session: session(cfg) }).json<{ data: UnifiHealth[] }>(`/api/s/${encodeURIComponent(cfg.site)}/stat/health`);
     return parseUnifi(health.data);
   },
-};
+});

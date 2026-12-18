@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -82,13 +83,16 @@ export function shortUptime(s: string): string {
   return d ? `${d}d ${Number(h)}h` : Number(h) ? `${Number(h)}h ${Number(min)}m` : `${Number(min)}m`;
 }
 
-function glancesClient(cfg: { url: string; version: number; username?: string; password?: string; insecure?: boolean }) {
-  const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+function glancesClient(cfg: { url: string; version: number; username?: string; password?: string; insecure?: boolean }, signal?: AbortSignal) {
+  const c = connect(cfg, { signal, auth: { kind: "basic", username: cfg.username, password: cfg.password } });
   return <T,>(path: string) => c.json<T>(`/api/${cfg.version}/${path}`);
 }
 
-export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<typeof schema>, "chart" | "disks"> & { chart?: boolean })): Promise<GlancesData> {
-  const get = glancesClient(cfg);
+export async function fetchGlances(
+  cfg: z.infer<typeof schema> | (Omit<z.infer<typeof schema>, "chart" | "disks"> & { chart?: boolean }),
+  signal?: AbortSignal,
+): Promise<GlancesData> {
+  const get = glancesClient(cfg, signal);
   const opt = <T,>(p: Promise<T>) => p.catch(() => undefined);
   const [quicklook, fs, sensors, uptime, load, mem, history] = await Promise.all([
     get<GlancesQuicklook>("quicklook"),
@@ -103,7 +107,7 @@ export async function fetchGlances(cfg: z.infer<typeof schema> | (Omit<z.infer<t
 }
 
 /** Glances: CPU, RAM, disk, temperature and load of any machine running `glances -w`. */
-export const glances: Integration<typeof schema> = {
+export const glances = defineIntegration<typeof schema>({
   type: "glances",
   label: msg("Glances"),
   category: "monitoring",
@@ -116,12 +120,12 @@ export const glances: Integration<typeof schema> = {
     urlField("http://server:61208"),
     { key: "version", label: "API version", kind: "select", options: ["4", "3"], help: "4 for Glances 4.x, 3 for 3.x." },
     { key: "disks", label: "Disks", kind: "list", placeholder: "/, /mnt/data", help: "Mount points to list (default: all)." },
-    { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
+    { key: "chart", label: "CPU sparkline", kind: "boolean" },
     ...optionalLogin,
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    return parseGlances(await fetchGlances(cfg), cfg.disks);
+  async fetch(cfg, { signal }) {
+    return parseGlances(await fetchGlances(cfg, signal), cfg.disks);
   },
-};
+});

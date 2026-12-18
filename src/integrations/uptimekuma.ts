@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -51,7 +52,7 @@ export function parseUptimeKuma({ heartbeatList, uptimeList }: KumaHeartbeats, p
   return { fields, list };
 }
 
-export const uptimekuma: Integration<typeof schema> = {
+export const uptimekuma = defineIntegration<typeof schema>({
   type: "uptimekuma",
   label: msg("Uptime Kuma"),
   category: "monitoring",
@@ -62,12 +63,12 @@ export const uptimekuma: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("http://uptime.local:3001"),
-    { key: "slug", label: "Status page slug", placeholder: "default", required: true },
+    { key: "slug", label: "Status page slug", placeholder: "default" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg);
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal });
     const slug = encodeURIComponent(cfg.slug);
     const [beats, page] = await Promise.all([
       c.json<KumaHeartbeats>(`/api/status-page/heartbeat/${slug}`),
@@ -76,4 +77,4 @@ export const uptimekuma: Integration<typeof schema> = {
     ]);
     return parseUptimeKuma(beats, page);
   },
-};
+});

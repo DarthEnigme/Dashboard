@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -45,7 +46,7 @@ export function parseTruenas(pools: TruenasPool[], alerts: TruenasAlert[], uptim
 }
 
 /** TrueNAS SCALE REST API v2.0 (deprecated upstream in 25.x in favour of JSON-RPC, still served). */
-export const truenas: Integration<typeof schema> = {
+export const truenas = defineIntegration<typeof schema>({
   type: "truenas",
   label: msg("TrueNAS SCALE"),
   category: "storage",
@@ -60,8 +61,8 @@ export const truenas: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.key } });
     const get = <T,>(path: string) => c.json<T>(`/api/v2.0/${path}`);
     const [pools, alerts, info] = await Promise.all([
       get<TruenasPool[]>("pool"),
@@ -70,4 +71,4 @@ export const truenas: Integration<typeof schema> = {
     ]);
     return parseTruenas(pools, alerts, info.uptime_seconds);
   },
-};
+});

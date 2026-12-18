@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, optionalLogin } from "./common";
@@ -28,7 +29,7 @@ export function parseAdGuard(s: AdGuardStats): WidgetField[] {
   ];
 }
 
-export const adguard: Integration<typeof schema> = {
+export const adguard = defineIntegration<typeof schema>({
   type: "adguard",
   label: msg("AdGuard Home"),
   category: "network",
@@ -43,8 +44,8 @@ export const adguard: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "basic", username: cfg.username, password: cfg.password } });
     return parseAdGuard(await c.json<AdGuardStats>("/control/stats"));
   },
-};
+});

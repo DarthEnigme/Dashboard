@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -43,7 +44,7 @@ export function parseOpnsense(activity: OpnActivity, traffic: OpnTraffic, firmwa
   return fields;
 }
 
-export const opnsense: Integration<typeof schema> = {
+export const opnsense = defineIntegration<typeof schema>({
   type: "opnsense",
   label: msg("OPNsense"),
   category: "network",
@@ -55,14 +56,14 @@ export const opnsense: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("https://opnsense.local"),
-    { key: "username", label: "API key", required: true, help: "System → Access → Users → API keys." },
-    { key: "password", label: "API secret", secret: true, required: true },
+    { key: "username", label: "API key", help: "System → Access → Users → API keys." },
+    { key: "password", label: "API secret", secret: true },
     { key: "wan", label: "WAN interface", placeholder: "wan" },
-    selfSigned(true),
+    selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "basic", username: cfg.username, password: cfg.password } });
     const [activity, traffic, firmware] = await Promise.all([
       c.json<OpnActivity>("/api/diagnostics/activity/getActivity"),
       c.json<OpnTraffic>("/api/diagnostics/traffic/interface"),
@@ -70,4 +71,4 @@ export const opnsense: Integration<typeof schema> = {
     ]);
     return parseOpnsense(activity, traffic, firmware, cfg.wan);
   },
-};
+});

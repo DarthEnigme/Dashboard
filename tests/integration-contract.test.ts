@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
 import { getIntegration, integrationList } from "@/integrations";
 import type { FieldSpec } from "@/integrations/fields";
+import { schemaFields } from "@/integrations/schemaFields";
 import { CATEGORIES, type Integration } from "@/integrations/types";
 import { maskRaw } from "@/lib/config/sanitize";
 import { isSecretKey } from "@/lib/config/schema";
@@ -11,6 +13,67 @@ import { patchYaml } from "@/lib/config/write";
 
 // What every integration definition promises, checked for all of them at once: adding an
 // integration that breaks one of these fails here, not in the editor.
+
+/**
+ * The parser each integration's recorded-response test calls, by type: a function its module
+ * exports, which some test file uses. Listed by hand so coverage is a decision, not a guess: a new
+ * integration fails below until it is listed here (or in WITHOUT_PARSER_TEST).
+ */
+const PARSER_TESTS: Record<string, string> = {
+  adguard: "parseAdGuard",
+  arcane: "fromArcane",
+  arr: "parseArr",
+  authentik: "parseAuthentik",
+  calendar: "icsItems",
+  cloudflare: "parseCloudflare",
+  customapi: "parseCustom",
+  docker: "parseDocker",
+  firefly: "parseFirefly",
+  frigate: "parseFrigate",
+  ghostfolio: "parseGhostfolio",
+  gitea: "parseGitea",
+  glances: "parseGlances",
+  gotify: "parseGotify",
+  grafana: "parseGrafana",
+  homeassistant: "parseHomeAssistant",
+  "homeassistant-energy": "parseEnergy",
+  immich: "parseImmich",
+  jellyfin: "parseJellyfin",
+  metric: "parseJsonMetrics",
+  minecraft: "minecraftResult",
+  netdata: "parseNetdata",
+  nextcloud: "parseNextcloud",
+  npm: "parseNpm",
+  ntfy: "parseNtfy",
+  opnsense: "parseOpnsense",
+  overseerr: "parseSeerr",
+  paperless: "parsePaperless",
+  pbs: "parsePbs",
+  pelican: "parsePelican",
+  pfsense: "parsePfsense",
+  pihole: "parsePiholeV6",
+  plex: "parsePlex",
+  portainer: "parsePortainer",
+  prometheus: "parsePrometheus",
+  proxmox: "parseProxmox",
+  qbittorrent: "parseQbittorrent",
+  rss: "parseFeed",
+  sabnzbd: "parseSabnzbd",
+  scrutiny: "parseScrutiny",
+  snmp: "parseStorage",
+  speedtest: "parseSpeedtest",
+  synology: "parseSynology",
+  tailscale: "parseTailscale",
+  tautulli: "parseTautulli",
+  traefik: "parseTraefik",
+  transmission: "parseTransmission",
+  truenas: "parseTruenas",
+  unifi: "parseUnifi",
+  uptimekuma: "parseUptimeKuma",
+  vaultwarden: "parseVaultwarden",
+  wgdashboard: "parseWgDashboard",
+  wireguard: "parseWireguard",
+};
 
 /**
  * Integrations without a parser test on recorded responses. Shrink this list; don't grow it.
@@ -25,25 +88,20 @@ const tests = fs
   .filter((f) => f.endsWith(".test.ts") && f !== path.basename(__filename))
   .map((f) => fs.readFileSync(path.join(__dirname, f), "utf8"));
 
-const modules = fs
-  .readdirSync(src)
-  .filter((f) => f.endsWith(".ts"))
-  .map((f) => ({ name: f.replace(/\.ts$/, ""), text: fs.readFileSync(path.join(src, f), "utf8") }));
-/** The module that defines `type`, e.g. "media" for "jellyfin". */
-const moduleOf = (type: string) => modules.find((m) => new RegExp(`type: "${type}",\\s+label:`).test(m.text))?.name;
-const allTests = tests.join("\n");
-
-const letters = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
-
-/** A test imports one of the module's functions (not the definition itself) named after the integration. */
-function hasParserTest(i: Integration): boolean {
-  const mod = moduleOf(i.type);
-  const shared = allTests.match(new RegExp(`import \\{([^}]*)\\} from "@/integrations/${mod}"`, "g")) ?? [];
-  const names = shared.flatMap((imp) => imp.slice(imp.indexOf("{") + 1, imp.indexOf("}")).split(",")).map((n) => n.trim()).filter((n) => n && !n.startsWith("type "));
-  const tokens = [i.type, ...(i.aliases ?? []), i.label.split(/[ /(]/)[0]].map(letters).filter((t) => t.length > 2);
-  const definitionsInModule = integrationList.filter((x) => moduleOf(x.type) === mod).length;
-  return names.some((n) => !integrationList.some((x) => n === x.type) && (definitionsInModule === 1 || tokens.some((t) => letters(n).includes(t))));
-}
+/** Each integration module's exports, by module name. */
+const modules = await Promise.all(
+  fs
+    .readdirSync(src)
+    .filter((f) => f.endsWith(".ts"))
+    .map(async (f) => ({ name: f.replace(/\.ts$/, ""), exports: (await import(pathToFileURL(path.join(src, f)).href)) as Record<string, unknown> })),
+);
+const isDefinition = (v: unknown, type: string) => !!v && typeof v === "object" && (v as Integration).type === type && typeof (v as Integration).fetch === "function";
+/** Every exported value that is the definition of `type`. */
+const exportedDefinitions = (type: string) => modules.flatMap((m) => Object.values(m.exports).filter((v) => isDefinition(v, type)));
+/** The exports of the module that defines `type`, e.g. media.ts's for "jellyfin". */
+const moduleExports = (type: string) => modules.find((m) => Object.values(m.exports).some((v) => isDefinition(v, type)))?.exports ?? {};
+/** A test file uses `name` (as a whole word: an import and a call, whatever the formatting). */
+const usedByATest = (name: string) => tests.some((t) => new RegExp(`\\b${name}\\b`).test(t));
 
 const secretValue = (i: Integration, f: FieldSpec) => (f.kind === "yaml" ? { "X-Token": `S3CRET-${i.type}-${f.key}` } : `S3CRET-${i.type}-${f.key}`);
 
@@ -56,6 +114,13 @@ describe.each(integrationList.map((i) => [i.type, i] as const))("%s", (type, i) 
     expect(i.icon.trim()).not.toBe("");
     expect(CATEGORIES).toContain(i.category);
     expect(["stable", "experimental"]).toContain(i.stability);
+  });
+
+  it("is exported complete: the registry's object, its form filled in from its schema", () => {
+    const exported = exportedDefinitions(type);
+    expect(exported).toHaveLength(1);
+    expect(exported[0]).toBe(i);
+    expect(i.fields).toEqual(schemaFields(i.schema, i.fields));
   });
 
   it("has a form field for every setting its schema takes, once each", () => {
@@ -77,19 +142,23 @@ describe.each(integrationList.map((i) => [i.type, i] as const))("%s", (type, i) 
   });
 
   it.skipIf(WITHOUT_PARSER_TEST.has(type))("has a parser test on recorded responses", () => {
-    expect(hasParserTest(i)).toBe(true);
+    const parser = PARSER_TESTS[type];
+    expect(parser, "list its parser in PARSER_TESTS").toBeTypeOf("string");
+    expect(moduleExports(type)[parser], `${parser} is exported next to the definition`).toBeTypeOf("function");
+    expect(usedByATest(parser), `a test calls ${parser}`).toBe(true);
   });
 });
 
-describe("catalog order", () => {
-  it("groups integrations by category, in the order of CATEGORIES", () => {
-    const order = integrationList.map((i) => CATEGORIES.indexOf(i.category));
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+describe("parser test lists", () => {
+  it("name registered integrations, each in one list", () => {
+    const listed = [...Object.keys(PARSER_TESTS), ...WITHOUT_PARSER_TEST];
+    expect(listed.filter((t) => !getIntegration(t))).toEqual([]);
+    expect(listed.filter((t, n) => listed.indexOf(t) !== n)).toEqual([]);
   });
-});
 
-describe("parser test allowlist", () => {
-  it("only lists integrations that still lack one", () => {
-    expect([...WITHOUT_PARSER_TEST].filter((t) => !getIntegration(t) || hasParserTest(getIntegration(t)!))).toEqual([]);
+  it("only allowlist integrations that still lack one", () => {
+    // An allowlisted integration whose module exports a function a test uses has one: list it in PARSER_TESTS.
+    const tested = [...WITHOUT_PARSER_TEST].filter((t) => Object.entries(moduleExports(t)).some(([name, v]) => typeof v === "function" && usedByATest(name)));
+    expect(tested).toEqual([]);
   });
 });

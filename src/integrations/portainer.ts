@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, urlField, selfSigned, keyField } from "./common";
@@ -19,7 +20,7 @@ export function parsePortainer(containers: { State: string }[]): WidgetField[] {
   ];
 }
 
-export const portainer: Integration<typeof schema> = {
+export const portainer = defineIntegration<typeof schema>({
   type: "portainer",
   label: msg("Portainer"),
   category: "infrastructure",
@@ -35,8 +36,8 @@ export const portainer: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
     return parsePortainer(await c.json<{ State: string }[]>(`/api/endpoints/${cfg.env}/docker/containers/json?all=1`));
   },
-};
+});

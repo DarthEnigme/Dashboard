@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, selfSigned } from "./common";
@@ -45,7 +46,7 @@ export function parseTraefik(o: TraefikOverview, routers: TraefikRouter[]): Widg
   };
 }
 
-export const traefik: Integration<typeof schema> = {
+export const traefik = defineIntegration<typeof schema>({
   type: "traefik",
   label: msg("Traefik"),
   category: "network",
@@ -56,18 +57,18 @@ export const traefik: Integration<typeof schema> = {
   detect: { ports: [8080], images: ["traefik"], paths: ["/api/overview"] },
   stability: "stable",
   fields: [
-    { key: "url", label: "API URL", placeholder: "http://traefik:8080", required: true },
+    { key: "url", label: "API URL", placeholder: "http://traefik:8080" },
     { key: "username", label: "Username (basic auth)" },
     { key: "password", label: "Password", secret: true },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "basic", username: cfg.username, password: cfg.password } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "basic", username: cfg.username, password: cfg.password } });
     const [overview, routers] = await Promise.all([
       c.json<TraefikOverview>("/api/overview"),
       c.json<TraefikRouter[]>("/api/http/routers?per_page=200").catch(() => []),
     ]);
     return parseTraefik(overview, routers);
   },
-};
+});

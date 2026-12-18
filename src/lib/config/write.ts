@@ -2,18 +2,7 @@ import fs from "node:fs";
 import YAML, { Document, isMap, isScalar, isSeq, type Node } from "yaml";
 import { configFiles, MASK, type ConfigFile } from "./schema";
 import { filePath, readRaw, invalidate } from "./load";
-
-const ORIG = "_orig";
-
-/** Key used to match a new sequence item with an old node: the item's original name, else its name. */
-function itemKey(v: unknown): string | undefined {
-  if (v && typeof v === "object" && !Array.isArray(v)) {
-    const o = v as Record<string, unknown>;
-    const k = o[ORIG] ?? o.name;
-    return typeof k === "string" ? k : undefined;
-  }
-  return undefined;
-}
+import { matchItems, restoreSecrets } from "./secrets";
 
 function nodeName(n: unknown): string | undefined {
   if (isMap(n)) {
@@ -25,38 +14,13 @@ function nodeName(n: unknown): string | undefined {
 
 /**
  * Build a node for `value`, reusing `old` where possible so that comments and formatting survive.
- * A string equal to MASK keeps the old value (secrets the editor never saw).
+ * Masks are restored before this runs (patchYaml); one still here had no saved value, so the key goes.
  */
 function merge(doc: Document, old: unknown, value: unknown): Node | undefined {
-  if (value === MASK) return isScalar(old) ? old : undefined;
+  if (value === MASK) return undefined;
 
   if (Array.isArray(value)) {
-    const oldItems = isSeq(old) ? [...old.items] : [];
-    const byName = new Map<string, unknown>();
-    oldItems.forEach((n) => {
-      const k = nodeName(n);
-      if (k !== undefined && !byName.has(k)) byName.set(k, n);
-    });
-    // Each old node may be reused once: named items claim theirs first, nameless items
-    // (e.g. info widgets) fall back to the node at the same position if it is still free.
-    const used = new Set<unknown>();
-    const matches = value.map((v) => {
-      const k = itemKey(v);
-      const m = k !== undefined ? byName.get(k) : undefined;
-      if (m) {
-        byName.delete(k!);
-        used.add(m);
-      }
-      return m;
-    });
-    value.forEach((v, i) => {
-      if (matches[i] || itemKey(v) !== undefined) return;
-      const m = oldItems[i];
-      if (m !== undefined && !used.has(m)) {
-        matches[i] = m;
-        used.add(m);
-      }
-    });
+    const matches = matchItems(value, isSeq(old) ? old.items : [], nodeName);
     const seq = isSeq(old) ? old : doc.createNode([]);
     seq.items = value.map((v, i) => merge(doc, matches[i], v) ?? doc.createNode(null));
     return seq;
@@ -96,7 +60,7 @@ function merge(doc: Document, old: unknown, value: unknown): Node | undefined {
 /** Patch YAML text with new data, keeping comments on unchanged parts. Pure; used by tests. */
 export function patchYaml(text: string, data: unknown): string {
   const doc = YAML.parseDocument(text);
-  const contents = merge(doc, doc.contents, data);
+  const contents = merge(doc, doc.contents, restoreSecrets(data, doc.toJS()));
   doc.contents = (contents ?? doc.createNode(null)) as typeof doc.contents;
   // An item moved to the top keeps its blank-line separator; drop it so the file doesn't start empty.
   const first = isSeq(doc.contents) ? doc.contents.items[0] : undefined;
@@ -109,7 +73,6 @@ export function writeConfig(file: ConfigFile, data: unknown): { ok: true } | { o
   const p = filePath(file);
   const text = fs.readFileSync(p, "utf8");
   const out = patchYaml(text, data);
-  // Validate the merged result so masked secrets resolve to their stored values.
   const parsed = configFiles[file].safeParse(YAML.parse(out) ?? undefined);
   if (!parsed.success) {
     return {

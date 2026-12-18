@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect, type Session } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -48,7 +49,7 @@ const v6Session = (password: string | undefined): Session | undefined =>
       }
     : undefined;
 
-export const pihole: Integration<typeof schema> = {
+export const pihole = defineIntegration<typeof schema>({
   type: "pihole",
   label: msg("Pi-hole"),
   category: "network",
@@ -64,11 +65,11 @@ export const pihole: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     if (cfg.version === 5) {
       const q = new URLSearchParams({ summaryRaw: "", ...(cfg.key ? { auth: cfg.key } : {}) });
-      return parsePiholeV5(await connect(cfg).json<PiholeV5Summary>(`/admin/api.php?${q}`));
+      return parsePiholeV5(await connect(cfg, { signal }).json<PiholeV5Summary>(`/admin/api.php?${q}`));
     }
-    return parsePiholeV6(await connect(cfg, { session: v6Session(cfg.key) }).json<PiholeV6Summary>("/api/stats/summary"));
+    return parsePiholeV6(await connect(cfg, { signal, session: v6Session(cfg.key) }).json<PiholeV6Summary>("/api/stats/summary"));
   },
-};
+});

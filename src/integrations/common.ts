@@ -10,14 +10,17 @@ export const httpSettings = z.object({ url: z.string().url(), insecure: z.boolea
 /** Same, for appliances that nearly always run on a self-signed certificate (firewalls, UniFi). */
 export const applianceSettings = httpSettings.extend({ insecure: z.boolean().default(true) });
 
-/** The service's URL (required). */
-export const urlField = (placeholder: string, more: Partial<FieldSpec> = {}): FieldSpec => ({ key: "url", label: "URL", placeholder, required: true, ...more });
+// A field says how a setting is shown; whether it is required or on by default comes from the
+// schema (schemaFields.ts), so these helpers leave that out.
 
-/** Every integration that talks HTTPS to a host of yours can accept a self-signed certificate. */
-export const selfSigned = (byDefault = false): FieldSpec => ({ key: "insecure", label: "Allow self-signed TLS", kind: "boolean", ...(byDefault ? { default: true } : {}) });
+/** The service's URL. */
+export const urlField = (placeholder: string, more: Partial<FieldSpec> = {}): FieldSpec => ({ key: "url", label: "URL", placeholder, ...more });
 
-/** A required secret under `key`; `help` says where to get it. */
-export const keyField = (label: string, help?: string): FieldSpec => ({ key: "key", label, secret: true, required: true, ...(help ? { help } : {}) });
+/** Every integration that talks HTTPS to a host of yours can accept a self-signed certificate (on by default with `applianceSettings`). */
+export const selfSigned = (): FieldSpec => ({ key: "insecure", label: "Allow self-signed TLS", kind: "boolean" });
+
+/** A secret under `key`; `help` says where to get it. */
+export const keyField = (label: string, help?: string): FieldSpec => ({ key: "key", label, secret: true, ...(help ? { help } : {}) });
 
 /** Username and password, for services that can also run without a login. */
 export const optionalLogin: FieldSpec[] = [

@@ -1,4 +1,4 @@
-import type { Integration, IntegrationInfo } from "./types";
+import { CATEGORIES, type Integration, type IntegrationInfo } from "./types";
 import { docker } from "./docker";
 import { portainer } from "./portainer";
 import { proxmox } from "./proxmox";
@@ -45,8 +45,8 @@ import { wgdashboard } from "./wgdashboard";
 // picker and form, which configs are masked, which services offer actions, the README table) is
 // read from these definitions.
 
-/** Every integration, in catalog order (grouped by category). */
-export const integrationList: readonly Integration[] = [
+/** The definitions, each listed after the ones it reads best next to; the catalog groups them by category. */
+const definitions: readonly Integration[] = [
   docker, portainer, dockhand, arcane, proxmox,
   pbs, truenas, synology, scrutiny,
   pihole, adguard, unifi, opnsense, pfsense, traefik, npm, tailscale, cloudflare, wireguard, wgdashboard, speedtest, snmpIntegration,
@@ -61,16 +61,19 @@ export const integrationList: readonly Integration[] = [
   pelican, minecraft,
 ];
 
+/** Every integration, in catalog order: by category (CATEGORIES order), in list order inside one. */
+export const integrationList: readonly Integration[] = [...definitions]
+  .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
+
 const byType = new Map(integrationList.map((i) => [i.type, i]));
 
 /** The integration behind `widget.type`, if there is one. */
 export const getIntegration = (type: string): Integration | undefined => byType.get(type);
 
-/** The browser's view of an integration: its metadata, no code. */
-// The code and schema stay on the server.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function integrationInfo({ schema: _schema, fetch: _fetch, series: _series, actions, ...meta }: Integration): IntegrationInfo {
-  return { ...meta, hasActions: !!actions, keyHint: meta.fields.find((f) => f.secret)?.help };
+/** The browser's view of an integration: its metadata, no code or schema (those stay on the server). */
+export function integrationInfo(i: Integration): IntegrationInfo {
+  const { type, label, category, description, icon, aliases, docs, detect, stability, fields } = i;
+  return { type, label, category, description, icon, aliases, docs, detect, stability, fields, hasActions: !!i.actions, keyHint: fields.find((f) => f.secret)?.help };
 }
 
 /** Every integration's info, in catalog order (served at /api/integrations). */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Integration } from "./types";
+import { defineIntegration } from "./define";
 import { actionDone, containerActions, containerTarget, parseContainers, type ContainerSummary } from "./containers";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -36,8 +36,8 @@ export function fromArcane(c: ArcaneContainer): ContainerSummary {
   };
 }
 
-const client = (cfg: Cfg) => {
-  const c = connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
+const client = (cfg: Cfg, signal?: AbortSignal) => {
+  const c = connect(cfg, { signal, auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
   const env = `/api/environments/${encodeURIComponent(cfg.env)}`;
   return {
     get: <T,>(path: string) => c.json<ArcaneList<T>>(`${env}/${path}`).then((r) => r.data),
@@ -45,10 +45,10 @@ const client = (cfg: Cfg) => {
   };
 };
 
-const listContainers = (cfg: Cfg) => client(cfg).get<ArcaneContainer[]>("containers?limit=1000").then((cs) => cs.map(fromArcane));
+const listContainers = (cfg: Cfg, signal?: AbortSignal) => client(cfg, signal).get<ArcaneContainer[]>("containers?limit=1000").then((cs) => cs.map(fromArcane));
 
 /** Arcane (getarcane.app): containers running/stopped/unhealthy, projects, image updates, and per-container actions. */
-export const arcane: Integration<typeof schema> = {
+export const arcane = defineIntegration<typeof schema>({
   type: "arcane",
   label: msg("Arcane"),
   category: "infrastructure",
@@ -63,10 +63,10 @@ export const arcane: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const [containers, projects] = await Promise.all([
-      listContainers(cfg),
-      client(cfg)
+      listContainers(cfg, signal),
+      client(cfg, signal)
         .get<unknown[]>("projects?limit=1000")
         .then((p) => (Array.isArray(p) ? p.length : undefined))
         .catch(() => undefined),
@@ -89,4 +89,4 @@ export const arcane: Integration<typeof schema> = {
       return actionDone(c.name, action);
     },
   },
-};
+});

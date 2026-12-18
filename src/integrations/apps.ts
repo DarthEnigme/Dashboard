@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -26,7 +27,7 @@ export const parseImmich = (s: ImmichStats): WidgetField[] => [
 ];
 
 const immichSchema = httpSettings.extend({ key: z.string().min(1) });
-export const immich: Integration<typeof immichSchema> = {
+export const immich = defineIntegration<typeof immichSchema>({
   type: "immich",
   label: msg("Immich"),
   category: "media",
@@ -42,10 +43,10 @@ export const immich: Integration<typeof immichSchema> = {
     selfSigned(),
   ],
   schema: immichSchema,
-  async fetch(cfg) {
-    return parseImmich(await connect(cfg, { auth: { kind: "header", name: "x-api-key", value: cfg.key } }).json<ImmichStats>("/api/server/statistics"));
+  async fetch(cfg, { signal }) {
+    return parseImmich(await connect(cfg, { signal, auth: { kind: "header", name: "x-api-key", value: cfg.key } }).json<ImmichStats>("/api/server/statistics"));
   },
-};
+});
 
 // ---------- Nextcloud ----------
 
@@ -74,7 +75,7 @@ const nextcloudSchema = httpSettings.extend({
   username: z.string().optional(),
   password: z.string().optional(),
 });
-export const nextcloud: Integration<typeof nextcloudSchema> = {
+export const nextcloud = defineIntegration<typeof nextcloudSchema>({
   type: "nextcloud",
   label: msg("Nextcloud"),
   category: "productivity",
@@ -91,14 +92,15 @@ export const nextcloud: Integration<typeof nextcloudSchema> = {
     selfSigned(),
   ],
   schema: nextcloudSchema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const c = connect(cfg, {
+      signal,
       headers: { "OCS-APIRequest": "true" },
       auth: cfg.token ? { kind: "header", name: "NC-Token", value: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password },
     });
     return parseNextcloud(await c.json<NextcloudInfo>("/ocs/v2.php/apps/serverinfo/api/v1/info?format=json&skipApps=true&skipUpdate=true"));
   },
-};
+});
 
 // ---------- Gitea / Forgejo ----------
 
@@ -113,7 +115,7 @@ export function parseGitea(repos: number, notifications: number, openIssues: num
 }
 
 const giteaSchema = httpSettings.extend({ key: z.string().min(1) });
-export const gitea: Integration<typeof giteaSchema> = {
+export const gitea = defineIntegration<typeof giteaSchema>({
   type: "gitea",
   label: msg("Gitea / Forgejo"),
   category: "dev",
@@ -129,8 +131,8 @@ export const gitea: Integration<typeof giteaSchema> = {
     selfSigned(),
   ],
   schema: giteaSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", scheme: "token", token: cfg.key }, headers: { Accept: "application/json" } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", scheme: "token", token: cfg.key }, headers: { Accept: "application/json" } });
     // List endpoints report their size in X-Total-Count.
     const total = async (path: string) => {
       const res = await c.ok(`/api/v1${path}`);
@@ -146,7 +148,7 @@ export const gitea: Integration<typeof giteaSchema> = {
     ]);
     return parseGitea(repos, notif.new, issues, pulls, version?.version);
   },
-};
+});
 
 // ---------- Speedtest Tracker ----------
 
@@ -176,7 +178,7 @@ export function parseSpeedtest(r: SpeedtestResult, now: number): WidgetField[] {
 }
 
 const speedtestSchema = httpSettings.extend({ key: z.string().optional(), version: z.coerce.number().int().min(0).max(1).default(1) });
-export const speedtest: Integration<typeof speedtestSchema> = {
+export const speedtest = defineIntegration<typeof speedtestSchema>({
   type: "speedtest",
   label: msg("Speedtest Tracker"),
   category: "network",
@@ -193,12 +195,12 @@ export const speedtest: Integration<typeof speedtestSchema> = {
     selfSigned(),
   ],
   schema: speedtestSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.version === 1 ? cfg.key : undefined } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.version === 1 ? cfg.key : undefined } });
     const r = await c.json<{ data: SpeedtestResult }>(cfg.version === 1 ? "/api/v1/results/latest" : "/api/speedtest/latest");
     return parseSpeedtest(r.data, Date.now());
   },
-};
+});
 
 // ---------- Paperless-ngx ----------
 
@@ -215,7 +217,7 @@ export const parsePaperless = (s: PaperlessStats): WidgetField[] => [
 ];
 
 const paperlessSchema = httpSettings.extend({ key: z.string().min(1) });
-export const paperless: Integration<typeof paperlessSchema> = {
+export const paperless = defineIntegration<typeof paperlessSchema>({
   type: "paperless",
   label: msg("Paperless-ngx"),
   category: "productivity",
@@ -231,10 +233,10 @@ export const paperless: Integration<typeof paperlessSchema> = {
     selfSigned(),
   ],
   schema: paperlessSchema,
-  async fetch(cfg) {
-    return parsePaperless(await connect(cfg, { auth: { kind: "bearer", scheme: "Token", token: cfg.key } }).json<PaperlessStats>("/api/statistics/"));
+  async fetch(cfg, { signal }) {
+    return parsePaperless(await connect(cfg, { signal, auth: { kind: "bearer", scheme: "Token", token: cfg.key } }).json<PaperlessStats>("/api/statistics/"));
   },
-};
+});
 
 // ---------- Authentik ----------
 
@@ -269,7 +271,7 @@ export function parseAuthentik(users: number, logins: number, failed: number, ex
 }
 
 const authentikSchema = httpSettings.extend({ key: z.string().min(1) });
-export const authentik: Integration<typeof authentikSchema> = {
+export const authentik = defineIntegration<typeof authentikSchema>({
   type: "authentik",
   label: msg("Authentik"),
   category: "security",
@@ -285,8 +287,8 @@ export const authentik: Integration<typeof authentikSchema> = {
     selfSigned(),
   ],
   schema: authentikSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.key } });
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const total = (path: string) => c.json<{ pagination: { count: number } }>(`/api/v3${path}`).then((r) => r.pagination.count);
     // Version and outposts need more rights than the counts: without them the tile shows the rest.
@@ -310,7 +312,7 @@ export const authentik: Integration<typeof authentikSchema> = {
     ]);
     return parseAuthentik(users, logins, failed, { version: version?.version_current, outposts: posts });
   },
-};
+});
 
 // ---------- Vaultwarden ----------
 
@@ -343,7 +345,7 @@ export function parseVaultwarden(r: { up: boolean; latencyMs: number; version?: 
 }
 
 const vaultwardenSchema = httpSettings.extend({ adminToken: z.string().min(1).optional() });
-export const vaultwarden: Integration<typeof vaultwardenSchema> = {
+export const vaultwarden = defineIntegration<typeof vaultwardenSchema>({
   type: "vaultwarden",
   label: msg("Vaultwarden"),
   category: "security",
@@ -364,8 +366,8 @@ export const vaultwarden: Integration<typeof vaultwardenSchema> = {
     selfSigned(),
   ],
   schema: vaultwardenSchema,
-  async fetch(cfg) {
-    const c = connect(cfg);
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal });
     const started = Date.now();
     const alive = await c.fetch("/alive").catch(() => undefined);
     await alive?.body?.cancel();
@@ -382,4 +384,4 @@ export const vaultwarden: Integration<typeof vaultwardenSchema> = {
     }
     return parseVaultwarden({ up: true, latencyMs, version: typeof version === "string" ? version : undefined, users });
   },
-};
+});

@@ -189,7 +189,7 @@ export const integrations: Record<string, string> = {
     "Certificat non reconnu : activez « Allow self-signed TLS » si le service utilise son propre certificat",
   "Connected. The tile will show:": "Connecté. La tuile affichera :",
   "Fix the highlighted settings first.": "Corrigez d’abord les réglages signalés.",
-  "No answer within 10 seconds": "Pas de réponse en 10 secondes",
+  "The service took too long to answer": "Le service a mis trop de temps à répondre",
   "No fields yet (nothing to report right now).": "Aucun champ pour l’instant (rien à signaler).",
   "Test connection": "Tester la connexion",
   "That isn’t this service’s API: check the URL": "Ce n’est pas l’API de ce service : vérifiez l’URL",

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { history } from "@/lib/stocks/service";
 import { SYMBOL } from "@/lib/stocks/types";
 import { daysBefore, localDay } from "@/lib/day";
-import type { Integration, WidgetField, WidgetSpark } from "./types";
+import type { WidgetField, WidgetSpark } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 
 const schema = z.object({
@@ -17,7 +18,7 @@ const price = (n: number, currency: string) => `${n.toLocaleString("en-US", { ma
 const pct = (n: number | null) => (n === null ? "–" : `${n > 0 ? "+" : ""}${n.toFixed(2)} %`);
 
 /** Prices of a few symbols (public market data, nobody's portfolio): today's change, and their last month as a trend line. */
-export const stocks: Integration<typeof schema> = {
+export const stocks = defineIntegration<typeof schema>({
   type: "stocks",
   label: msg("Stock prices"),
   category: "finance",
@@ -25,7 +26,7 @@ export const stocks: Integration<typeof schema> = {
   icon: "mdi-chart-line",
   aliases: ["Yahoo Finance", "Shares"],
   stability: "stable",
-  fields: [{ key: "symbols", label: "Symbols", kind: "list", required: true, placeholder: "AAPL, MC.PA, ^GSPC, EURUSD=X", help: "Yahoo Finance symbols. Public prices, the same for everyone: portfolios stay in the Stocks app." }],
+  fields: [{ key: "symbols", label: "Symbols", kind: "list", placeholder: "AAPL, MC.PA, ^GSPC, EURUSD=X", help: "Yahoo Finance symbols. Public prices, the same for everyone: portfolios stay in the Stocks app." }],
   schema,
   async fetch(cfg) {
     const from = daysBefore(localDay(), 31);
@@ -36,4 +37,4 @@ export const stocks: Integration<typeof schema> = {
     const sparks: WidgetSpark[] = quotes.flatMap(({ s, h }) => (h && h.closes.length > 1 ? [{ label: s, values: h.closes, current: price(h.price, h.currency) }] : []));
     return { fields: fields.slice(0, 4), list: fields, sparks };
   },
-};
+});

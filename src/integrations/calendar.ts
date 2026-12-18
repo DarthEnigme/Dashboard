@@ -1,6 +1,7 @@
 import { z } from "zod";
 import ical from "node-ical";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings } from "./common";
@@ -95,7 +96,7 @@ export function calendarResult(items: CalendarItem[], now: Date, timeZone?: stri
   };
 }
 
-export const calendar: Integration<typeof schema> = {
+export const calendar = defineIntegration<typeof schema>({
   type: "calendar",
   label: msg("Calendar"),
   category: "productivity",
@@ -108,7 +109,6 @@ export const calendar: Integration<typeof schema> = {
       key: "sources",
       label: "Sources",
       kind: "yaml",
-      required: true,
       placeholder:
         '- type: ical\n  url: https://calendar.example.com/family.ics\n- type: sonarr\n  url: http://sonarr:8989\n  key: "{{HOMEPAGE_VAR_SONARR_KEY}}"\n- type: radarr\n  url: http://radarr:7878\n  key: "{{HOMEPAGE_VAR_RADARR_KEY}}"',
     },
@@ -116,7 +116,7 @@ export const calendar: Integration<typeof schema> = {
     { key: "timezone", label: "Time zone", placeholder: "Europe/Paris" },
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const now = new Date();
     const from = new Date(now.getTime() - DAY);
     const to = new Date(now.getTime() + cfg.days * DAY);
@@ -125,13 +125,13 @@ export const calendar: Integration<typeof schema> = {
       cfg.sources.map(async (s): Promise<CalendarItem[]> => {
         if (s.type === "ical") {
           const url = s.url.replace(/^webcal:/, "https:");
-          return icsItems(await connect({ url, insecure: s.insecure }).text(url), from, to);
+          return icsItems(await connect({ url, insecure: s.insecure }, { signal }).text(url), from, to);
         }
-        const c = connect(s, { auth: { kind: "header", name: "X-Api-Key", value: s.key } });
+        const c = connect(s, { signal, auth: { kind: "header", name: "X-Api-Key", value: s.key } });
         if (s.type === "sonarr") return sonarrItems(await c.json(`/api/v3/calendar?${range}&includeSeries=true`));
         return radarrItems(await c.json(`/api/v3/calendar?${range}`), from, to);
       }),
     );
     return calendarResult(lists.flat(), now, cfg.timezone);
   },
-};
+});

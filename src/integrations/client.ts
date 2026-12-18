@@ -44,6 +44,8 @@ export interface ClientOptions {
   headers?: Record<string, string>;
   /** Default per request: 8 s. */
   timeoutMs?: number;
+  /** Cancels every request of this client (the fetch's ctx.signal), on top of the timeout. */
+  signal?: AbortSignal;
 }
 
 export interface RequestOptions extends Omit<HttpOptions, "insecure" | "body" | "headers"> {
@@ -126,6 +128,7 @@ export function connect(settings: { url: string; insecure?: boolean }, opts: Cli
     const encoded = encode({ json, form, body });
     return http(url(path, grant), {
       timeoutMs: opts.timeoutMs,
+      signal: opts.signal,
       ...rest,
       body: encoded.body,
       headers: { ...fixed, ...grant?.headers, ...(encoded.type ? { "Content-Type": encoded.type } : {}), ...headers },

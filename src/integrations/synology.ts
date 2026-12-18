@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect, type HttpClient, type Session } from "./client";
@@ -72,7 +73,7 @@ async function call<T>(c: HttpClient, api: string, method: string, version = 1):
   throw new Error(`DSM ${api} failed (code ${r.error?.code})`);
 }
 
-export const synology: Integration<typeof schema> = {
+export const synology = defineIntegration<typeof schema>({
   type: "synology",
   label: msg("Synology DSM"),
   category: "storage",
@@ -83,17 +84,17 @@ export const synology: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("https://nas.local:5001"),
-    { key: "username", label: "Username", required: true, help: "Use an account without 2-step verification." },
-    { key: "password", label: "Password", secret: true, required: true },
+    { key: "username", label: "Username", help: "Use an account without 2-step verification." },
+    { key: "password", label: "Password", secret: true },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { session: session(cfg) });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, session: session(cfg) });
     const [util, storage] = await Promise.all([
       call<SynoUtilization>(c, "SYNO.Core.System.Utilization", "get"),
       call<{ volumes: SynoVolume[] }>(c, "SYNO.Storage.CGI.Storage", "load_info"),
     ]);
     return parseSynology(util, storage.volumes ?? []);
   },
-};
+});

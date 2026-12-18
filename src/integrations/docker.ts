@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { dockerClient } from "@/lib/docker";
 import { imageUpdate, type ImageCheck } from "@/lib/imageUpdates";
-import type { Integration, ServiceAction, WidgetField } from "./types";
+import type { ServiceAction, WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 
@@ -53,7 +54,7 @@ export function parseDocker(state: DockerState, stats?: DockerStats, now = Date.
   return fields;
 }
 
-export const docker: Integration<typeof schema> = {
+export const docker = defineIntegration<typeof schema>({
   type: "docker",
   label: msg("Docker container"),
   category: "infrastructure",
@@ -63,9 +64,9 @@ export const docker: Integration<typeof schema> = {
   detect: { ports: [2375, 2376] },
   stability: "stable",
   fields: [
-    { key: "container", label: "Container name", placeholder: "jellyfin", required: true },
+    { key: "container", label: "Container name", placeholder: "jellyfin" },
     { key: "host", label: "Docker host", placeholder: "unix:///var/run/docker.sock or tcp://10.0.0.2:2375", help: "Leave empty to use the local socket." },
-    { key: "updates", label: "Check for a newer image", kind: "boolean", default: true, help: "Asks the registry every 6 hours (through Docker's own logins); the tile says when an update is available." },
+    { key: "updates", label: "Check for a newer image", kind: "boolean", help: "Asks the registry every 6 hours (through Docker's own logins); the tile says when an update is available." },
   ],
   schema,
   async fetch(cfg) {
@@ -93,7 +94,7 @@ export const docker: Integration<typeof schema> = {
       return `${cfg.container}: ${action === "stop" ? "stopped" : action === "start" ? "started" : "restarted"}`;
     },
   },
-};
+});
 
 export function dockerActions(status: string): ServiceAction[] {
   return status === "running"

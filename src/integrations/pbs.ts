@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration, loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -85,12 +86,12 @@ export function parsePbs(usage: PbsUsage[], groups: { store: string; groups: Pbs
   };
 }
 
-const api = <T>(cfg: Config, path: string) =>
-  connect(cfg, { auth: { kind: "header", name: "Authorization", value: `PBSAPIToken=${cfg.username}:${cfg.password}` } })
+const api = <T>(cfg: Config, path: string, signal?: AbortSignal) =>
+  connect(cfg, { signal, auth: { kind: "header", name: "Authorization", value: `PBSAPIToken=${cfg.username}:${cfg.password}` } })
     .json<{ data: T }>(`/api2/json${path}`)
     .then((r) => r.data);
 
-export const pbs: Integration<typeof schema> = {
+export const pbs = defineIntegration<typeof schema>({
   type: "pbs",
   label: msg("Proxmox Backup Server"),
   category: "storage",
@@ -102,19 +103,19 @@ export const pbs: Integration<typeof schema> = {
   stability: "stable",
   fields: [
     urlField("https://pbs.local:8007"),
-    { key: "username", label: "API token ID", placeholder: "page@pbs!dashboard", required: true, help: "Needs Datastore.Audit and Sys.Audit." },
-    { key: "password", label: "API token secret", secret: true, required: true },
+    { key: "username", label: "API token ID", placeholder: "page@pbs!dashboard", help: "Needs Datastore.Audit and Sys.Audit." },
+    { key: "password", label: "API token secret", secret: true },
     { key: "maxAge", label: "Flag backups older than (days)", kind: "number", placeholder: "2" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const usage = await api<PbsUsage[]>(cfg, "/status/datastore-usage");
+  async fetch(cfg, { signal }) {
+    const usage = await api<PbsUsage[]>(cfg, "/status/datastore-usage", signal);
     const groups = await Promise.all(
-      usage.map(async (u) => ({ store: u.store, groups: await api<PbsGroup[]>(cfg, `/admin/datastore/${encodeURIComponent(u.store)}/groups`).catch(() => []) })),
+      usage.map(async (u) => ({ store: u.store, groups: await api<PbsGroup[]>(cfg, `/admin/datastore/${encodeURIComponent(u.store)}/groups`, signal).catch(() => []) })),
     );
     const since = Math.floor(Date.now() / 1000) - DAY;
-    const tasks = await api<PbsTask[]>(cfg, `/nodes/localhost/tasks?errors=true&limit=50&since=${since}`).catch(() => []);
+    const tasks = await api<PbsTask[]>(cfg, `/nodes/localhost/tasks?errors=true&limit=50&since=${since}`, signal).catch(() => []);
     return parsePbs(usage, groups, tasks, Date.now() / 1000, cfg.maxAge);
   },
-};
+});

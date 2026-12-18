@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { duration } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -34,7 +35,7 @@ export function parseFrigate(s: FrigateStats, eventsToday?: number): WidgetResul
   };
 }
 
-export const frigate: Integration<typeof httpSettings> = {
+export const frigate = defineIntegration<typeof httpSettings>({
   type: "frigate",
   label: msg("Frigate"),
   category: "home",
@@ -46,8 +47,8 @@ export const frigate: Integration<typeof httpSettings> = {
   stability: "experimental",
   fields: [urlField("http://frigate:5000"), selfSigned()],
   schema: httpSettings,
-  async fetch(cfg) {
-    const c = connect(cfg);
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal });
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     const [stats, events] = await Promise.all([
@@ -56,7 +57,7 @@ export const frigate: Integration<typeof httpSettings> = {
     ]);
     return parseFrigate(stats, events?.length);
   },
-};
+});
 
 // ---------- Scrutiny ----------
 
@@ -88,7 +89,7 @@ export function parseScrutiny(s: ScrutinySummary): WidgetResult {
   };
 }
 
-export const scrutiny: Integration<typeof httpSettings> = {
+export const scrutiny = defineIntegration<typeof httpSettings>({
   type: "scrutiny",
   label: msg("Scrutiny (disk health)"),
   category: "storage",
@@ -100,10 +101,10 @@ export const scrutiny: Integration<typeof httpSettings> = {
   stability: "experimental",
   fields: [urlField("http://scrutiny:8080"), selfSigned()],
   schema: httpSettings,
-  async fetch(cfg) {
-    return parseScrutiny(await connect(cfg).json<ScrutinySummary>("/api/summary"));
+  async fetch(cfg, { signal }) {
+    return parseScrutiny(await connect(cfg, { signal }).json<ScrutinySummary>("/api/summary"));
   },
-};
+});
 
 // ---------- Gotify ----------
 
@@ -128,7 +129,7 @@ export function parseGotify(apps: unknown[], clients: unknown[], messages: Gotif
 }
 
 const gotifySchema = httpSettings.extend({ key: z.string().min(1) });
-export const gotify: Integration<typeof gotifySchema> = {
+export const gotify = defineIntegration<typeof gotifySchema>({
   type: "gotify",
   label: msg("Gotify"),
   category: "productivity",
@@ -144,8 +145,8 @@ export const gotify: Integration<typeof gotifySchema> = {
     selfSigned(),
   ],
   schema: gotifySchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-Gotify-Key", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-Gotify-Key", value: cfg.key } });
     const [apps, clients, msgs] = await Promise.all([
       c.json<unknown[]>("/application"),
       c.json<unknown[]>("/client").catch(() => []),
@@ -153,7 +154,7 @@ export const gotify: Integration<typeof gotifySchema> = {
     ]);
     return parseGotify(apps, clients, msgs.messages, !!msgs.paging.next);
   },
-};
+});
 
 // ---------- ntfy ----------
 
@@ -168,7 +169,7 @@ export const parseNtfy = (s: NtfyStats): WidgetField[] => [
 ];
 
 /** Needs `enable-metrics` or a public /v1/stats (on by default). */
-export const ntfy: Integration<typeof httpSettings> = {
+export const ntfy = defineIntegration<typeof httpSettings>({
   type: "ntfy",
   label: msg("ntfy"),
   category: "productivity",
@@ -180,7 +181,7 @@ export const ntfy: Integration<typeof httpSettings> = {
   stability: "experimental",
   fields: [urlField("https://ntfy.sh"), selfSigned()],
   schema: httpSettings,
-  async fetch(cfg) {
-    return parseNtfy(await connect(cfg).json<NtfyStats>("/v1/stats"));
+  async fetch(cfg, { signal }) {
+    return parseNtfy(await connect(cfg, { signal }).json<NtfyStats>("/v1/stats"));
   },
-};
+});

@@ -7,6 +7,9 @@ export type RawService = {
   href?: string;
   icon?: string;
   description?: string;
+  /** A preset name, or { cols, height } from resizing (tileSize.ts). */
+  size?: unknown;
+  visible?: unknown;
   ping?: boolean | string | { type: string; [k: string]: unknown };
   widget?: { type: string; [k: string]: unknown };
   [k: string]: unknown;

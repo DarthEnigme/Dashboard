@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { trimSlash } from "@/lib/http";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -65,7 +66,7 @@ export function panelUrl(base: string, p: z.infer<typeof schema>["panels"][numbe
 }
 
 /** Grafana: alert counts (unified alerting), firing alerts, health; embedded panels on the service page. */
-export const grafana: Integration<typeof schema> = {
+export const grafana = defineIntegration<typeof schema>({
   type: "grafana",
   label: msg("Grafana"),
   category: "monitoring",
@@ -89,8 +90,8 @@ export const grafana: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: cfg.token ? { kind: "bearer", token: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: cfg.token ? { kind: "bearer", token: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password } });
     const get = <T,>(path: string) => c.json<T>(path);
     const authed = !!(cfg.token || cfg.username);
     const [health, alerts, dashboards] = await Promise.all([
@@ -103,4 +104,4 @@ export const grafana: Integration<typeof schema> = {
     if (cfg.panels.length) result.embeds = cfg.panels.map((p) => ({ title: p.title ?? `Panel ${p.panel}`, url: panelUrl(cfg.url, p) }));
     return result;
   },
-};
+});

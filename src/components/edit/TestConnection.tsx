@@ -15,7 +15,7 @@ const failure: Record<FailureKind, string> = {
   unreachable: msg("Can’t reach the service: check the URL and that it is running"),
   status: msg("The service answered with an error"),
   format: msg("That isn’t this service’s API: check the URL"),
-  timeout: msg("No answer within 10 seconds"),
+  timeout: msg("The service took too long to answer"),
   error: msg("The test failed"),
 };
 

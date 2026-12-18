@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult, WidgetSpark } from "./types";
+import type { WidgetResult, WidgetSpark } from "./types";
+import { defineIntegration } from "./define";
 import { getPath } from "./customapi";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
 import { msg } from "@/i18n";
@@ -82,7 +83,7 @@ export function parseInfluxMetrics(results: number[][], metrics: Metric[]): Widg
 }
 
 /** Any number from anywhere: a JSON API (Beszel, Zabbix, scripts…) or InfluxDB Flux queries. */
-export const metric: Integration<typeof schema> = {
+export const metric = defineIntegration<typeof schema>({
   type: "metric",
   label: msg("Generic metric (JSON / InfluxDB)"),
   category: "monitoring",
@@ -99,7 +100,6 @@ export const metric: Integration<typeof schema> = {
       key: "metrics",
       label: "Metrics",
       kind: "yaml",
-      required: true,
       placeholder:
         '# json: a path into the response\n- label: Load\n  path: data.load[0]\n  warn: 2\n# influxdb: a Flux query (last _value)\n- label: Power\n  query: from(bucket: "home") |> range(start: -1h) |> filter(fn: (r) => r._field == "watts")\n  suffix: " W"\n  chart: true',
     },
@@ -109,12 +109,12 @@ export const metric: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     if (cfg.source === "json") {
       // The URL is used as written (an API may need its trailing slash).
-      return parseJsonMetrics(await connect(cfg).json<unknown>(cfg.url, { headers: cfg.headers }), cfg.metrics);
+      return parseJsonMetrics(await connect(cfg, { signal }).json<unknown>(cfg.url, { headers: cfg.headers }), cfg.metrics);
     }
-    const influx = connect(cfg, { auth: { kind: "bearer", scheme: "Token", token: cfg.token } });
+    const influx = connect(cfg, { signal, auth: { kind: "bearer", scheme: "Token", token: cfg.token } });
     const results = await Promise.all(
       cfg.metrics.map(async (m) => {
         if (!m.query) return [];
@@ -129,4 +129,4 @@ export const metric: Integration<typeof schema> = {
     );
     return parseInfluxMetrics(results, cfg.metrics);
   },
-};
+});

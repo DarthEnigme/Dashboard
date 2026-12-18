@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { loadStatus } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -42,7 +43,7 @@ export function parsePfsense(system: PfSystem, gateways: PfGateway[]): WidgetRes
   };
 }
 
-export const pfsense: Integration<typeof schema> = {
+export const pfsense = defineIntegration<typeof schema>({
   type: "pfsense",
   label: msg("pfSense (REST API package)"),
   category: "network",
@@ -55,15 +56,15 @@ export const pfsense: Integration<typeof schema> = {
   fields: [
     urlField("https://pfsense.local"),
     keyField("API key", "System → REST API → Keys (package v2)."),
-    selfSigned(true),
+    selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-API-Key", value: cfg.key } });
     const [system, gateways] = await Promise.all([
       c.json<{ data: PfSystem }>("/api/v2/status/system"),
       c.json<{ data: PfGateway[] }>("/api/v2/status/gateways").catch(() => ({ data: [] as PfGateway[] })),
     ]);
     return parsePfsense(system.data, gateways.data);
   },
-};
+});

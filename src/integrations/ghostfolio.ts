@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField } from "./types";
+import type { WidgetField } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect, type Session } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -48,7 +49,7 @@ const session = (token: string): Session => ({
   },
 });
 
-export const ghostfolio: Integration<typeof schema> = {
+export const ghostfolio = defineIntegration<typeof schema>({
   type: "ghostfolio",
   label: msg("Ghostfolio"),
   category: "finance",
@@ -59,15 +60,15 @@ export const ghostfolio: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("https://ghostfolio.local"),
-    { key: "token", label: "Security token", secret: true, required: true },
+    { key: "token", label: "Security token", secret: true },
     { key: "currency", label: "Base currency", placeholder: "USD" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { session: session(cfg.token) });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, session: session(cfg.token) });
     const perf = (range: string) => c.json<GhostfolioPerformance>(`/api/v2/portfolio/performance?range=${range}`);
     const [today, max] = await Promise.all([perf("1d"), perf("max")]);
     return parseGhostfolio(today, max, cfg.currency);
   },
-};
+});

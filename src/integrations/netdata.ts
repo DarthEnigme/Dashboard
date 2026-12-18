@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { loadStatus, pct } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -53,7 +54,7 @@ export function parseNetdata(cpu: NetdataSeries, ram: NetdataSeries | undefined,
 }
 
 /** Netdata agent: CPU, RAM, load and active alarms. */
-export const netdata: Integration<typeof schema> = {
+export const netdata = defineIntegration<typeof schema>({
   type: "netdata",
   label: msg("Netdata"),
   category: "monitoring",
@@ -64,13 +65,13 @@ export const netdata: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("http://server:19999"),
-    { key: "chart", label: "CPU sparkline", kind: "boolean", default: true },
+    { key: "chart", label: "CPU sparkline", kind: "boolean" },
     { key: "token", label: "Bearer token", secret: true },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.token } });
     const get = <T,>(path: string) => c.json<T>(`/api/v1/${path}`);
     const data = (chart: string, points: number) =>
       get<NetdataSeries>(`data?chart=${chart}&after=-${points * 10}&points=${points}&group=average&format=json`);
@@ -82,4 +83,4 @@ export const netdata: Integration<typeof schema> = {
     ]);
     return parseNetdata(cpu, ram, load, alarms);
   },
-};
+});

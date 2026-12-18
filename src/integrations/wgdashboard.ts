@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -98,15 +99,15 @@ export function parseWgDashboard(configs: WgdConfiguration[], peers: Record<stri
   };
 }
 
-async function api<T>(cfg: Cfg, path: string): Promise<T> {
-  const r = await connect(cfg, { auth: { kind: "header", name: "wg-dashboard-apikey", value: cfg.key } }).json<Envelope<T>>(`/api/${path}`);
+async function api<T>(cfg: Cfg, path: string, signal?: AbortSignal): Promise<T> {
+  const r = await connect(cfg, { signal, auth: { kind: "header", name: "wg-dashboard-apikey", value: cfg.key } }).json<Envelope<T>>(`/api/${path}`);
   // A wrong key or a disabled API can answer 200 with status false.
   if (!r || r.status === false) throw new Error(r?.message || "WGDashboard refused the request: check the API key");
   return r.data;
 }
 
 /** WireGuard through WGDashboard: interfaces, connected peers, traffic, and when each peer was last seen. */
-export const wgdashboard: Integration<typeof schema> = {
+export const wgdashboard = defineIntegration<typeof schema>({
   type: "wgdashboard",
   label: msg("WireGuard (WGDashboard)"),
   category: "network",
@@ -117,21 +118,21 @@ export const wgdashboard: Integration<typeof schema> = {
   detect: { ports: [10086], images: ["wgdashboard"] },
   stability: "stable",
   fields: [
-    { key: "url", label: "WGDashboard URL", placeholder: "http://wgdashboard:10086", required: true, help: "Include the path prefix if WGDashboard runs under one." },
+    { key: "url", label: "WGDashboard URL", placeholder: "http://wgdashboard:10086", help: "Include the path prefix if WGDashboard runs under one." },
     keyField("API key", "Settings → API Keys: turn the API on and create a key."),
     { key: "config", label: "Configuration", placeholder: "all (e.g. wg0)", help: "Only this WireGuard interface. Empty shows them all." },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    let configs = await api<WgdConfiguration[]>(cfg, "getWireguardConfigurations");
+  async fetch(cfg, { signal }) {
+    let configs = await api<WgdConfiguration[]>(cfg, "getWireguardConfigurations", signal);
     if (cfg.config) {
       configs = configs.filter((c) => c.Name === cfg.config);
       if (!configs.length) throw new Error(`No WireGuard configuration called ${cfg.config}`);
     }
     const lists = await Promise.all(
       configs.map((c) =>
-        api<{ configurationPeers?: WgdPeer[] }>(cfg, `getWireguardConfigurationInfo?configurationName=${encodeURIComponent(c.Name)}`)
+        api<{ configurationPeers?: WgdPeer[] }>(cfg, `getWireguardConfigurationInfo?configurationName=${encodeURIComponent(c.Name)}`, signal)
           .then((d) => d.configurationPeers ?? [])
           // Peers are the detail list: an interface whose peers fail to load still counts in the totals.
           .catch(() => [] as WgdPeer[]),
@@ -139,4 +140,4 @@ export const wgdashboard: Integration<typeof schema> = {
     );
     return parseWgDashboard(configs, Object.fromEntries(configs.map((c, i) => [c.Name, lists[i]])));
   },
-};
+});

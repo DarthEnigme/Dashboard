@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -43,7 +44,7 @@ export function parseJellyfin(sessions: JellyfinSession[], counts: JellyfinCount
 }
 
 const jellyfinSchema = httpSettings.extend({ key: z.string().min(1) });
-export const jellyfin: Integration<typeof jellyfinSchema> = {
+export const jellyfin = defineIntegration<typeof jellyfinSchema>({
   type: "jellyfin",
   label: msg("Jellyfin / Emby"),
   category: "media",
@@ -59,12 +60,12 @@ export const jellyfin: Integration<typeof jellyfinSchema> = {
     selfSigned(),
   ],
   schema: jellyfinSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-Emby-Token", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-Emby-Token", value: cfg.key } });
     const [sessions, counts] = await Promise.all([c.json<JellyfinSession[]>("/Sessions?activeWithinSeconds=600"), c.json<JellyfinCounts>("/Items/Counts")]);
     return parseJellyfin(sessions, counts);
   },
-};
+});
 
 // ---------- Plex ----------
 
@@ -95,7 +96,7 @@ export function parsePlex(s: PlexSessions, libs: PlexLibraries): WidgetResult {
 }
 
 const plexSchema = httpSettings.extend({ key: z.string().min(1) });
-export const plex: Integration<typeof plexSchema> = {
+export const plex = defineIntegration<typeof plexSchema>({
   type: "plex",
   label: msg("Plex"),
   category: "media",
@@ -110,12 +111,12 @@ export const plex: Integration<typeof plexSchema> = {
     selfSigned(),
   ],
   schema: plexSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-Plex-Token", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-Plex-Token", value: cfg.key } });
     const [s, libs] = await Promise.all([c.json<PlexSessions>("/status/sessions"), c.json<PlexLibraries>("/library/sections")]);
     return parsePlex(s, libs);
   },
-};
+});
 
 // ---------- Tautulli ----------
 
@@ -141,7 +142,7 @@ export function parseTautulli(a: TautulliActivity): WidgetResult {
 }
 
 const tautulliSchema = httpSettings.extend({ key: z.string().min(1) });
-export const tautulli: Integration<typeof tautulliSchema> = {
+export const tautulli = defineIntegration<typeof tautulliSchema>({
   type: "tautulli",
   label: msg("Tautulli"),
   category: "media",
@@ -157,14 +158,14 @@ export const tautulli: Integration<typeof tautulliSchema> = {
     selfSigned(),
   ],
   schema: tautulliSchema,
-  async fetch(cfg) {
-    const r = await connect(cfg).json<{ response: { result: string; data: TautulliActivity; message?: string } }>(
+  async fetch(cfg, { signal }) {
+    const r = await connect(cfg, { signal }).json<{ response: { result: string; data: TautulliActivity; message?: string } }>(
       `/api/v2?apikey=${encodeURIComponent(cfg.key)}&cmd=get_activity`,
     );
     if (r.response.result !== "success") throw new Error(r.response.message ?? "Tautulli error");
     return parseTautulli(r.response.data);
   },
-};
+});
 
 // ---------- Sonarr / Radarr / Lidarr / Readarr / Prowlarr ----------
 
@@ -194,7 +195,7 @@ export function parseArr(app: ArrApp, health: ArrHealth[], queue?: number, missi
 }
 
 const arrSchema = httpSettings.extend({ app: z.enum(arrApps), key: z.string().min(1) });
-export const arr: Integration<typeof arrSchema> = {
+export const arr = defineIntegration<typeof arrSchema>({
   type: "arr",
   label: msg("Sonarr / Radarr / Lidarr / Readarr / Prowlarr"),
   category: "downloads",
@@ -205,14 +206,14 @@ export const arr: Integration<typeof arrSchema> = {
   detect: { ports: [8989, 7878, 8686, 8787, 9696], images: ["sonarr", "radarr", "lidarr", "readarr", "prowlarr"] },
   stability: "experimental",
   fields: [
-    { key: "app", label: "App", kind: "select", options: ["sonarr", "radarr", "lidarr", "readarr", "prowlarr"], required: true },
+    { key: "app", label: "App", kind: "select" },
     urlField("http://sonarr:8989"),
     keyField("API key", "Settings → General."),
     selfSigned(),
   ],
   schema: arrSchema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "header", name: "X-Api-Key", value: cfg.key } });
     const api = `/api/${arrApi(cfg.app)}`;
     const health = await c.json<ArrHealth[]>(`${api}/health`);
     if (cfg.app === "prowlarr") {
@@ -227,7 +228,7 @@ export const arr: Integration<typeof arrSchema> = {
     ]);
     return parseArr(cfg.app, health, queue, missing);
   },
-};
+});
 
 // ---------- Overseerr / Jellyseerr ----------
 
@@ -247,7 +248,7 @@ export const parseSeerr = (c: SeerrCounts): WidgetField[] => [
 ];
 
 const seerrSchema = httpSettings.extend({ key: z.string().min(1) });
-export const overseerr: Integration<typeof seerrSchema> = {
+export const overseerr = defineIntegration<typeof seerrSchema>({
   type: "overseerr",
   label: msg("Overseerr / Jellyseerr"),
   category: "media",
@@ -263,10 +264,10 @@ export const overseerr: Integration<typeof seerrSchema> = {
     selfSigned(),
   ],
   schema: seerrSchema,
-  async fetch(cfg) {
-    return parseSeerr(await connect(cfg, { auth: { kind: "header", name: "X-Api-Key", value: cfg.key } }).json<SeerrCounts>("/api/v1/request/count"));
+  async fetch(cfg, { signal }) {
+    return parseSeerr(await connect(cfg, { signal, auth: { kind: "header", name: "X-Api-Key", value: cfg.key } }).json<SeerrCounts>("/api/v1/request/count"));
   },
-};
+});
 
 // ---------- qBittorrent ----------
 
@@ -290,7 +291,7 @@ export function parseQbittorrent(t: QbtTransfer, torrents: { state: string }[]):
 }
 
 const qbtSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional() });
-export const qbittorrent: Integration<typeof qbtSchema> = {
+export const qbittorrent = defineIntegration<typeof qbtSchema>({
   type: "qbittorrent",
   label: msg("qBittorrent"),
   category: "downloads",
@@ -306,9 +307,10 @@ export const qbittorrent: Integration<typeof qbtSchema> = {
     selfSigned(),
   ],
   schema: qbtSchema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     // Without a username the Web UI is open (bypassed for the local network): no login.
     const c = connect(cfg, {
+      signal,
       session: cfg.username
         ? {
             key: `${cfg.username}|${cfg.password ?? ""}`,
@@ -329,7 +331,7 @@ export const qbittorrent: Integration<typeof qbtSchema> = {
     const [t, torrents] = await Promise.all([c.json<QbtTransfer>("/api/v2/transfer/info"), c.json<{ state: string }[]>("/api/v2/torrents/info")]);
     return parseQbittorrent(t, torrents);
   },
-};
+});
 
 // ---------- Transmission ----------
 
@@ -349,7 +351,7 @@ export const parseTransmission = (s: TransmissionStats): WidgetField[] => [
 ];
 
 const transmissionSchema = httpSettings.extend({ username: z.string().optional(), password: z.string().optional(), rpcPath: z.string().default("/transmission/rpc") });
-export const transmission: Integration<typeof transmissionSchema> = {
+export const transmission = defineIntegration<typeof transmissionSchema>({
   type: "transmission",
   label: msg("Transmission"),
   category: "downloads",
@@ -366,9 +368,10 @@ export const transmission: Integration<typeof transmissionSchema> = {
     selfSigned(),
   ],
   schema: transmissionSchema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const stats = { method: "POST", json: { method: "session-stats" } };
     const c = connect(cfg, {
+      signal,
       auth: { kind: "basic", username: cfg.username, password: cfg.password },
       // CSRF handshake: a call without the session id answers 409 with the id to use.
       session: {
@@ -385,7 +388,7 @@ export const transmission: Integration<typeof transmissionSchema> = {
     if (body.result !== "success") throw new Error(body.result);
     return parseTransmission(body.arguments);
   },
-};
+});
 
 // ---------- SABnzbd ----------
 
@@ -406,7 +409,7 @@ export const parseSabnzbd = (q: SabQueue): WidgetField[] => [
 ];
 
 const sabSchema = httpSettings.extend({ key: z.string().min(1) });
-export const sabnzbd: Integration<typeof sabSchema> = {
+export const sabnzbd = defineIntegration<typeof sabSchema>({
   type: "sabnzbd",
   label: msg("SABnzbd"),
   category: "downloads",
@@ -422,8 +425,8 @@ export const sabnzbd: Integration<typeof sabSchema> = {
     selfSigned(),
   ],
   schema: sabSchema,
-  async fetch(cfg) {
-    const r = await connect(cfg).json<{ queue: SabQueue }>(`/api?mode=queue&output=json&limit=1&apikey=${encodeURIComponent(cfg.key)}`);
+  async fetch(cfg, { signal }) {
+    const r = await connect(cfg, { signal }).json<{ queue: SabQueue }>(`/api?mode=queue&output=json&limit=1&apikey=${encodeURIComponent(cfg.key)}`);
     return parseSabnzbd(r.queue);
   },
-};
+});

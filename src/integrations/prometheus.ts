@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult, WidgetSpark } from "./types";
+import type { WidgetField, WidgetResult, WidgetSpark } from "./types";
+import { defineIntegration } from "./define";
 import { formatMetric, metricField, metricFormats, sparkScale, thresholdSchema } from "./metrics";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -107,8 +108,9 @@ export function parsePrometheus(
   return result;
 }
 
-export function promClient(cfg: { url: string; username?: string; password?: string; token?: string; headers?: Record<string, string>; insecure?: boolean }) {
+export function promClient(cfg: { url: string; username?: string; password?: string; token?: string; headers?: Record<string, string>; insecure?: boolean }, signal?: AbortSignal) {
   const c = connect(cfg, {
+    signal,
     headers: cfg.headers,
     auth: cfg.token ? { kind: "bearer", token: cfg.token } : { kind: "basic", username: cfg.username, password: cfg.password },
   });
@@ -132,7 +134,7 @@ const promQueriesPlaceholder =
   '- label: CPU\n  query: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))\n  format: percent\n  warn: 75\n  error: 90\n  chart: true\n- label: Memory\n  query: sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)\n  format: bytes';
 
 /** Prometheus (or any PromQL API: Thanos, Mimir, VictoriaMetrics): your own queries as fields and sparklines. */
-export const prometheus: Integration<typeof schema> = {
+export const prometheus = defineIntegration<typeof schema>({
   type: "prometheus",
   label: msg("Prometheus (PromQL)"),
   category: "monitoring",
@@ -160,8 +162,8 @@ export const prometheus: Integration<typeof schema> = {
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const client = promClient(cfg);
+  async fetch(cfg, { signal }) {
+    const client = promClient(cfg, signal);
     const [values, series, targets] = await Promise.all([
       Promise.all(cfg.queries.map((q) => client.instant(q.query).catch(() => undefined))),
       Promise.all(cfg.queries.map((q) => (q.chart ? client.range(q.query, cfg.range).catch(() => undefined) : undefined))),
@@ -174,4 +176,4 @@ export const prometheus: Integration<typeof schema> = {
     if (!cfg.queries.length && !cfg.targets) return parsePrometheus([], [], [], await client.targets());
     return parsePrometheus(cfg.queries, values, series, targets);
   },
-};
+});

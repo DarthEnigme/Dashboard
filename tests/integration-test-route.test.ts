@@ -15,6 +15,8 @@ const { POST } = await import("@/app/api/integrations/test/route");
 // A Portainer that wants the key "real-key", and a page that isn't its API.
 let server: http.Server;
 let base = "";
+/** Requests to /slow/ the client gave up on (their connection closed with no answer sent). */
+let slowAbandoned = 0;
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     if (req.url?.startsWith("/api/endpoints/1/docker/containers/json")) {
@@ -22,7 +24,7 @@ beforeAll(async () => {
       return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify([{ State: "running" }, { State: "exited" }]));
     }
     if (req.url?.startsWith("/html/")) return res.writeHead(200, { "Content-Type": "text/html" }).end("<html>");
-    if (req.url?.startsWith("/slow/")) return; // never answers
+    if (req.url?.startsWith("/slow/")) return void res.on("close", () => slowAbandoned++); // never answers
     res.writeHead(500).end();
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -85,6 +87,14 @@ describe("POST /api/integrations/test", () => {
     const pt = getIntegration("portainer")!;
     const outcome = await runOnce(pt, pt.schema.parse(portainer({ url: `${base}/slow` })), "", 200);
     expect(outcome).toMatchObject({ ok: false, kind: "timeout" });
+  });
+
+  it("cancels the request it gave up on, instead of leaving it open until the HTTP timeout", async () => {
+    const pt = getIntegration("portainer")!;
+    const before = slowAbandoned;
+    await runOnce(pt, pt.schema.parse(portainer({ url: `${base}/slow` })), "", 200);
+    // The client's own timeout is 8 s: closed within 2 s means the test's abort reached the request.
+    await vi.waitFor(() => expect(slowAbandoned).toBeGreaterThan(before), { timeout: 2000 });
   });
 
   it("takes masked secrets from the saved service, never from another", async () => {

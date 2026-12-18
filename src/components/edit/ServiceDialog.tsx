@@ -100,15 +100,15 @@ export function ServiceDialog({ title, initial, saved, containers = [], onClose,
 
   const submit = async () => {
     if (!s.name?.trim()) return setError(t("Name is required"));
-    const missing = widgetSpec?.fields.find((f) => f.required && (s.widget?.[f.key] ?? "") === "");
-    if (missing) return setError(`${t(widgetSpec?.label ?? widgetType)}: ${t("{field} is required", { field: t(missing.label) })}`);
     if (pingMode === "link" && !s.href) return setError(t("Pinging the link requires a link"));
     if (pingMode === "http" && !s.href && !(s.ping as { url?: string }).url) return setError(t("Set a URL for the HTTP check, or a link"));
+    // A check's `required` flags come from its schema (checkFields.ts): this asks for what the config requires.
     const missingCheck = checkSpec?.fields.find((f) => f.required && ((s.ping as Record<string, unknown>)[f.key] ?? "") === "");
     if (missingCheck) return setError(t("Status check: {field} is required", { field: t(missingCheck.label) }));
     setBusy(true);
     try {
-      // The integration's own schema, on the server (it has the code and the saved secrets).
+      // The integration's settings are checked once, by its schema on the server (it has the saved
+      // secrets): required fields, URLs and the rest come back per field.
       if (widgetSpec) {
         const { errors } = await testIntegration({ widget: s.widget, saved, validateOnly: true });
         if (errors) {

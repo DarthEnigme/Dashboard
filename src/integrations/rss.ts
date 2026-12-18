@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { XMLParser } from "fast-xml-parser";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 
@@ -65,7 +66,7 @@ export function feedResult(items: FeedItem[], limit: number, now = Date.now()): 
   };
 }
 
-export const rss: Integration<typeof schema> = {
+export const rss = defineIntegration<typeof schema>({
   type: "rss",
   label: msg("RSS / Atom feed"),
   category: "productivity",
@@ -74,17 +75,17 @@ export const rss: Integration<typeof schema> = {
   aliases: ["Atom", "News"],
   stability: "stable",
   fields: [
-    { key: "urls", label: "Feed URLs", kind: "list", required: true, placeholder: "https://example.com/feed.xml, https://…" },
+    { key: "urls", label: "Feed URLs", kind: "list", placeholder: "https://example.com/feed.xml, https://…" },
     { key: "limit", label: "Max items", kind: "number", placeholder: "10" },
   ],
   schema,
-  async fetch(cfg) {
+  async fetch(cfg, { signal }) {
     const feeds = await Promise.all(
       cfg.urls.map(async (url) => {
-        const xml = await connect({ url }).text(url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9" } });
+        const xml = await connect({ url }, { signal }).text(url, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9" } });
         return parseFeed(xml);
       }),
     );
     return feedResult(feeds.flat(), cfg.limit);
   },
-};
+});

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mcStatus, type McStatus } from "@/lib/minecraft";
-import type { Integration, WidgetResult } from "./types";
+import type { WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 
 const schema = z.object({
@@ -26,7 +27,7 @@ export function minecraftResult(s: McStatus): WidgetResult {
 }
 
 /** Minecraft server status (Java or Bedrock): players, version, ping and who is online. No plugin needed. */
-export const minecraft: Integration<typeof schema> = {
+export const minecraft = defineIntegration<typeof schema>({
   type: "minecraft",
   label: msg("Minecraft server"),
   category: "games",
@@ -36,7 +37,7 @@ export const minecraft: Integration<typeof schema> = {
   detect: { ports: [25565, 19132], images: ["itzg/minecraft"] },
   stability: "experimental",
   fields: [
-    { key: "host", label: "Host", placeholder: "mc.example.com", required: true },
+    { key: "host", label: "Host", placeholder: "mc.example.com" },
     { key: "edition", label: "Edition", kind: "select", options: ["java", "bedrock"], placeholder: "java" },
     { key: "port", label: "Port", kind: "number", placeholder: "25565 (Java) / 19132 (Bedrock)" },
   ],
@@ -44,4 +45,4 @@ export const minecraft: Integration<typeof schema> = {
   async fetch(cfg) {
     return minecraftResult(await mcStatus(cfg.edition, cfg.host, cfg.port));
   },
-};
+});

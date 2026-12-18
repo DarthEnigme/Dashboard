@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
+import type { ServiceAction, WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { bytes, duration } from "./format";
 import { msg } from "@/i18n";
 import { connect } from "./client";
@@ -22,8 +23,8 @@ export interface PelicanResources {
   };
 }
 
-const client = (cfg: Cfg) => {
-  const c = connect(cfg, { auth: { kind: "bearer", token: cfg.key }, headers: { Accept: "application/json" } });
+const client = (cfg: Cfg, signal?: AbortSignal) => {
+  const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.key }, headers: { Accept: "application/json" } });
   return {
     get: <T,>(path: string) => c.json<T>(`/api/client${path}`),
     post: (path: string, body: unknown) => c.fetch(`/api/client${path}`, { method: "POST", json: body }),
@@ -71,8 +72,8 @@ export function parsePelican(servers: PelicanServer[], states: Map<string, Pelic
   };
 }
 
-async function load(cfg: Cfg) {
-  const api = client(cfg);
+async function load(cfg: Cfg, signal?: AbortSignal) {
+  const api = client(cfg, signal);
   const { data } = await api.get<{ data: PelicanServer[] }>("?per_page=100");
   const states = new Map(
     await Promise.all(
@@ -83,7 +84,7 @@ async function load(cfg: Cfg) {
 }
 
 /** Pelican Panel (and Pterodactyl): game servers running/offline, CPU and memory, and power buttons. */
-export const pelican: Integration<typeof schema> = {
+export const pelican = defineIntegration<typeof schema>({
   type: "pelican",
   label: msg("Pelican Panel"),
   category: "games",
@@ -94,13 +95,13 @@ export const pelican: Integration<typeof schema> = {
   detect: { ports: [80, 443], images: ["pelican-dev/panel", "pterodactyl/panel"] },
   stability: "experimental",
   fields: [
-    { key: "url", label: "Panel URL", placeholder: "https://panel.example.com", required: true },
+    { key: "url", label: "Panel URL", placeholder: "https://panel.example.com" },
     keyField("Client API key", "Account → API Credentials (ptlc_… or pacc_…). Pterodactyl works too."),
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const { data, states } = await load(cfg);
+  async fetch(cfg, { signal }) {
+    const { data, states } = await load(cfg, signal);
     return parsePelican(data, states);
   },
   actions: {
@@ -133,4 +134,4 @@ export const pelican: Integration<typeof schema> = {
       return `${target}: ${action === "kill" ? "killed" : action === "stop" ? "stopping" : action === "start" ? "starting" : "restarting"}`;
     },
   },
-};
+});

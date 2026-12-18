@@ -31,10 +31,13 @@ import { playTiles, reducedMotion, snapshotTiles } from "../tiles/engine";
 import { dropPosition, findTile, keyStep, moveTile, sameArrangement, sideOf, withSize, withoutSizes, type Box, type Direction, type Over } from "../tiles/arrange";
 import { DeleteButton, EmptyAdd, IconButton, ToolButton } from "./controls";
 import { DiscoveredPanel, type Discovered } from "./DiscoveredPanel";
+import type { RawService } from "./serviceForm";
+import { serviceIds } from "@/lib/config/slug";
 import { useT } from "@/i18n/client";
 
-type RawService = { _key: string; name: string; icon?: string; size?: unknown; visible?: unknown; [k: string]: unknown };
-type RawGroup = { _key: string; name: string; tab?: unknown; columns?: unknown; visible?: unknown; services: RawService[]; [k: string]: unknown };
+/** A service as the editor holds it: the file's fields plus the editor's key. */
+type EditorService = RawService & { _key: string };
+type RawGroup = { _key: string; name: string; tab?: unknown; columns?: unknown; visible?: unknown; services: EditorService[]; [k: string]: unknown };
 
 interface Props<G extends RawGroup> {
   /** services.yaml as the editor holds it. */
@@ -51,7 +54,7 @@ interface Props<G extends RawGroup> {
   onEditService: (gi: number, si: number) => void;
 }
 
-type Item = TileItem & { service: RawService };
+type Item = TileItem & { service: EditorService };
 type Drag = { key: string; type: "tile" | "group" };
 
 /** Tiles don't shift while dragged: the grid itself is re-ordered live and packs again. */
@@ -86,19 +89,23 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
   const settings = config?.settings;
   const baseOf = (g: RawGroup) => baseCols(typeof g.columns === "number" ? g.columns : (props.columns ?? settings?.columns));
 
-  // Live content for each tile, by the editor's key. A tile moved to another group keeps its content until the dashboard reloads.
+  // Live content for each tile, by the editor's key: the dashboard's service with the same id
+  // (ids come from group and service names, as on the server). A tile just moved to another group
+  // has a new id until the dashboard reloads: it keeps its content if its name is unique.
   const live = useMemo(() => {
     const m = new Map<string, ClientService>();
     if (!config) return m;
-    const all = config.services.flatMap((c) => c.services.filter((s) => s.source !== "docker"));
-    for (const g of groups) {
-      const tab = typeof g.tab === "string" ? g.tab : "";
-      const shownGroup = config.services.find((c) => c.name === g.name && (c.tab ?? "") === tab);
-      for (const s of g.services) {
-        const found = shownGroup?.services.find((c) => c.name === s.name && c.source !== "docker") ?? all.find((c) => c.name === s.name);
+    const fromFile = config.services.flatMap((c) => c.services.filter((s) => s.source !== "docker"));
+    const byId = new Map(fromFile.map((s) => [s.id, s]));
+    const named = new Map<string, ClientService | null>();
+    for (const s of fromFile) named.set(s.name, named.has(s.name) ? null : s);
+    const ids = serviceIds(groups);
+    groups.forEach((g, gi) =>
+      g.services.forEach((s, si) => {
+        const found = byId.get(ids[gi][si]) ?? named.get(s.name);
         if (found) m.set(s._key, found);
-      }
-    }
+      }),
+    );
     return m;
   }, [groups, config]);
 
@@ -273,7 +280,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
 
   // ---------- Saving ----------
 
-  const saveTile = (key: string, change: (s: RawService) => RawService | null) => {
+  const saveTile = (key: string, change: (s: EditorService) => EditorService | null) => {
     const p = findTile(groups, key);
     if (!p) return;
     const g = groups[p.g];
@@ -282,7 +289,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
   };
   const anySize = groups.some((g) => g.services.some((s) => s.size !== undefined));
 
-  const card = (s: RawService, layout: TileLayout, base: number) => {
+  const card = (s: EditorService, layout: TileLayout, base: number) => {
     const service = live.get(s._key);
     return service && settings ? (
       <ServiceCard service={service} settings={settings} tile={layout} base={base} inert />

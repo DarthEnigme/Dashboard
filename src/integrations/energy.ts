@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, WidgetField, WidgetResult } from "./types";
+import type { WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -84,7 +85,7 @@ export function parseEnergy(today: Partial<Record<Meter, number>>, cfg: Pick<Cfg
   };
 }
 
-export const homeassistantEnergy: Integration<typeof schema> = {
+export const homeassistantEnergy = defineIntegration<typeof schema>({
   type: "homeassistant-energy",
   label: msg("Home Assistant energy"),
   category: "home",
@@ -96,22 +97,21 @@ export const homeassistantEnergy: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("http://homeassistant.local:8123"),
-    { key: "token", label: "Long-lived access token", secret: true, required: true, help: "Profile → Security → Long-lived access tokens." },
+    { key: "token", label: "Long-lived access token", secret: true, help: "Profile → Security → Long-lived access tokens." },
     {
       key: "entities",
       label: "Energy sensors",
       kind: "yaml",
       placeholder: "consumption: sensor.house_energy\nsolar: sensor.solar_energy\ngridImport: sensor.grid_import\ngridExport: sensor.grid_export\npower: [sensor.house_power]",
       help: "Meters that count up, in kWh (the ones in Settings → Energy). Any can be left out; power lists sensors in W shown as they are now.",
-      required: true,
     },
     { key: "price", label: "Price per kWh from the grid", kind: "number", placeholder: "0.25" },
     { key: "currency", label: "Currency", placeholder: "€" },
     selfSigned(),
   ],
   schema,
-  async fetch(cfg) {
-    const c = connect(cfg, { auth: { kind: "bearer", token: cfg.token }, timeoutMs: 15_000 });
+  async fetch(cfg, { signal }) {
+    const c = connect(cfg, { signal, auth: { kind: "bearer", token: cfg.token }, timeoutMs: 15_000 });
     const ids = METERS.map((m) => cfg.entities[m]).filter((x): x is string => !!x);
     if (!ids.length && !cfg.entities.power.length) throw new Error("Name at least one energy sensor under entities (consumption, solar, gridImport, gridExport)");
     const midnight = new Date();
@@ -128,4 +128,4 @@ export const homeassistantEnergy: Integration<typeof schema> = {
     );
     return parseEnergy(energyToday(history, cfg.entities), cfg, power.filter((p) => p !== null));
   },
-};
+});

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Integration, ServiceAction, WidgetField, WidgetResult } from "./types";
+import type { ServiceAction, WidgetField, WidgetResult } from "./types";
+import { defineIntegration } from "./define";
 import { msg } from "@/i18n";
 import { connect } from "./client";
 import { httpSettings, urlField, selfSigned } from "./common";
@@ -101,7 +102,7 @@ export function parseHomeAssistant(states: HaState[], entities: z.infer<typeof e
   };
 }
 
-export const homeassistant: Integration<typeof schema> = {
+export const homeassistant = defineIntegration<typeof schema>({
   type: "homeassistant",
   label: msg("Home Assistant"),
   category: "home",
@@ -113,7 +114,7 @@ export const homeassistant: Integration<typeof schema> = {
   stability: "experimental",
   fields: [
     urlField("http://homeassistant.local:8123"),
-    { key: "token", label: "Long-lived access token", secret: true, required: true, help: "Profile → Security → Long-lived access tokens." },
+    { key: "token", label: "Long-lived access token", secret: true, help: "Profile → Security → Long-lived access tokens." },
     {
       key: "entities",
       label: "Entities",
@@ -122,11 +123,11 @@ export const homeassistant: Integration<typeof schema> = {
       help: "Leave empty for a summary (lights on, unavailable entities…). Lights, switches, fans, covers, scenes and scripts listed here get a switch or button on the tile.",
     },
     selfSigned(),
-    { key: "controls", label: "Controls on the tile", kind: "boolean", default: true, help: "For people allowed to run actions (admins, or groups with the actions permission)." },
+    { key: "controls", label: "Controls on the tile", kind: "boolean", help: "For people allowed to run actions (admins, or groups with the actions permission)." },
   ],
   schema,
-  async fetch(cfg) {
-    return parseHomeAssistant(await states(cfg), cfg.entities, cfg.controls);
+  async fetch(cfg, { signal }) {
+    return parseHomeAssistant(await states(cfg, signal), cfg.entities, cfg.controls);
   },
   actions: {
     async list(cfg) {
@@ -141,7 +142,7 @@ export const homeassistant: Integration<typeof schema> = {
       return `${target}: ${ACTION_LABEL[action]?.toLowerCase() ?? "done"}`;
     },
   },
-};
+});
 
-const ha = (cfg: Cfg) => connect(cfg, { auth: { kind: "bearer", token: cfg.token } });
-const states = (cfg: Cfg) => ha(cfg).json<HaState[]>("/api/states");
+const ha = (cfg: Cfg, signal?: AbortSignal) => connect(cfg, { signal, auth: { kind: "bearer", token: cfg.token } });
+const states = (cfg: Cfg, signal?: AbortSignal) => ha(cfg, signal).json<HaState[]>("/api/states");
