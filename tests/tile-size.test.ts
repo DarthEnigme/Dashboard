@@ -11,7 +11,6 @@ import {
   rubberBand,
   settleTile,
   snapHeight,
-  tileShape,
   tileSpans,
   toSizeConfig,
 } from "@/lib/config/tileSize";
@@ -60,17 +59,6 @@ describe("resolveTile", () => {
   it("falls back to the default for anything invalid", () => {
     expect(resolveTile("huge", 3)).toEqual({ cols: 3, height: "fit", full: false });
     expect(resolveTile({ cols: 40 }, 3)).toEqual({ cols: 3, height: "fit", full: false });
-  });
-});
-
-describe("tileShape", () => {
-  it("gives the content level of the old presets", () => {
-    expect(["small", "wide", "tall", "large"].map((s) => tileShape(resolveTile(s, 3), 3))).toEqual(["small", "wide", "tall", "large"]);
-    expect(tileShape({ cols: 5, height: "fit", full: false }, 3)).toBe("small");
-    expect(tileShape({ cols: 4, height: 200, full: true }, 3)).toBe("tall");
-    expect(tileShape({ cols: 12, height: 200, full: true }, 3)).toBe("large");
-    // One tile per row: every tile is the default width.
-    expect(tileShape(resolveTile("wide", 12), 12)).toBe("small");
   });
 });
 

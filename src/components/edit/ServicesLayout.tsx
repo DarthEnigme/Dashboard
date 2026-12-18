@@ -287,10 +287,10 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
   };
   const anySize = groups.some((g) => g.services.some((s) => s.size !== undefined));
 
-  const card = (s: RawService, layout: TileLayout, base: number) => {
+  const card = (s: RawService, layout: TileLayout) => {
     const service = live.get(s._key);
     return service && settings ? (
-      <ServiceCard service={service} settings={settings} tile={layout} base={base} inert />
+      <ServiceCard service={service} settings={settings} tile={layout} inert />
     ) : (
       <div data-tile-card="" inert className="glass relative flex h-full min-w-0 flex-col gap-3 rounded-2xl p-4">
         <div className="flex items-center gap-3">
@@ -307,11 +307,10 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
     if (!p) return null;
     const g = shown[p.g];
     const s = g.services[p.i];
-    const base = baseOf(g);
-    const layout = resolveTile(s.size, base);
+    const layout = resolveTile(s.size, baseOf(g));
     return (
       <div className="tile-slot tile-floating" data-fixed={typeof layout.height === "number" ? "" : undefined}>
-        {card(s, layout, base)}
+        {card(s, layout)}
       </div>
     );
   })();
@@ -382,7 +381,7 @@ export function ServicesLayout<G extends RawGroup>(props: Props<G>) {
                       base={base}
                       editing
                       onResize={(id, layout) => saveTile(id, (s) => withSize(s, toSizeConfig(layout, base)))}
-                      render={(item, layout) => card(item.service, layout, base)}
+                      render={(item, layout) => card(item.service, layout)}
                       editLayer={(item) => (
                         <TileTools
                           id={item.id}

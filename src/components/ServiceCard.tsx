@@ -8,14 +8,14 @@ import { WidgetFields } from "./WidgetFields";
 import { History } from "./History";
 import { ActionMenu } from "./ActionMenu";
 import { useT } from "@/i18n/client";
-import { tileShape, type TileLayout } from "@/lib/config/tileSize";
+import type { TileLayout } from "@/lib/config/tileSize";
+import { tileContent } from "./tiles/content";
 
 interface Props {
   service: ClientService;
   settings: ClientSettings;
-  /** Size shown in the grid, and the group's default width: together they decide how much content shows. */
+  /** Size shown in the grid: it decides how much content shows. */
   tile: TileLayout;
-  base: number;
   /** Admins get the actions menu (start/stop/restart). */
   canAct?: boolean;
   /** Layout editing: the card is shown but can't be used. */
@@ -26,10 +26,9 @@ interface Props {
  * The title link is stretched over the whole card (so the card opens the service), while the
  * status and history link to the detail page and sit above it. No nested links.
  */
-export function ServiceCard({ service: s, settings, tile, base, canAct, inert }: Props) {
+export function ServiceCard({ service: s, settings, tile, canAct, inert }: Props) {
   const t = useT();
-  const size = tileShape(tile, base);
-  const big = size === "tall" || size === "large";
+  const { big } = tileContent(tile);
   const detail = `/service/${encodeURIComponent(s.id)}`;
   const external = settings.target === "_blank";
 
@@ -66,7 +65,7 @@ export function ServiceCard({ service: s, settings, tile, base, canAct, inert }:
         {canAct && s.actions && <ActionMenu service={s} />}
       </div>
       {s.widget && (
-        <WidgetFields id={s.id} interval={settings.refreshInterval} size={size} canAct={!!(canAct && s.actions)} />
+        <WidgetFields id={s.id} interval={settings.refreshInterval} tile={tile} canAct={!!(canAct && s.actions)} />
       )}
       {s.ping && (
         <Link href={detail} data-grow="" className="relative z-10 mt-auto block rounded-lg" aria-label={t("{name}: uptime details", { name: s.name })}>

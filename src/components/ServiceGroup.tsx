@@ -76,7 +76,7 @@ export function ServiceGroup({ group: g, settings, index, forceOpen, tabLabel, c
             <TileGrid
               items={items}
               base={base}
-              render={(item, layout) => <ServiceCard service={item.service} settings={settings} tile={layout} base={base} canAct={canAct} />}
+              render={(item, layout) => <ServiceCard service={item.service} settings={settings} tile={layout} canAct={canAct} />}
             />
           </motion.div>
         )}

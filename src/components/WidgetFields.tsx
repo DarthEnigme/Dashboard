@@ -5,11 +5,12 @@ import useSWR from "swr";
 import { AlertTriangle, ChevronRight, Play } from "lucide-react";
 import { fetcher, sendJson } from "@/lib/fetcher";
 import type { FieldStatus, WidgetField, WidgetResult } from "@/integrations/types";
-import type { TileSize } from "@/lib/config/schema";
+import type { TileLayout } from "@/lib/config/tileSize";
 import { FinanceCharts } from "./charts/FinanceCharts";
 import { Sparkline } from "./charts/Sparkline";
 import { useT } from "@/i18n/client";
 import { SeriesCharts } from "./SeriesCharts";
+import { tileContent } from "./tiles/content";
 
 const statusColor: Record<FieldStatus, string> = {
   ok: "text-fg",
@@ -20,17 +21,10 @@ const statusColor: Record<FieldStatus, string> = {
 interface Props {
   id: string;
   interval: number;
-  /** Tile size decides how much shows; "detail" (the service page) shows everything. */
-  size: TileSize | "detail";
+  /** The tile's size decides how much shows; none (the service page) shows everything. */
+  tile?: TileLayout;
   /** May run the service's actions: fields with a `control` become switches and buttons. */
   canAct?: boolean;
-}
-
-function listRows(data: WidgetResult | undefined, size: Props["size"]): number {
-  const n = data?.list?.length ?? 0;
-  if (size === "detail" || size === "large" || size === "tall") return data?.compactList || size !== "tall" ? n : 0;
-  if (!data?.compactList) return 0;
-  return size === "wide" ? data.compactList * 2 : data.compactList;
 }
 
 /** One field as a tile shows it: the value over its label, coloured by status. */
@@ -47,7 +41,8 @@ export function FieldChip({ field: f, children }: { field: WidgetField; children
   );
 }
 
-export function WidgetFields({ id, interval, size, canAct }: Props) {
+export function WidgetFields({ id, interval, tile, canAct }: Props) {
+  const content = tileContent(tile);
   const { data, error, isLoading, mutate } = useSWR<WidgetResult>(`/api/widget/${encodeURIComponent(id)}`, fetcher, {
     refreshInterval: interval * 1000,
     keepPreviousData: true,
@@ -89,8 +84,9 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
     );
   }
 
-  const fields = (data?.fields ?? []).slice(0, size === "small" ? 4 : undefined);
-  const list = (data?.list ?? []).slice(0, listRows(data, size));
+  const fields = (data?.fields ?? []).slice(0, content.fields);
+  const list = (data?.list ?? []).slice(0, content.listRows(data?.list?.length ?? 0, data?.compactList));
+  const sparks = (data?.sparks ?? []).slice(0, content.sparks);
   return (
     <>
       {(fields.length > 0 || (isLoading && !data)) && (
@@ -113,7 +109,7 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
         <ul data-fit-list="" className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto text-sm">
           {list.map((row, i) => {
             // On the service page, rows with their own charts expand to show them.
-            const expandable = size === "detail" && !!row.target;
+            const expandable = content.detail && !!row.target;
             const open = expandable && openTarget === row.target;
             return (
               <li key={`${row.label}-${i}`} className="flex flex-col rounded-lg odd:bg-row">
@@ -147,7 +143,7 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
           })}
         </ul>
       )}
-      {size === "detail" &&
+      {content.detail &&
         data?.sections?.map((sec) => (
           <section key={sec.title} aria-label={sec.title} className="flex flex-col gap-1">
             <h3 className="px-1 pt-2 text-xs font-semibold tracking-wider text-muted uppercase">{sec.title}</h3>
@@ -163,15 +159,15 @@ export function WidgetFields({ id, interval, size, canAct }: Props) {
             </ul>
           </section>
         ))}
-      {size !== "small" && data?.sparks && data.sparks.length > 0 && (
+      {sparks.length > 0 && (
         <div data-drop="2" className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-2">
-          {data.sparks.slice(0, size === "wide" ? 2 : undefined).map((s) => (
+          {sparks.map((s) => (
             <Sparkline key={s.label} spark={s} />
           ))}
         </div>
       )}
-      {data?.charts && <FinanceCharts charts={data.charts} size={size} />}
-      {size === "detail" && data?.embeds && data.embeds.length > 0 && (
+      {data?.charts && <FinanceCharts charts={data.charts} size={content.charts} />}
+      {content.detail && data?.embeds && data.embeds.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2">
           {data.embeds.map((e) => (
             <figure key={e.url} className="flex flex-col gap-1.5">
