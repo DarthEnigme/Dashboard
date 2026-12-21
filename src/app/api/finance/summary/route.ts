@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadConfig } from "@/lib/config/load";
 import { summarize } from "@/lib/finance/aggregate";
+import { localMonth } from "@/lib/day";
 import { ratesForSummary } from "@/lib/finance/rates";
 import { allForSummary, currenciesInUse, listCategories } from "@/lib/finance/store";
 import { bad, guard } from "../_shared";
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const g = await guard();
   if ("error" in g) return g.error;
   const q = new URL(req.url).searchParams;
-  const period = q.get("period") ?? new Date().toISOString().slice(0, 7);
+  const period = q.get("period") ?? localMonth();
   if (!/^\d{4}(-\d{2})?$/.test(period)) return bad("period must be YYYY or YYYY-MM");
   const defaultCurrency = loadConfig().settings.finance.currency.toUpperCase();
   const currency = (q.get("currency") || defaultCurrency).toUpperCase();

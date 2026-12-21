@@ -1,4 +1,5 @@
 import { loadConfig } from "../config/load";
+import { localMonth } from "../day";
 import { hasAlertChannel, notify } from "../alerts";
 import { summarize, type BudgetStatus } from "./aggregate";
 import { allForSummary, getMeta, listCategories, setMeta } from "./store";
@@ -29,7 +30,7 @@ export async function budgetAlertJob() {
   const { settings } = loadConfig();
   const level = settings.finance.budgetAlerts;
   if (level === "off" || !hasAlertChannel(settings.alerts)) return;
-  const month = new Date().toISOString().slice(0, 7);
+  const month = localMonth();
   const currency = settings.finance.currency;
   const s = summarize(allForSummary(), listCategories(), month, currency, (await ratesForSummary(currency))?.rates);
   for (const { budget: b, mark, key } of budgetCrossings(s.budgets, level, (k) => !!getMeta(k), month)) {

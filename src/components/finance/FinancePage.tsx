@@ -21,6 +21,7 @@ import { CsvImport } from "./CsvImport";
 import { Plan } from "./Plan";
 import { Subscriptions } from "./Subscriptions";
 import { GOALS_KEY, SaveDialog, Savings } from "./Savings";
+import { localMonth } from "@/lib/day";
 import type { Goal } from "@/lib/finance/goals";
 import { msg } from "@/i18n";
 import { useT } from "@/i18n/client";
@@ -53,7 +54,7 @@ type SummaryResponse = Summary & { currencies: string[]; ratesDate: string | nul
 
 export function FinancePage({ currency: defaultCurrency }: { currency: string }) {
   const t = useT();
-  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => localMonth());
   const [view, setView] = useState<View>("overview");
   // Display currency: per browser, defaults to the finance currency setting.
   const [currency, setCurrency] = useState(defaultCurrency);
