@@ -34,13 +34,14 @@ export function jsonAt(data: unknown, path: string): unknown {
 const DAY = 86_400_000;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** The certificate a TLS server presents (no verification: we only want its dates). */
-function readCert(host: string, port = 443, timeoutMs = 5000): Promise<CertInfo | undefined> {
-  return new Promise((resolve) => {
+/** The certificate a TLS server presents (no verification: we only want its dates). Fails when there is none to read. */
+function readCert(host: string, port = 443, timeoutMs = 5000): Promise<CertInfo> {
+  return new Promise((resolve, reject) => {
+    const none = () => reject(new Error("no certificate"));
     const socket = tls.connect({ host, port, servername: net.isIP(host) ? undefined : host, rejectUnauthorized: false, timeout: timeoutMs }, () => {
       const c = socket.getPeerCertificate();
       socket.end();
-      if (!c?.valid_to) return resolve(undefined);
+      if (!c?.valid_to) return none();
       const expires = new Date(c.valid_to);
       resolve({
         expires: expires.toISOString(),
@@ -49,10 +50,10 @@ function readCert(host: string, port = 443, timeoutMs = 5000): Promise<CertInfo 
         subject: first(c.subject?.CN),
       });
     });
-    socket.on("error", () => resolve(undefined));
+    socket.on("error", none);
     socket.on("timeout", () => {
       socket.destroy();
-      resolve(undefined);
+      none();
     });
   });
 }
@@ -62,11 +63,12 @@ async function checkHttp(c: Extract<CheckSpec, { type: "http" }>): Promise<PingR
   const start = performance.now();
   const at = Date.now();
   const needBody = !!(c.keyword || c.jsonPath);
+  const request = (method: string) => http(url, { method, insecure: c.insecure, timeoutMs: 5000, redirect: "manual", maxBytes: 1_000_000, truncate: true });
   try {
-    let res = await http(url, { method: needBody ? "GET" : (c.method ?? "HEAD"), insecure: c.insecure, timeoutMs: 5000, redirect: "manual", maxBytes: 1_000_000, truncate: true });
+    let res = await request(needBody ? "GET" : (c.method ?? "HEAD"));
     if (!needBody && (res.status === 405 || res.status === 501)) {
       await res.body?.cancel();
-      res = await http(url, { method: "GET", insecure: c.insecure, timeoutMs: 5000, redirect: "manual" });
+      res = await request("GET");
     }
     const latencyMs = Math.round(performance.now() - start);
     let up = c.expect?.length ? c.expect.includes(res.status) : res.status < 500;
@@ -97,7 +99,8 @@ async function checkHttp(c: Extract<CheckSpec, { type: "http" }>): Promise<PingR
     const result: PingResult = { up, status: res.status, latencyMs, at, error };
     const u = new URL(url);
     if (u.protocol === "https:") {
-      result.cert = await cached(`cert|${u.hostname}|${u.port}`, 6 * 3_600_000, () => readCert(u.hostname, Number(u.port || 443)));
+      // Only a certificate is kept: a failed read is tried again on the next check.
+      result.cert = await cached(`cert|${u.hostname}|${u.port}`, 6 * 3_600_000, () => readCert(u.hostname, Number(u.port || 443))).catch(() => undefined);
       // Days left move on even while the cached read is old.
       if (result.cert) result.cert = { ...result.cert, daysLeft: Math.floor((Date.parse(result.cert.expires) - Date.now()) / DAY) };
     }
