@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -36,10 +37,25 @@ export function readRaw(file: ConfigFile): unknown {
   return YAML.parse(text) ?? undefined;
 }
 
+/** Which version of a file this is (its text's hash). An editor sends back the one it opened, so a save can tell the file has changed since. */
+export function fileHash(file: ConfigFile): string {
+  ensureDefaults();
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath(file))).digest("hex");
+}
+
+/** The refusal for a change made from version `base` of a file that has changed since; undefined when it hasn't (or no base is given). */
+export function staleBase(file: ConfigFile, base: unknown): { error: string; hash: string } | undefined {
+  if (typeof base !== "string") return undefined;
+  const hash = fileHash(file);
+  return hash === base ? undefined : { error: `${file}.yaml changed since you opened it`, hash };
+}
+
 const cache = new Map<ConfigFile, { mtime: number; value: unknown; error?: string }>();
 
+// Pages, routes and the monitor may each load this module: what one saw valid serves them all.
+const g = globalThis as typeof globalThis & { __dashboardValidConfig?: Map<ConfigFile, unknown> };
 /** The last version of each file that passed validation (kept across invalidate()). */
-const lastValid = new Map<ConfigFile, unknown>();
+const lastValid = (g.__dashboardValidConfig ??= new Map());
 
 /**
  * What an invalid file runs on: its last valid version, so a typo in a hand edit changes nothing.

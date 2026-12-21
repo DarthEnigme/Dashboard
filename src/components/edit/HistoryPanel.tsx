@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { fetcher, sendJson } from "@/lib/fetcher";
+import { fetcher, RequestError, sendJson } from "@/lib/fetcher";
 import type { DiffPart, Version } from "@/lib/config/history";
 import { useT } from "@/i18n/client";
 import { errorText } from "@/lib/config/issues";
@@ -18,7 +18,7 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
   const [file, setFile] = useState<(typeof FILES)[number]>("all");
   const [versions, setVersions] = useState<Version[]>();
   const [selected, setSelected] = useState<number>();
-  const [detail, setDetail] = useState<{ diff: DiffPart[] } & Version>();
+  const [detail, setDetail] = useState<{ diff: DiffPart[]; hash: string } & Version>();
   const [msg, setMsg] = useState<{ text: string; error?: boolean }>();
 
   const load = async () => {
@@ -38,12 +38,14 @@ export function HistoryPanel({ onRestored }: { onRestored: () => void }) {
   const restore = async () => {
     if (!detail) return;
     try {
-      await sendJson(`/api/config/history/${detail.id}`, "POST");
+      await sendJson(`/api/config/history/${detail.id}`, "POST", { base: detail.hash });
       setMsg({ text: t("Restored {file}.yaml as of {when}.", { file: detail.file, when: when(detail.ts) }) });
       await load();
       onRestored();
     } catch (e) {
       setMsg({ text: errorText(e, t), error: true });
+      // The file changed after this diff was made: show the diff with what it holds now.
+      if (e instanceof RequestError && e.status === 409) setDetail(await fetcher<typeof detail>(`/api/config/history/${detail.id}`).catch(() => undefined));
     }
   };
 

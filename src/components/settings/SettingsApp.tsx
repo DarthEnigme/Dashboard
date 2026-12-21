@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { mutate } from "swr";
 import { AlertTriangle, ArrowLeft, Check, Download, FileUp, Info, Search, X } from "lucide-react";
-import { fetcher, sendJson } from "@/lib/fetcher";
+import { fetcher } from "@/lib/fetcher";
 import { migrateSettings, type Settings } from "@/lib/config/schema";
 import type { ClientSettings } from "@/lib/config/sanitize";
 import { markSecretLists, stripMeta } from "@/lib/config/secrets";
@@ -20,6 +20,7 @@ import { UsersPanel } from "../edit/UsersPanel";
 import { GroupsPanel } from "../edit/GroupsPanel";
 import { AuditPanel } from "../edit/AuditPanel";
 import { HistoryPanel } from "../edit/HistoryPanel";
+import { useConfigSave, type ConfigHashes } from "../edit/useConfigSave";
 import { ImportDialog } from "../edit/ImportDialog";
 import { allFields, sections, type Section } from "./sections";
 import { AlertChannels } from "./AlertChannels";
@@ -58,7 +59,7 @@ const lookKeys = keysOf(sections.find((s) => s.id === "appearance")!);
  * `own` is the admin's own look (Account → Appearance) when they have one: the page keeps it until they
  * change an Appearance field, and goes back to it after saving or discarding.
  */
-export function SettingsApp({ initial, fallback, own, version }: { initial: Obj; fallback: ClientSettings; own?: ClientSettings; version?: string }) {
+export function SettingsApp({ initial, hash, fallback, own, version }: { initial: Obj; hash: string; fallback: ClientSettings; own?: ClientSettings; version?: string }) {
   const t = useT();
   const router = useRouter();
   const [saved, setSaved] = useState<Obj>(() => current(initial));
@@ -129,9 +130,10 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
     return () => clearTimeout(t);
   }, [toast]);
 
-  const reload = useCallback(async () => {
+  const reload = async () => {
     try {
-      const raw = await fetcher<{ settings: Obj }>("/api/config?raw=1");
+      const raw = await fetcher<{ settings: Obj; hashes: ConfigHashes }>("/api/config?raw=1");
+      opened(raw.hashes);
       const s = current(raw.settings);
       setSaved(s);
       setDraft(s);
@@ -139,14 +141,15 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
     } catch (e) {
       setToast({ message: (e as Error).message, error: true });
     }
-  }, []);
+  };
+  const { save: write, opened, dialog: conflict } = useConfigSave(reload, { settings: hash });
 
   const save = async () => {
     if (errorCount) return;
     setBusy(true);
     try {
       const sent = draft;
-      await sendJson("/api/config", "PUT", { file: "settings", data: sent });
+      await write("settings", sent);
       // The file now holds the lists in this order: their origins are marked again, and the inputs
       // that keep their own copy of them (YAML text) start again from the new ones.
       const next = markSecretLists(stripMeta(sent) as Obj);
@@ -429,6 +432,7 @@ export function SettingsApp({ initial, fallback, own, version }: { initial: Obj;
         </div>
       )}
 
+      {conflict}
       {importing && (
         <ImportDialog
           onClose={() => setImporting(false)}

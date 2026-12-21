@@ -75,6 +75,31 @@ test.describe.serial("settings page", () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--page").trim())).toBe("#1b0d5a");
   });
 
+  test("a file changed elsewhere asks before it is overwritten", async ({ page }) => {
+    setSetting("title", "Before");
+    await page.goto("/settings#general");
+    await page.locator('[data-field="title"] input').fill("Mine");
+    setSetting("title", "By hand");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    const dialog = page.getByRole("dialog", { name: "This file has newer changes" });
+
+    await save.click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(readConfig("settings")).toMatch(/^title: By hand$/m);
+
+    await save.click();
+    await dialog.getByRole("button", { name: "Load the newer version" }).click();
+    await expect(page.locator('[data-field="title"] input')).toHaveValue("By hand");
+    expect(readConfig("settings")).toMatch(/^title: By hand$/m);
+
+    await page.locator('[data-field="title"] input').fill("Mine");
+    setSetting("title", "By hand again");
+    await save.click();
+    await dialog.getByRole("button", { name: "Overwrite" }).click();
+    await expect(page.getByRole("status")).toContainText("Settings saved");
+    expect(readConfig("settings")).toMatch(/^title: Mine$/m);
+  });
+
   test("validates before saving and can discard", async ({ page }) => {
     await page.goto("/settings#refresh");
     const field = page.getByLabel("Widget refresh (seconds)");

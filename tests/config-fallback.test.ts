@@ -22,12 +22,13 @@ describe("an invalid config file", () => {
 
   it("falls back to signed-in-only defaults when no valid version was seen since start", async () => {
     vi.resetModules();
+    delete (globalThis as { __dashboardValidConfig?: unknown }).__dashboardValidConfig; // a fresh process
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
     fs.writeFileSync(settingsFile(), "pingInterval: often\n");
     const { loadConfig } = await import("@/lib/config/load");
     const cfg = loadConfig();
     expect(cfg.settings.auth.publicView).toBe(false);
-    expect(cfg.settings.title).toBe("NanoDash");
+    expect(cfg.settings.title).toBe("Dashboard");
     expect(cfg.errors.join()).toMatch(/sign-in required/);
   });
 });

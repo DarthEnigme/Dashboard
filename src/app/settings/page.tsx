@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { loadConfig, readRaw } from "@/lib/config/load";
+import { fileHash, loadConfig, readRaw } from "@/lib/config/load";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { canEdit, clientAuth } from "@/lib/auth";
 import { configVersion } from "@/lib/config/watch";
@@ -17,10 +17,11 @@ export default async function Settings() {
     redirect(auth.user ? "/" : auth.needsSetup ? "/setup" : "/login");
   }
   const version = configVersion();
+  const hash = fileHash("settings");
   const initial = (maskRaw("settings", readRaw("settings")) ?? {}) as Record<string, unknown>;
   const fallback = sanitize(loadConfig()).settings;
   // The admin's own look, if they have one: the page keeps it until they edit the global look.
   const prefs = await viewerPrefs();
   const own = hasOwnLook(prefs) ? withPrefs(fallback, prefs) : undefined;
-  return <SettingsApp initial={initial} fallback={fallback} own={own} version={version} />;
+  return <SettingsApp initial={initial} hash={hash} fallback={fallback} own={own} version={version} />;
 }

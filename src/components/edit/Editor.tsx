@@ -19,6 +19,7 @@ import { useInfoWidgets } from "./useInfoWidgets";
 import { InfoDialog, type RawInfoWidget } from "./InfoDialog";
 import { UsersPanel } from "./UsersPanel";
 import { HistoryPanel } from "./HistoryPanel";
+import { useConfigSave, type ConfigHashes } from "./useConfigSave";
 import { ImportDialog } from "./ImportDialog";
 import { ServicesLayout } from "./ServicesLayout";
 import type { Discovered } from "./DiscoveredPanel";
@@ -102,14 +103,22 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
   const rawRef = useRef(raw);
   rawRef.current = raw;
 
+  const { save: write, opened, hashOf, dialog: conflict } = useConfigSave(async () => {
+    await load();
+    // An open dialog edits an item of the version just replaced.
+    setDialog(undefined);
+    setToast({ message: t("Loaded the newer version. Your change wasn't saved."), error: true });
+  });
   const load = useCallback(async () => {
     try {
-      setRaw(withMeta(await fetcher<Raw>("/api/config?raw=1")));
+      const { hashes, ...files } = await fetcher<Raw & { hashes: ConfigHashes }>("/api/config?raw=1");
+      opened(hashes);
+      setRaw(withMeta(files));
       setLoadError(undefined);
     } catch (e) {
       setLoadError((e as Error).message);
     }
-  }, []);
+  }, [opened]);
   useEffect(() => void load(), [load]);
   const integrations = useIntegrations();
   const infoWidgets = useInfoWidgets();
@@ -139,7 +148,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
     const sent = { ...prev, [file]: next } as Raw;
     setRaw(sent);
     try {
-      await sendJson("/api/config", "PUT", { file, data: next });
+      await write(file, next);
       // The file now holds the items in this order, under these names.
       setRaw((cur) => (cur === sent ? ({ ...cur, [file]: withMeta(next) } as Raw) : cur));
       setToast({ message: t("Saved"), undoFile: file });
@@ -157,7 +166,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
     try {
       const [latest] = await fetcher<{ id: number }[]>(`/api/config/history?file=${file}`);
       if (!latest) throw new Error(t("Nothing to undo"));
-      await sendJson(`/api/config/history/${latest.id}`, "POST");
+      await sendJson(`/api/config/history/${latest.id}`, "POST", { base: hashOf(file) });
       await load();
       router.refresh();
       setToast({ message: t("Change undone") });
@@ -340,6 +349,7 @@ export function Editor({ onExit, config, addRequest }: { onExit: () => void; con
         />
       )}
 
+      {conflict}
       {toast && (
         <div
           role={toast.error ? "alert" : "status"}

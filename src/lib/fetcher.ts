@@ -3,13 +3,16 @@ export class RequestError extends Error {
   constructor(
     message: string,
     readonly issues?: unknown[],
+    readonly status?: number,
+    /** A 409 from the config API: the version the file is at now. */
+    readonly hash?: string,
   ) {
     super(message);
   }
 }
 
-const refused = (status: number, body: { error?: string; issues?: unknown } | null) =>
-  new RequestError(body?.error ?? `HTTP ${status}`, Array.isArray(body?.issues) ? body.issues : undefined);
+const refused = (status: number, body: { error?: string; issues?: unknown; hash?: string } | null) =>
+  new RequestError(body?.error ?? `HTTP ${status}`, Array.isArray(body?.issues) ? body.issues : undefined, status, body?.hash);
 
 export async function fetcher<T>(url: string): Promise<T> {
   const res = await fetch(url);
