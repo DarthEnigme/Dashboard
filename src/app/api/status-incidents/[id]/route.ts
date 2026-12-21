@@ -33,8 +33,11 @@ export async function POST(req: Request, { params }: Ctx) {
 export async function PATCH(req: Request, { params }: Ctx) {
   const g = await admin(req);
   if ("error" in g) return g.error;
+  const id = Number((await params).id);
   try {
-    return NextResponse.json(editIncident(Number((await params).id), ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>));
+    const inc = editIncident(id, ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>);
+    audit(g.admin.username, "incident-edit", { id, title: inc.title });
+    return NextResponse.json(inc);
   } catch (e) {
     return err((e as Error).message);
   }
@@ -49,7 +52,11 @@ export async function DELETE(req: Request, { params }: Ctx) {
   if (!inc) return err("No such incident", 404);
   const update = new URL(req.url).searchParams.get("update");
   try {
-    if (update) return NextResponse.json(deleteUpdate(id, Number(update)));
+    if (update) {
+      const left = deleteUpdate(id, Number(update));
+      audit(g.admin.username, "incident-update-delete", { id, update: Number(update) });
+      return NextResponse.json(left);
+    }
   } catch (e) {
     return err((e as Error).message);
   }
