@@ -21,6 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { addDrillStep, MIGRATIONS_FILE } from "./drill-migration.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = "localhost:5000";
@@ -36,6 +37,9 @@ const PASSWORD = "drill-password-123";
 const args = process.argv.slice(2);
 const keep = args.includes("--keep");
 const dbArg = args.includes("--db") ? args[args.indexOf("--db") + 1] : undefined;
+
+/** This tree's schema version: one numbered file per step. */
+const SCHEMA = fs.readdirSync(path.join(ROOT, path.dirname(MIGRATIONS_FILE))).filter((f) => /^\d{3}-/.test(f)).length;
 
 const log = (msg) => console.log(`[drill] ${msg}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,7 +99,7 @@ function prepareDb(dataDir) {
 /** Rows per table the drill compares before and after (sessions and app state are expected to change). */
 function rowCounts(d) {
   const tables = d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name);
-  const skip = new Set(["sessions", "app_meta", "audit", "pings", "pings_hourly", "incidents", "metrics", "config_versions"]);
+  const skip = new Set(["sessions", "app_meta", "audit", "pings", "pings_hourly", "incidents", "metrics", "metrics_hourly", "config_versions"]);
   return Object.fromEntries(tables.filter((t) => !skip.has(t)).map((t) => [t, d.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get().n]));
 }
 
@@ -117,11 +121,8 @@ function buildImages(work) {
   log(`building image B (${TO}): one more migration, and a healthcheck that always fails…`);
   const tree = path.join(work, "tree-b");
   copyTree(tree);
-  const dbTs = path.join(tree, "src/lib/db.ts");
-  const src = fs.readFileSync(dbTs, "utf8");
-  const patched = src.replace(/^( {2}baseline,\r?\n)(\];)/m, `$1  (d) => d.exec("CREATE TABLE drill_marker (x INTEGER)"),\n$2`);
-  if (patched === src) throw new Error("couldn't add a migration to src/lib/db.ts (MIGRATIONS not found)");
-  fs.writeFileSync(dbTs, patched);
+  const list = path.join(tree, MIGRATIONS_FILE);
+  fs.writeFileSync(list, addDrillStep(fs.readFileSync(list, "utf8")));
   const dockerfile = path.join(tree, "Dockerfile");
   fs.writeFileSync(dockerfile, fs.readFileSync(dockerfile, "utf8").replace(/^HEALTHCHECK .*$/m, "HEALTHCHECK --interval=15s --timeout=2s --start-period=0s --retries=1 CMD exit 1"));
   dockerLoud("build", "-t", `${IMAGE}:${TO}`, "--build-arg", `DASHBOARD_VERSION=${TO}`, "--build-arg", `DASHBOARD_IMAGE=${IMAGE}`, tree);
@@ -260,7 +261,7 @@ async function main() {
     check(snaps.some((f) => f.startsWith(`pre-update-${FROM}-to-${TO}-`)), `a pre-update snapshot exists (${snaps.join(", ")})`);
     const d = new DatabaseSync(path.join(dataDir, "page.db"), { readOnly: true });
     const version = d.prepare("PRAGMA user_version").get().user_version;
-    check(version === 1, `the restored database is at schema 1 (got ${version})`);
+    check(version === SCHEMA, `the restored database is at schema ${SCHEMA} (got ${version})`);
     check(!d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'drill_marker'").get(), "B's migration is gone from the restored database");
     const counts = rowCounts(d);
     d.close();
