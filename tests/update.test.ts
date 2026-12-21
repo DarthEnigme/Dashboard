@@ -116,6 +116,16 @@ describe("updater", () => {
     expect(plan.body.HostConfig).toBe(old.HostConfig);
   });
 
+  it("knows the image's own settings whatever order Docker lists their keys in", () => {
+    // Docker 29 with API 1.41: the container's health check starts with Test, the image's with Interval.
+    const check = { Test: ["CMD", "true"], Interval: 30, Timeout: 5 };
+    const image = { Config: { ...oldImage.Config, Healthcheck: { Interval: 30, Test: ["CMD", "true"], Timeout: 5 } } };
+    const made = (Healthcheck: object) => planRecreate({ ...old, Config: { ...old.Config, Healthcheck } }, image, "img:new").body;
+    expect(made(check)).not.toHaveProperty("Healthcheck");
+    // One the user set stays.
+    expect(made({ ...check, Interval: 60 })).toHaveProperty("Healthcheck.Interval", 60);
+  });
+
   it("attaches the first network at create and the others after, without the old id alias", () => {
     const plan = planRecreate(old, oldImage, "img:new");
     expect(plan.body.NetworkingConfig.EndpointsConfig.home_default.Aliases).toEqual(["page"]);

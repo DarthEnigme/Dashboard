@@ -10,13 +10,17 @@
 
 import http from "node:http";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 // Generous: a Raspberry Pi starting a new version may also migrate and copy the database first.
 const HEALTH_TIMEOUT_MS = 240_000;
 
-/** Values the old container only had because its image set them; dropped so the new image's apply. */
+/**
+ * Values the old container only had because its image set them; dropped so the new image's apply.
+ * Not compared as text: Docker may list an object's keys in another order for the image.
+ */
 function fromImage(value, imageValue) {
-  return JSON.stringify(value ?? null) === JSON.stringify(imageValue ?? null);
+  return isDeepStrictEqual(value ?? null, imageValue ?? null);
 }
 
 /**
