@@ -1,5 +1,5 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { guardPermission } from "@/lib/auth";
 import { httpJson } from "@/lib/http";
 import { cached } from "@/lib/cache";
 import { parseOpenLibrary } from "@/lib/watchlist/store";
@@ -12,9 +12,7 @@ const BASE = ownEnv("OPENLIBRARY_URL") ?? "https://openlibrary.org";
 const COVERS = ownEnv("OPENLIBRARY_COVERS_URL") ?? "https://covers.openlibrary.org";
 
 /** ?q=dune: books with author, first year, pages and cover. */
-export async function GET(req: Request) {
-  const g = await guardPermission("watchlist", undefined, "the watchlist");
-  if ("error" in g) return g.error;
+export const GET = route.permission("watchlist", "the watchlist")(async ({ req }) => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100);
   if (q.length < 2) return NextResponse.json([]);
   try {
@@ -28,4 +26,4 @@ export async function GET(req: Request) {
   } catch (e) {
     return NextResponse.json({ error: `Book search is unavailable: ${(e as Error).message}` }, { status: 502 });
   }
-}
+});

@@ -1,6 +1,6 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
 import { loadConfig } from "@/lib/config/load";
-import { canEdit, sameOrigin } from "@/lib/auth";
 import { sendAlert, type AlertPayload } from "@/lib/alerts";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +11,10 @@ const samples: Record<string, AlertPayload> = {
   up: { service: "Example service", status: "up", url: "https://example.com", since: new Date().toISOString(), durationSeconds: 754 },
 };
 
-export async function POST(req: Request) {
-  if (!(await canEdit()) || !sameOrigin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const POST = route.editor(async ({ req }) => {
   const { sample } = ((await req.json().catch(() => ({}))) ?? {}) as { sample?: string };
   const payload = (sample && samples[sample]) || { service: "Dashboard", status: "test" as const };
   const errors = await sendAlert(loadConfig().settings.alerts, payload);
   if (errors.length) return NextResponse.json({ error: errors.join("; ") }, { status: 502 });
   return NextResponse.json({ ok: true });
-}
+});

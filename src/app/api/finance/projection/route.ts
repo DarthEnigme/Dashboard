@@ -10,9 +10,7 @@ import { bad, guard } from "../_shared";
 export const dynamic = "force-dynamic";
 
 /** Expected balance for this month and the next 11, in ?currency= (default: the finance currency). */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req }) => {
   const currency = (new URL(req.url).searchParams.get("currency") || loadConfig().settings.finance.currency).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return bad("currency must be a three-letter code");
   const rules = listRecurring();
@@ -24,4 +22,4 @@ export async function GET(req: Request) {
     return rate ? [{ ...r, amount_cents: Math.round(r.amount_cents / rate) }] : [];
   });
   return NextResponse.json({ currency, ...project(txns, converted, today()) });
-}
+});

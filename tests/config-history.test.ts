@@ -61,7 +61,7 @@ describe("config history", () => {
     expect(h.listVersions("bookmarks")).toHaveLength(versions);
 
     // The route answers 422 with the same words, and the editor's undo shows them.
-    vi.doMock("@/lib/auth", async (original) => ({ ...(await original<typeof import("@/lib/auth")>()), requireAdmin: async () => ({ username: "bob" }), sameOrigin: () => true }));
+    vi.doMock("@/lib/auth", async (original) => ({ ...(await original<typeof import("@/lib/auth")>()), viewer: async () => ({ user: { id: 1, username: "bob", role: "admin" }, role: "admin", groups: [], permissions: [] }) }));
     const { POST } = await import("@/app/api/config/history/[id]/route");
     const res = await POST(new Request(`http://localhost/api/config/history/${bad.id}`, { method: "POST" }), { params: Promise.resolve({ id: String(bad.id) }) });
     expect(res.status).toBe(422);

@@ -1,5 +1,6 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { publicOrigin, requireAdmin, sameOrigin } from "@/lib/auth";
+import { publicOrigin } from "@/lib/auth";
 import { setManualGroups } from "@/lib/auth/groups";
 import { createResetToken, RESET_HOURS, revokeUserSessions } from "@/lib/auth/sessions";
 import { hashPassword, MIN_PASSWORD } from "@/lib/auth/password";
@@ -10,17 +11,13 @@ export const dynamic = "force-dynamic";
 
 const err = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-type Ctx = { params: Promise<{ id: string }> };
-
 /**
  * Change role, disable, reset password, edit email/name, unlink an SSO identity, set groups
  * ({ groups: [names] }), sign out everywhere ({ signOut: true }), turn off 2FA ({ resetTwoFactor: true }),
  * or make a one-time link to set a password ({ resetLink: true } → { link }).
  */
-export async function PATCH(req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return err("Admins only", 403);
-  const id = Number((await params).id);
+export const PATCH = route.admin<{ id: string }>(async ({ req, params, user: admin }) => {
+  const id = Number(params.id);
   const target = users.getUser(id);
   if (!target) return err("No such user", 404);
   const b = ((await req.json().catch(() => ({}))) ?? {}) as {
@@ -68,12 +65,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     password: b.password === undefined ? undefined : b.password ? "changed" : "removed",
   });
   return NextResponse.json(link ? { ...users.getUser(id), link, linkHours: RESET_HOURS } : users.getUser(id));
-}
+});
 
-export async function DELETE(req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return err("Admins only", 403);
-  const id = Number((await params).id);
+export const DELETE = route.admin<{ id: string }>(async ({ params, user: admin }) => {
+  const id = Number(params.id);
   const target = users.getUser(id);
   if (!target) return err("No such user", 404);
   if (target.id === admin.id) return err("You can't delete your own account");
@@ -84,4 +79,4 @@ export async function DELETE(req: Request, { params }: Ctx) {
   removeUpload(wallpaper);
   users.audit(admin.username, "user-delete", { username: target.username });
   return NextResponse.json({ ok: true });
-}
+});

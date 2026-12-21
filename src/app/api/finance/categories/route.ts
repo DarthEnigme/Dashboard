@@ -4,20 +4,16 @@ import { bad, guard } from "../_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async () => {
   return NextResponse.json(listCategories());
-}
+});
 
 /**
  * { name } creates; { name, rename } renames or merges; { name, slot } sets the chart colour (1–8 or null);
  * { name, budget } sets the monthly budget in cents (null removes it); { name, color } sets an own colour (#rrggbb, null removes it);
  * { name, parent } makes it a subcategory of parent (null: top level).
  */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as { name?: string; rename?: string; slot?: number | null; budget?: number | null; color?: string | null; parent?: string | null };
   if (typeof b.name !== "string" || !b.name.trim()) return bad("Category name required");
   if (b.rename !== undefined && typeof b.rename !== "string") return bad("Category name required");
@@ -38,13 +34,11 @@ export async function POST(req: Request) {
     return bad((e as Error).message);
   }
   return NextResponse.json(listCategories());
-}
+});
 
-export async function DELETE(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const DELETE = guard(async ({ req }) => {
   const name = new URL(req.url).searchParams.get("name");
   if (!name) return bad("name required");
   deleteCategory(name);
   return NextResponse.json(listCategories());
-}
+});

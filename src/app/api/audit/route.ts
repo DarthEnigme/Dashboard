@@ -1,12 +1,11 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 /** The audit log, newest first: ?q= filters on user, action and detail; ?before= (ms) pages back. */
-export async function GET(req: Request) {
-  if (!(await requireAdmin())) return NextResponse.json({ error: "Admins only" }, { status: 403 });
+export const GET = route.admin(async ({ req }) => {
   const p = new URL(req.url).searchParams;
   const q = p.get("q")?.trim();
   const before = Number(p.get("before")) || Number.MAX_SAFE_INTEGER;
@@ -16,4 +15,4 @@ export async function GET(req: Request) {
     )
     .all(...(q ? [before, `%${q}%`, `%${q}%`, `%${q}%`] : [before])) as { ts: number; user: string | null; action: string; detail: string | null }[];
   return NextResponse.json(rows);
-}
+});

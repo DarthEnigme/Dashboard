@@ -23,12 +23,10 @@ export const dynamic = "force-dynamic";
 const withNext = (r: RecurringRule) => ({ ...r, next: occurrences(r, r.last_date, "9999-12-31", 1)[0] ?? null });
 
 /** ?subscriptions=1: only the ones tracked as subscriptions. */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req }) => {
   const subs = new URL(req.url).searchParams.get("subscriptions") === "1";
   return NextResponse.json(listRecurring().filter((r) => !subs || r.subscription).map(withNext));
-}
+});
 
 const url = (v: unknown) => {
   const s = text(v, 500);
@@ -62,9 +60,7 @@ const category = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().s
  * and for subscriptions { subscription: true, url?, notes?, remindDays?, account?, cancelBy? }.
  * Occurrences up to today are added right away (a start date in the past fills them in).
  */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req, user }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const amount = cents(b.amount);
   if (typeof b.description !== "string" || !b.description.trim()) return bad("Description required");
@@ -89,14 +85,12 @@ export async function POST(req: Request) {
     end_date: end,
   });
   const added = runRecurring();
-  audit(g.user.username, "finance-recurring-create", { id: rule.id, description: rule.description, added });
+  audit(user.username, "finance-recurring-create", { id: rule.id, description: rule.description, added });
   return NextResponse.json({ rule: getRecurring(rule.id), added }, { status: 201 });
-}
+});
 
 /** { id, active?, endDate? (null removes it), description?, amount?, category?, subscription?, url?, notes?, remindDays?, account?, cancelBy? } */
-export async function PATCH(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const PATCH = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const id = Number(b.id);
   if (!getRecurring(id)) return bad("No such recurring transaction", 404);
@@ -115,12 +109,10 @@ export async function PATCH(req: Request) {
   // Resuming a paused rule adds what came due meanwhile.
   runRecurring();
   return NextResponse.json(getRecurring(id));
-}
+});
 
 /** Stops it; transactions it already added stay. */
-export async function DELETE(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const DELETE = guard(async ({ req }) => {
   deleteRecurring(Number(new URL(req.url).searchParams.get("id")));
   return NextResponse.json({ ok: true });
-}
+});

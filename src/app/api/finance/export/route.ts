@@ -12,9 +12,7 @@ const HEADER = ["date", "description", "amount", "currency", "category", "accoun
  * ?period=2026-10 or 2026 (omit for everything), ?category= ("" = uncategorised), ?account=, ?q=.
  * The CSV imports back as is: the column names match the importer's guesses, decimals use ".".
  */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req, user }) => {
   const q = new URL(req.url).searchParams;
   const period = q.get("period");
   if (period && !/^\d{4}(-\d{2})?$/.test(period)) return bad("period must be YYYY or YYYY-MM");
@@ -23,7 +21,7 @@ export async function GET(req: Request) {
   const txns = listTransactions({ ...range, category: q.get("category") ?? undefined, account: q.get("account") ?? undefined, q: q.get("q") ?? undefined, limit: -1 }) // -1: no limit
     // Oldest first reads better in a spreadsheet.
     .reverse();
-  audit(g.user.username, "finance-export", { format, period, count: txns.length });
+  audit(user.username, "finance-export", { format, period, count: txns.length });
 
   const name = `dashboard-finance-${period ?? "all"}.${format}`;
   const headers = { "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" };
@@ -42,4 +40,4 @@ export async function GET(req: Request) {
   const rows = txns.map((t) => [t.date, safeText(t.description), centsToDecimal(t.amount_cents), t.currency, safeText(t.category), safeText(t.account), t.source]);
   // A BOM so Excel opens accents correctly; the importer strips it.
   return new Response(`﻿${toCsv([HEADER, ...rows])}`, { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8" } });
-}
+});

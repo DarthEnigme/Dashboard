@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
  * Recurring payments tracked as subscriptions, each with its next renewal and monthly cost, and the
  * totals of the running ones in ?currency= (default: the finance currency), converted at ECB rates.
  */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req }) => {
   const currency = (new URL(req.url).searchParams.get("currency") || loadConfig().settings.finance.currency).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) return bad("currency must be a three-letter code");
   const subs = listRecurring().filter((r) => r.subscription);
@@ -41,4 +39,4 @@ export async function GET(req: Request) {
       byCategory: [...byCategory].map(([name, cents]) => ({ name, monthly: cents })).sort((a, b) => b.monthly - a.monthly),
     },
   });
-}
+});

@@ -5,9 +5,7 @@ import { bad, guard, isDate } from "../_shared";
 export const dynamic = "force-dynamic";
 
 /** { from, to (account ids), date, amount, toAmount? (other currency), note? } */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   if (!isDate(b.date)) return bad("Date must be YYYY-MM-DD");
   const amount = Number(b.amount);
@@ -25,4 +23,4 @@ export async function POST(req: Request) {
   } catch (e) {
     return bad((e as Error).message);
   }
-}
+});

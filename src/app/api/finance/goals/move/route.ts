@@ -6,9 +6,7 @@ import { localDay } from "@/lib/day";
 export const dynamic = "force-dynamic";
 
 /** { id, amount (positive = put aside, negative = take out), date?, note? } */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const amount = Number(b.amount);
   if (!Number.isFinite(amount) || amount === 0) return bad("Amount must be a non-zero number");
@@ -23,4 +21,4 @@ export async function POST(req: Request) {
     return bad((e as Error).message);
   }
   return NextResponse.json(listGoals(), { status: 201 });
-}
+});

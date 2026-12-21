@@ -5,7 +5,7 @@ import { listVersions } from "@/lib/config/history";
 
 vi.mock("@/lib/auth", async (original) => {
   const user = { id: 1, username: "root", role: "admin" };
-  return { ...(await original<typeof import("@/lib/auth")>()), canEdit: async () => true, requireAdmin: async () => user, viewer: async () => ({ user, role: "admin", groups: [], permissions: [] }) };
+  return { ...(await original<typeof import("@/lib/auth")>()), viewer: async () => ({ user, role: "admin", groups: [], permissions: [] }) };
 });
 const { PUT } = await import("@/app/api/config/route");
 const restore = await import("@/app/api/config/history/[id]/route");

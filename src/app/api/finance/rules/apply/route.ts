@@ -6,10 +6,8 @@ import { guard } from "../../_shared";
 export const dynamic = "force-dynamic";
 
 /** Give uncategorised transactions the category of the first rule that matches them. */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ user }) => {
   const changed = applyRules();
-  audit(g.user.username, "finance-rules-apply", { changed });
+  audit(user.username, "finance-rules-apply", { changed });
   return NextResponse.json({ changed });
-}
+});

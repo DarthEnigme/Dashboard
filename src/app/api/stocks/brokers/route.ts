@@ -6,11 +6,9 @@ import { guard } from "../_shared";
 export const dynamic = "force-dynamic";
 
 /** Your connections to brokers (never their keys): last sync, its error, whether one is running. */
-export async function GET() {
-  const g = await guard();
-  if ("error" in g) return g.error;
-  return NextResponse.json(listConnections(g.user.id));
-}
+export const GET = guard(async ({ user }) => {
+  return NextResponse.json(listConnections(user.id));
+});
 
 /** POST { kind: t212 | ibkr, portfolio, secret, account? }. PATCH { id }: sync now. DELETE ?id=. Each answers with the connections. */
 export const { POST, PATCH, DELETE } = crudRoutes(

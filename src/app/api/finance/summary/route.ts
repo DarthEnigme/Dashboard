@@ -14,9 +14,7 @@ export const dynamic = "force-dynamic";
  * other currencies are converted at the latest ECB rates.
  * ?account=Checking limits it to one account ("" = transactions without an account).
  */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req }) => {
   const q = new URL(req.url).searchParams;
   const period = q.get("period") ?? localMonth();
   if (!/^\d{4}(-\d{2})?$/.test(period)) return bad("period must be YYYY or YYYY-MM");
@@ -32,4 +30,4 @@ export async function GET(req: Request) {
     currencies: currenciesInUse(),
     ratesDate: rates?.date ?? null,
   });
-}
+});

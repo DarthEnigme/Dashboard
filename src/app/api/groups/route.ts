@@ -1,5 +1,5 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { requireAdmin, sameOrigin } from "@/lib/auth";
 import { createGroup, deleteGroup, listGroups, PERMISSIONS, updateGroup, type Permission } from "@/lib/auth/groups";
 import { audit } from "@/lib/auth/users";
 
@@ -14,15 +14,12 @@ const clean = (b: Record<string, unknown>) => ({
   sso: Array.isArray(b.sso) ? b.sso.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim()) : undefined,
 });
 
-export async function GET() {
-  if (!(await requireAdmin())) return err("Admins only", 403);
+export const GET = route.admin(async () => {
   return NextResponse.json(listGroups());
-}
+});
 
 /** { name, description?, permissions?, sso? } */
-export async function POST(req: Request) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return err("Admins only", 403);
+export const POST = route.admin(async ({ req, user: admin }) => {
   const g = clean(((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>);
   if (!g.name) return err("Group name required");
   try {
@@ -33,12 +30,10 @@ export async function POST(req: Request) {
   }
   audit(admin.username, "group-create", { name: g.name });
   return NextResponse.json(listGroups(), { status: 201 });
-}
+});
 
 /** { id, name?, description?, permissions?, sso? } */
-export async function PATCH(req: Request) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return err("Admins only", 403);
+export const PATCH = route.admin(async ({ req, user: admin }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   try {
     updateGroup(Number(b.id), clean(b));
@@ -48,14 +43,12 @@ export async function PATCH(req: Request) {
   }
   audit(admin.username, "group-update", { id: b.id, ...clean(b) });
   return NextResponse.json(listGroups());
-}
+});
 
 /** ?id= — members lose what the group gave them; items shown to it stay hidden from them. */
-export async function DELETE(req: Request) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return err("Admins only", 403);
+export const DELETE = route.admin(async ({ req, user: admin }) => {
   const id = Number(new URL(req.url).searchParams.get("id"));
   deleteGroup(id);
   audit(admin.username, "group-delete", { id });
   return NextResponse.json(listGroups());
-}
+});

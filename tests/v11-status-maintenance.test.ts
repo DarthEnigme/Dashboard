@@ -83,9 +83,9 @@ describe("maintenance API", () => {
   it("is for admins only", async () => {
     const { DELETE, GET, POST } = await import("@/app/api/maintenance/route");
     const req = (method: string) => new Request("http://localhost/api/maintenance?service=*", { method, body: method === "POST" ? JSON.stringify({ service: "*", minutes: 30 }) : undefined });
-    expect((await GET()).status).toBe(403);
-    expect((await POST(req("POST"))).status).toBe(403);
-    expect((await DELETE(req("DELETE"))).status).toBe(403);
+    expect((await GET(req("GET"))).status).toBe(401);
+    expect((await POST(req("POST"))).status).toBe(401);
+    expect((await DELETE(req("DELETE"))).status).toBe(401);
     const { listMutes } = await import("@/lib/maintenance");
     expect(listMutes()).toEqual({});
   });

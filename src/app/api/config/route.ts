@@ -1,19 +1,23 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
 import { discovered, getConfig } from "@/lib/config";
 import { fileHash, readRaw, staleBase } from "@/lib/config/load";
 import { maskRaw, sanitize } from "@/lib/config/sanitize";
 import { writeConfig } from "@/lib/config/write";
 import { configFiles, type ConfigFile } from "@/lib/config/schema";
-import { canEdit, sameOrigin, seeFilter, viewer } from "@/lib/auth";
+import { seeFilter } from "@/lib/auth";
 import { saveVersionBefore } from "@/lib/config/history";
 import { reconcileModules } from "@/lib/module-retention";
 
 export const dynamic = "force-dynamic";
 
+/** The config as this viewer may see it; ?raw=1: the files as the editor needs them (editors only). */
 export async function GET(req: Request) {
-  const config = sanitize(await getConfig(), await seeFilter());
-  if (new URL(req.url).searchParams.get("raw") !== "1") return NextResponse.json(config);
-  if (!(await canEdit())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (new URL(req.url).searchParams.get("raw") === "1") return raw(req);
+  return NextResponse.json(sanitize(await getConfig(), await seeFilter()));
+}
+
+const raw = route.editor(async () => {
 
   const files = Object.keys(configFiles) as ConfigFile[];
   // Read before the contents: a change in between then shows as a conflict, never goes unseen.
@@ -31,19 +35,17 @@ export async function GET(req: Request) {
       defaultWidget: d.defaultWidget,
     })),
   });
-}
+});
 
 /** { file, data, base? }: write a file. With `base` (the hash it was opened at), 409 when it has changed since. */
-export async function PUT(req: Request) {
-  if (!(await canEdit()) || !sameOrigin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const PUT = route.editor(async ({ req, user }) => {
   const body = (await req.json().catch(() => null)) as { file?: string; data?: unknown; base?: string } | null;
   if (!body?.file || !(body.file in configFiles)) {
     return NextResponse.json({ error: "Unknown config file" }, { status: 400 });
   }
-  const { user } = await viewer();
   const stale = staleBase(body.file as ConfigFile, body.base);
   if (stale) return NextResponse.json(stale, { status: 409 });
-  saveVersionBefore(body.file as ConfigFile, user?.username ?? null);
+  saveVersionBefore(body.file as ConfigFile, user.username);
   const result = writeConfig(body.file as ConfigFile, body.data);
   if (!result.ok) return NextResponse.json({ error: result.error, issues: result.issues }, { status: 422 });
   if (body.file === "settings") {
@@ -55,4 +57,4 @@ export async function PUT(req: Request) {
     }
   }
   return NextResponse.json({ ok: true, hash: fileHash(body.file as ConfigFile) });
-}
+});

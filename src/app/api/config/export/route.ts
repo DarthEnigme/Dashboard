@@ -1,16 +1,14 @@
+import { route } from "@/lib/auth/route";
 import fs from "node:fs";
-import { NextResponse } from "next/server";
 import { filePath } from "@/lib/config/load";
 import { configFiles, type ConfigFile } from "@/lib/config/schema";
-import { canEdit } from "@/lib/auth";
 import { zip } from "@/lib/zip";
 import { localDay } from "@/lib/day";
 
 export const dynamic = "force-dynamic";
 
 /** The YAML files exactly as on disk (comments, env placeholders and secrets included), as a zip. */
-export async function GET() {
-  if (!(await canEdit())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const GET = route.editor(async () => {
   const files = (Object.keys(configFiles) as ConfigFile[])
     .filter((f) => fs.existsSync(filePath(f)))
     .map((f) => ({ name: `${f}.yaml`, data: fs.readFileSync(filePath(f)) }));
@@ -22,4 +20,4 @@ export async function GET() {
       "Cache-Control": "no-store",
     },
   });
-}
+});

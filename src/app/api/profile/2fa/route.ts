@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { loadConfig } from "@/lib/config/load";
-import { sameOrigin, viewer } from "@/lib/auth";
 import { verifyPassword } from "@/lib/auth/password";
 import { clearFailures, isLimited, recordFailure } from "@/lib/auth/ratelimit";
+import { route } from "@/lib/auth/route";
 import { signToken, verifyToken } from "@/lib/auth/session";
 import { revokeUserSessions } from "@/lib/auth/sessions";
 import { newRecoveryCodes, newTotpSecret, openSecret, otpauthUrl, sealSecret, verifyTotp } from "@/lib/auth/totp";
@@ -20,11 +20,7 @@ const err = (error: string, status = 400) => NextResponse.json({ error }, { stat
  * { action: "recovery", code } → new recovery codes (the old ones stop working);
  * { action: "disable", password or code } → turns it off.
  */
-export async function POST(req: Request) {
-  const v = await viewer();
-  const me = v.user;
-  if (!me) return err("Sign in first", 401);
-  if (!sameOrigin(req)) return err("Cross-site request refused", 403);
+export const POST = route.user(async ({ req, user: me, viewer }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as { action?: string; setup?: string; code?: string; password?: string };
   const limitKey = `2fa-profile|${me.id}`;
   if (isLimited(limitKey)) return err("Too many wrong codes. Try again in 15 minutes.", 429);
@@ -54,7 +50,7 @@ export async function POST(req: Request) {
     const { codes, hashes } = newRecoveryCodes();
     users.setTwoFactor(me.id, { secret: sealSecret(secret), recovery: hashes });
     // Anything signed in with only a password before this point is signed out.
-    revokeUserSessions(me.id, v.sessionId);
+    revokeUserSessions(me.id, viewer.sessionId);
     users.audit(me.username, "2fa-enabled");
     return NextResponse.json({ ok: true, recoveryCodes: codes });
   }
@@ -83,11 +79,9 @@ export async function POST(req: Request) {
   }
 
   return err("Unknown action");
-}
+});
 
 /** How many recovery codes are left. */
-export async function GET() {
-  const me = (await viewer()).user;
-  if (!me) return err("Sign in first", 401);
+export const GET = route.user(async ({ user: me }) => {
   return NextResponse.json({ enabled: me.twoFactor, recoveryCodesLeft: users.getTwoFactor(me.id)?.recovery.length ?? 0 });
-}
+});

@@ -19,31 +19,29 @@ const FORMATS = ["csv", "xlsx", "json"] as const;
  * ?format=csv | xlsx | json. ?portfolio= picks one portfolio (else all of them). Figures take
  * ?symbols=A,B (up to 20), ?measures=id,id (from the measures catalogue) and ?period=annual | quarterly.
  */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req, user }) => {
   const q = new URL(req.url).searchParams;
   const what = oneOf(q.get("what"), WHAT, "transactions");
   const format = oneOf(q.get("format"), FORMATS, "csv");
-  const portfolios = await portfoliosOf(g.user.id);
+  const portfolios = await portfoliosOf(user.id);
   const portfolio = portfolios.find((p) => p.id === Number(q.get("portfolio")));
 
   let table: Table;
   try {
-    if (what === "transactions") table = transactionsTable(listTransactions(g.user.id, portfolio?.id), (id) => portfolios.find((p) => p.id === id)?.name ?? "");
+    if (what === "transactions") table = transactionsTable(listTransactions(user.id, portfolio?.id), (id) => portfolios.find((p) => p.id === id)?.name ?? "");
     else if (what === "figures") {
       const symbols = [...new Set((q.get("symbols") ?? "").split(",").filter(Boolean).map(cleanSymbol))].slice(0, 20);
       const measures = (q.get("measures") ?? "").split(",").filter(Boolean).slice(0, 60);
       if (!symbols.length || !measures.length) return bad("Pick at least one symbol and one figure");
       table = figuresTable(await Promise.all(symbols.map(factsFor)), measures, q.get("period") === "quarterly" ? "quarterly" : "annual");
     } else {
-      const data = await portfolioSnapshot(g.user.id, portfolios, portfolio?.id);
+      const data = await portfolioSnapshot(user.id, portfolios, portfolio?.id);
       table = what === "positions" ? positionsTable(data) : dividendsTable(data);
     }
   } catch (e) {
     return bad((e as Error).message);
   }
-  audit(g.user.username, "stocks-export", { what, format, rows: table.length - 1 });
+  audit(user.username, "stocks-export", { what, format, rows: table.length - 1 });
 
   const name = `dashboard-stocks-${what}${portfolio ? `-${portfolio.name.replace(/[^\w-]+/g, "_")}` : ""}.${format}`;
   const headers = { "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" };
@@ -55,4 +53,4 @@ export async function GET(req: Request) {
   // Text can't run as a spreadsheet formula; numbers are written with a "." decimal.
   const csv = toCsv(table.map((r) => r.map((v) => (typeof v === "string" ? safeText(v) : v))));
   return new NextResponse(csv, { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8" } });
-}
+});

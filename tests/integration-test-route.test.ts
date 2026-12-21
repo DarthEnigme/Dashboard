@@ -9,7 +9,7 @@ import { getIntegration } from "@/integrations";
 
 // Who may edit is decided by the session; here a switch. Everything else is the real route.
 let editor = true;
-vi.mock("@/lib/auth", async (original) => ({ ...(await original<typeof import("@/lib/auth")>()), canEdit: async () => editor }));
+vi.mock("@/lib/auth", async (original) => ({ ...(await original<typeof import("@/lib/auth")>()), viewer: async () => (editor ? { user: { id: 1, username: "root", role: "admin" }, role: "admin", groups: [], permissions: [] } : { role: "anon", groups: [], permissions: [] }) }));
 const { POST } = await import("@/app/api/integrations/test/route");
 
 // A Portainer that wants the key "real-key", and a page that isn't its API.
@@ -47,7 +47,7 @@ describe("POST /api/integrations/test", () => {
     editor = false;
     expect((await post({ widget: portainer() })).status).toBe(401);
     editor = true;
-    expect((await post({ widget: portainer() }, { origin: "https://evil.example" })).status).toBe(401);
+    expect((await post({ widget: portainer() }, { origin: "https://evil.example" })).status).toBe(403);
     expect((await post({ widget: portainer() }, { origin: "http://localhost" })).status).toBe(200);
   });
 

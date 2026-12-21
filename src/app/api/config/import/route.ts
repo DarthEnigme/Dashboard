@@ -1,5 +1,5 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { canEdit, sameOrigin, viewer } from "@/lib/auth";
 import { readRaw } from "@/lib/config/load";
 import { saveVersionBefore } from "@/lib/config/history";
 import { checkWrite, commitWrite } from "@/lib/config/write";
@@ -17,8 +17,7 @@ type Obj = Record<string, unknown>;
  * Settings are always merged (auth, alerts and other Dashboard-only settings stay); "merge" also keeps
  * existing groups and only adds groups whose names are new.
  */
-export async function POST(req: Request) {
-  if (!(await canEdit()) || !sameOrigin(req)) return NextResponse.json({ error: "Admins only" }, { status: 403 });
+export const POST = route.editor(async ({ req, user }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as { files?: HomepageFiles; mode?: "replace" | "merge"; commit?: boolean };
   if (!b.files || !Object.values(b.files).some((t) => t?.trim())) return NextResponse.json({ error: "Add at least one Homepage YAML file" }, { status: 400 });
 
@@ -54,11 +53,10 @@ export async function POST(req: Request) {
     }
     texts.push([file, r.text]);
   }
-  const { user } = await viewer();
   for (const [file, text] of texts) {
-    saveVersionBefore(file, user?.username ?? null);
+    saveVersionBefore(file, user.username);
     commitWrite(file, text);
   }
-  audit(user?.username ?? null, "config-import-homepage", { mode: b.mode, files: writes.map(([f]) => f) });
+  audit(user.username, "config-import-homepage", { mode: b.mode, files: writes.map(([f]) => f) });
   return NextResponse.json({ ...summary, written: writes.map(([f]) => f) });
-}
+});

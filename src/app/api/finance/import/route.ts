@@ -17,9 +17,7 @@ const MAX = 5 * 1024 * 1024;
  * { text, mapping } → a preview of parsed transactions (and errors).
  * { text, mapping, commit: true } → import; duplicates (same file again) are skipped.
  */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req, user }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as { text?: string; xlsx?: string; mapping?: CsvMapping; commit?: boolean; currency?: string; account?: string };
   let rows: string[][];
   if (b.xlsx) {
@@ -67,6 +65,6 @@ export async function POST(req: Request) {
       externalId: t.externalId,
     })),
   );
-  audit(g.user.username, "finance-import-csv", result);
+  audit(user.username, "finance-import-csv", result);
   return NextResponse.json({ ...result, errors: errors.length });
-}
+});

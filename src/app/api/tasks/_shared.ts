@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { crudRoutes, guardFor } from "@/lib/api";
+import { crudRoutes } from "@/lib/api";
+import { route } from "@/lib/auth/route";
 import { getT } from "@/i18n/server";
 import { hasAlertChannel } from "@/lib/alerts";
 import { loadConfig } from "@/lib/config/load";
 import { allServices } from "@/lib/config/lookup";
 import { loadBoard, type BoardNames, type TasksData } from "@/lib/tasks/store";
 
-export const guard = guardFor("tasks", "the task boards");
+export const guard = route.permission("tasks", "the task boards");
 
 /** What a first board and its columns are called, in the reader's language. */
 export async function names(): Promise<BoardNames> {

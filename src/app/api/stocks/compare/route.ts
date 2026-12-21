@@ -9,9 +9,7 @@ import { guard } from "../_shared";
 export const dynamic = "force-dynamic";
 
 /** ?symbols=A,B (up to 12), ?range=, ?benchmark=, ?portfolio=1 to cross your portfolio with the market. */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req, user }) => {
   const q = new URL(req.url).searchParams;
   let symbols: string[];
   try {
@@ -19,5 +17,5 @@ export async function GET(req: Request) {
   } catch (e) {
     return bad((e as Error).message);
   }
-  return NextResponse.json(await loadCompare(g.user.id, symbols, oneOf(q.get("range"), RANGES, "1y"), q.get("benchmark") ?? undefined, q.get("portfolio") === "1"));
-}
+  return NextResponse.json(await loadCompare(user.id, symbols, oneOf(q.get("range"), RANGES, "1y"), q.get("benchmark") ?? undefined, q.get("portfolio") === "1"));
+});

@@ -1,23 +1,18 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
-import { requireAdmin, sameOrigin } from "@/lib/auth";
 import { hashPassword, MIN_PASSWORD } from "@/lib/auth/password";
 import * as users from "@/lib/auth/users";
 import { allMemberships } from "@/lib/auth/groups";
 
 export const dynamic = "force-dynamic";
 
-const deny = () => NextResponse.json({ error: "Admins only" }, { status: 403 });
-
-export async function GET() {
-  if (!(await requireAdmin())) return deny();
+export const GET = route.admin(async () => {
   const groups = allMemberships();
   return NextResponse.json(users.listUsers().map((u) => ({ ...u, groups: groups.get(u.id) ?? [] })));
-}
+});
 
 /** Create a user. Without a password they can only sign in through LDAP/SSO/proxy (matched by email or username). */
-export async function POST(req: Request) {
-  const admin = await requireAdmin();
-  if (!admin || !sameOrigin(req)) return deny();
+export const POST = route.admin(async ({ req, user: admin }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, string | undefined>;
   const username = b.username?.trim() ?? "";
   if (!/^[a-zA-Z0-9._@-]{2,64}$/.test(username)) {
@@ -36,4 +31,4 @@ export async function POST(req: Request) {
   });
   users.audit(admin.username, "user-create", { username, role: user.role });
   return NextResponse.json(user, { status: 201 });
-}
+});

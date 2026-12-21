@@ -23,16 +23,12 @@ const cents = (v: unknown) => {
 };
 const currencyOf = (v: unknown) => (typeof v === "string" && /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : undefined);
 
-export async function GET() {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async () => {
   return NextResponse.json(await list());
-}
+});
 
 /** { name, kind?, currency?, opening? } */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   try {
     createAccount({ name: b.name, kind: b.kind, currency: currencyOf(b.currency) ?? loadConfig().settings.finance.currency, openingCents: cents(b.opening) });
@@ -40,12 +36,10 @@ export async function POST(req: Request) {
     return bad((e as Error).message);
   }
   return NextResponse.json(await list(), { status: 201 });
-}
+});
 
 /** { id, name?, kind?, currency?, opening?, archived? } */
-export async function PATCH(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const PATCH = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   try {
     updateAccount(Number(b.id), {
@@ -59,16 +53,14 @@ export async function PATCH(req: Request) {
     return bad((e as Error).message);
   }
   return NextResponse.json(await list());
-}
+});
 
 /** ?id= deletes an account without transactions. */
-export async function DELETE(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const DELETE = guard(async ({ req }) => {
   try {
     deleteAccount(Number(new URL(req.url).searchParams.get("id")));
   } catch (e) {
     return bad((e as Error).message);
   }
   return NextResponse.json(await list());
-}
+});

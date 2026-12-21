@@ -5,16 +5,12 @@ import { bad, guard } from "../_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async () => {
   return NextResponse.json(listShortcuts());
-}
+});
 
 /** { label, amount (negative = expense), currency?, category? }: a one-tap transaction. */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const amount = Number(b.amount);
   if (typeof b.label !== "string" || !b.label.trim()) return bad("Label required");
@@ -26,11 +22,9 @@ export async function POST(req: Request) {
     category: typeof b.category === "string" && b.category.trim() ? b.category.trim().slice(0, 60) : null,
   });
   return NextResponse.json(listShortcuts(), { status: 201 });
-}
+});
 
-export async function DELETE(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const DELETE = guard(async ({ req }) => {
   deleteShortcut(Number(new URL(req.url).searchParams.get("id")));
   return NextResponse.json(listShortcuts());
-}
+});

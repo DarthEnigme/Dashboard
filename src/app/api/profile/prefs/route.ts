@@ -1,6 +1,6 @@
+import { route } from "@/lib/auth/route";
 import { NextResponse } from "next/server";
 import { loadConfig } from "@/lib/config/load";
-import { requireUser, sameOrigin } from "@/lib/auth";
 import * as users from "@/lib/auth/users";
 import { userPrefsSchema, type UserPrefs } from "@/lib/config/schema";
 import { removeUpload } from "@/lib/uploads";
@@ -26,21 +26,16 @@ function defaults() {
 }
 
 /** Your own look, and the global one it falls back to. */
-export async function GET() {
-  const me = await requireUser();
-  if (!me) return err("Sign in first", 401);
+export const GET = route.user(async ({ user: me }) => {
   return NextResponse.json({ prefs: users.getPrefs(me.id), defaults: defaults() });
-}
+});
 
 /**
  * Change your own look: { theme?, mode?, accent?, cardStyle?, glow?, font?, language?, background?: { blur?, brightness? } }.
  * null puts a field back to the global setting; { reset: true } puts all of them back. The wallpaper
  * itself goes through /api/profile/background.
  */
-export async function PATCH(req: Request) {
-  const me = await requireUser();
-  if (!me) return err("Sign in first", 401);
-  if (!sameOrigin(req)) return err("Cross-site request refused", 403);
+export const PATCH = route.user(async ({ req, user: me }) => {
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   const current = users.getPrefs(me.id);
 
@@ -77,4 +72,4 @@ export async function PATCH(req: Request) {
   const prefs: UserPrefs = parsed.data;
   users.setPrefs(me.id, prefs);
   return NextResponse.json({ prefs, defaults: defaults() });
-}
+});

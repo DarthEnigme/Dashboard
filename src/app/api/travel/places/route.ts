@@ -5,18 +5,14 @@ import { bad, body, guard } from "../_shared";
 export const dynamic = "force-dynamic";
 
 /** { country, city?, lat?, lon?, status: visited|lived|want, first_date? }: adds or updates that place. */
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ req, user }) => {
   try {
-    return NextResponse.json(savePlace(g.user.id, await body(req)));
+    return NextResponse.json(savePlace(user.id, await body(req)));
   } catch (e) {
     return bad((e as Error).message);
   }
-}
+});
 
-export async function DELETE(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
-  return NextResponse.json(deletePlace(g.user.id, Number(new URL(req.url).searchParams.get("id"))));
-}
+export const DELETE = guard(async ({ req, user }) => {
+  return NextResponse.json(deletePlace(user.id, Number(new URL(req.url).searchParams.get("id"))));
+});

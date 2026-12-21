@@ -32,8 +32,8 @@ test.describe.serial("updates", () => {
     expect((await res.json()).error).toMatch(/isn't running in Docker/);
 
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    expect((await anon.request.get(`${APP}/api/update`)).status()).toBe(403);
-    expect((await anon.request.post(`${APP}/api/update/apply`, { data: {} })).status()).toBe(403);
+    expect((await anon.request.get(`${APP}/api/update`)).status()).toBe(401);
+    expect((await anon.request.post(`${APP}/api/update/apply`, { data: {} })).status()).toBe(401);
     await anon.close();
   });
 

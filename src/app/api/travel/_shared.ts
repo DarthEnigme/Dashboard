@@ -1,5 +1,5 @@
-import { guardFor } from "@/lib/api";
+import { route } from "@/lib/auth/route";
 
 export { bad, body } from "@/lib/api";
 
-export const guard = guardFor("travel", "the travel log");
+export const guard = route.permission("travel", "the travel log");

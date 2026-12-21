@@ -21,8 +21,7 @@ import { ALERT_CHANNEL_DEFS } from "@/lib/alertChannels";
 
 vi.mock("@/lib/auth", async (original) => ({
   ...(await original<typeof import("@/lib/auth")>()),
-  canEdit: async () => true,
-  viewer: async () => ({ user: undefined }),
+  viewer: async () => ({ user: { id: 1, username: "root", role: "admin" }, role: "admin", groups: [], permissions: [] }),
 }));
 const { POST: importPOST } = await import("@/app/api/config/import/route");
 

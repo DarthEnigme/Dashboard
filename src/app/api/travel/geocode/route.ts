@@ -21,9 +21,7 @@ interface OmResult {
 }
 
 /** ?q=lisbon: up to 8 places with country code and coordinates, biggest first. */
-export async function GET(req: Request) {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async ({ req }) => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 80);
   if (q.length < 2) return NextResponse.json([]);
   const lang = await getLocale();
@@ -39,4 +37,4 @@ export async function GET(req: Request) {
   } catch (e) {
     return NextResponse.json({ error: `Place search is unavailable: ${(e as Error).message}` }, { status: 502 });
   }
-}
+});

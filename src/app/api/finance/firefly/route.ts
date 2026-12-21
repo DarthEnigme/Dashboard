@@ -7,20 +7,16 @@ import { guard } from "../_shared";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const g = await guard();
-  if ("error" in g) return g.error;
+export const GET = guard(async () => {
   return NextResponse.json({ configured: !!loadConfig().settings.finance.fireflyService, lastSync: lastFireflySync() });
-}
+});
 
-export async function POST(req: Request) {
-  const g = await guard(req);
-  if ("error" in g) return g.error;
+export const POST = guard(async ({ user }) => {
   try {
     const result = await syncFirefly();
-    audit(g.user.username, "finance-sync-firefly", result);
+    audit(user.username, "finance-sync-firefly", result);
     return NextResponse.json({ ...result, lastSync: lastFireflySync() });
   } catch (e) {
     return NextResponse.json({ error: errorReason(e) }, { status: 502 });
   }
-}
+});
