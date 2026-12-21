@@ -42,7 +42,11 @@ export interface ClientGroup {
   services: ClientService[];
 }
 
-export type ClientSettings = Omit<Settings, "alerts" | "docker" | "auth">;
+/** Settings only admins get: maintenance notes and schedules, where backups go, how updates run. */
+const ADMIN_SETTINGS = ["maintenance", "backup", "updates"] as const;
+type AdminSetting = (typeof ADMIN_SETTINGS)[number];
+
+export type ClientSettings = Omit<Settings, "alerts" | "docker" | "auth" | AdminSetting> & Partial<Pick<Settings, AdminSetting>>;
 
 export interface ClientInfoWidget {
   type: string;
@@ -86,14 +90,20 @@ export function sanitize(cfg: LoadedConfig, canSee: (v: Visibility) => boolean =
   // The SEC contact is someone's e-mail: it stays on the server.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { secContact, ...stocks } = rest.stocks;
+  const admin = canSee("admins");
+  const settings: ClientSettings = { ...rest, stocks };
+  if (!admin) {
+    for (const k of ADMIN_SETTINGS) delete settings[k];
+    settings.finance = { ...settings.finance, fireflyService: undefined };
+  }
   return {
-    settings: { ...rest, stocks },
+    settings,
     bookmarks: cfg.bookmarks.filter((g) => canSee(g.visible ?? "public")),
     widgets: cfg.widgets
       .map((w, index) => ({ ...withoutSecrets(w), index }) as ClientInfoWidget)
       .filter((w) => canSee((w.visible as Visibility | undefined) ?? "public")),
     // Config errors can mention file contents: admins only.
-    errors: canSee("admins") ? cfg.errors : [],
+    errors: admin ? cfg.errors : [],
     services: cfg.services
       .map((g, gi) => ({
         g,
