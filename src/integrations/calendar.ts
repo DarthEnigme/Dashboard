@@ -26,21 +26,18 @@ export interface CalendarItem {
 
 const DAY = 86_400_000;
 
+const titleOf = (summary: unknown) => (typeof summary === "string" ? summary : ((summary as { val?: string } | undefined)?.val ?? "Untitled"));
+
 /** Events from ICS text between from and to, with recurring events expanded. */
 export function icsItems(text: string, from: Date, to: Date): CalendarItem[] {
   const out: CalendarItem[] = [];
   for (const ev of Object.values(ical.sync.parseICS(text))) {
     if (!ev || ev.type !== "VEVENT" || !ev.start) continue;
-    const title = typeof ev.summary === "string" ? ev.summary : ((ev.summary as { val?: string })?.val ?? "Untitled");
+    const title = titleOf(ev.summary);
     const allDay = (ev as { datetype?: string }).datetype === "date";
     if (ev.rrule) {
-      const exdates = new Set(Object.values(ev.exdate ?? {}).map((d) => new Date(d as Date).toISOString().slice(0, 10)));
-      for (const raw of ev.rrule.between(from, to, true)) {
-        // rrule hands back "floating" dates: the real instant shifted by the server's UTC offset on
-        // that day. Undo the shift (a no-op on UTC servers, e.g. in Docker).
-        const d = allDay ? raw : new Date(raw.getTime() + raw.getTimezoneOffset() * 60_000);
-        if (!exdates.has(d.toISOString().slice(0, 10))) out.push({ start: d, title, allDay });
-      }
+      // Excluded dates are left out, and an occurrence moved or renamed on its own shows as it is now.
+      for (const one of ical.expandRecurringEvent(ev, { from, to })) out.push({ start: new Date(one.start), title: titleOf(one.summary), allDay: one.isFullDay });
     } else if (ev.start >= from && ev.start < to) {
       out.push({ start: new Date(ev.start), title, allDay });
     }
