@@ -4,7 +4,7 @@ import { hasAlertChannel, notify } from "../alerts";
 import { CHECK_EVERY_MS, refreshStatus, savedStatus } from "./check";
 import { applyUpdate, ImageMissingError, preflight } from "./apply";
 
-/** The hourly job runs once per hour, so "in the window" means the window's hour. */
+/** The hourly job runs once in every hour of the clock (lib/jobs.ts), so "in the window" means the window's hour. */
 export function inWindow(window: string, now: Date): boolean {
   return now.getHours() === Number.parseInt(window.slice(0, 2), 10);
 }

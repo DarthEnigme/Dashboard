@@ -1,6 +1,8 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
-    const { startMonitor, onEvery, onHourly } = await import("./lib/monitor");
+    const { startMonitor } = await import("./lib/monitor");
+    const { onEvery, onHourly } = await import("./lib/jobs");
+    const { historyJob, metricsJob } = await import("./lib/retention");
     const { fireflyDailyJob } = await import("./lib/finance/firefly");
     const { budgetAlertJob } = await import("./lib/finance/budgets");
     const { recurringJob, subscriptionReminderJob } = await import("./lib/finance/recurring");
@@ -47,8 +49,10 @@ export async function register() {
       }
     }
 
-    onHourly(updateJob);
-    onHourly(backupJob);
+    onHourly(() => historyJob());
+    onHourly(() => metricsJob());
+    onHourly(() => updateJob());
+    onHourly(() => backupJob());
     onHourly(async () => reconcileModules());
     onHourly(async () => void pruneSessions());
     onHourly(async () => void pruneAudit());

@@ -3,7 +3,8 @@ import path from "node:path";
 import { CONFIG_DIR, loadConfig } from "./config/load";
 import { APPS, configFiles, type Settings } from "./config/schema";
 import { DATA_DIR, db, getAppMeta, setAppMeta } from "./db";
-import { hasAlertChannel, sendNotice } from "./alerts";
+import { hasAlertChannel, notify } from "./alerts";
+import { localDay } from "./day";
 import { vacuumInto } from "./snapshots";
 import { zipToFile } from "./zip";
 
@@ -115,7 +116,7 @@ export function backupPath(name: string): string | undefined {
 
 export const backupStatus = () => getAppMeta<BackupStatus>("backup.last");
 
-/** Back up now and remember the outcome (shown in Settings); failures go to the alert channels. */
+/** Back up now and remember the outcome (shown in Settings); failures go to the alert channels, at most once a day. */
 export async function runBackup(by: string, now = new Date()): Promise<BackupStatus> {
   let status: BackupStatus;
   try {
@@ -125,19 +126,24 @@ export async function runBackup(by: string, now = new Date()): Promise<BackupSta
     status = { at: now.toISOString(), ok: false, error: (e as Error).message, by };
     console.error("[dashboard] backup failed:", e);
     const { alerts } = loadConfig().settings;
-    if (hasAlertChannel(alerts)) await sendNotice(alerts, { kind: "backup", level: "error", message: `Backup failed: ${status.error}`, error: status.error });
+    const today = localDay(now);
+    if (hasAlertChannel(alerts) && getAppMeta<string>("backup.alertDay") !== today && (await notify(alerts, { kind: "backup", level: "error", message: `Backup failed: ${status.error}`, error: status.error }))) {
+      setAppMeta("backup.alertDay", today);
+    }
   }
   setAppMeta("backup.last", status);
   return status;
 }
 
-/** Hourly: once a day, in the configured hour. */
+/** Hourly: once a day, in the configured hour or, when Dashboard was off or the backup failed then, as soon after as it can. */
 export async function backupJob(now = new Date()) {
   const cfg = loadConfig().settings.backup;
   if (!cfg.enabled) return;
-  if (now.getHours() !== Number.parseInt(cfg.time.slice(0, 2), 10)) return;
-  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  if (getAppMeta<string>("backup.day") === today) return;
-  setAppMeta("backup.day", today);
-  await runBackup("nightly", now);
+  const hour = Number.parseInt(cfg.time.slice(0, 2), 10);
+  const today = localDay(now);
+  const last = getAppMeta<string>("backup.day");
+  if (now.getHours() < hour || last === today) return;
+  // A new install has missed nothing: its first backup comes the next night.
+  if (last === undefined && now.getHours() > hour) return setAppMeta("backup.day", today);
+  if ((await runBackup("nightly", now)).ok) setAppMeta("backup.day", today);
 }

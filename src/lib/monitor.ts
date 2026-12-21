@@ -1,6 +1,6 @@
 import { getConfig } from "./config";
 import { serviceIds } from "./config/slug";
-import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, pingsBetween, pruneHistory, setAppMeta, unrolledHours, upsertHour } from "./db";
+import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, setAppMeta } from "./db";
 import { checkSpec, type CertInfo, type PingResult } from "./checks";
 import { runCheck } from "./checks/run";
 import { alertDecision, configuredChannels, evaluate, hasAlertChannel, notify, sendAlert, undelivered, type AlertState } from "./alerts";
@@ -8,23 +8,16 @@ import { listMaintenance, listMutes, mutedNow, quietNow, type Maintenance, type 
 import type { Service, Settings } from "./config/schema";
 import { fetchWidget } from "./widgets";
 import { describeRule, evaluateThreshold, numericValue, widgetExtras, type BreachState } from "./thresholds";
-import { insertMetrics, pruneMetrics, rollupMetrics } from "./metrics";
-import { RAW_RETENTION, rollupHour } from "./history";
+import { insertMetrics } from "./metrics";
 import { count, dropLabel, gauge } from "./stats";
 import { localDay } from "@/lib/day";
 
 const CONCURRENCY = 8;
-const HOUR = 3_600_000;
 
 interface MonitorState {
   timer?: NodeJS.Timeout;
   /** Outage state per service id (also drives incidents). */
   outages: Map<string, AlertState>;
-  lastMaintenance: number;
-  /** Extra jobs run hourly (e.g. finance sync), registered by other modules. */
-  hourly: (() => Promise<void>)[];
-  /** Jobs with their own interval (read each pass, so a settings change applies at once). */
-  periodic: { every: () => number; last: number; job: () => Promise<void> }[];
   /** Latest certificate seen per service id (HTTPS checks). */
   certs: Map<string, CertInfo>;
   lastMetrics: number;
@@ -124,14 +117,6 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<v
   await Promise.all(workers);
 }
 
-/** Roll every finished hour of raw pings into pings_hourly. */
-export function rollup(now = Date.now()) {
-  const currentHour = Math.floor(now / HOUR) * HOUR;
-  for (const { service_id, hour } of unrolledHours(currentHour)) {
-    upsertHour({ service_id, hour, ...rollupHour(pingsBetween(service_id, hour, hour + HOUR)) });
-  }
-}
-
 /**
  * Forget services that are gone from the config (deleted, renamed, or no longer checked): their
  * open outage is closed, since nothing would ever see them come back.
@@ -207,28 +192,6 @@ async function tick(state: MonitorState): Promise<number> {
   });
   await metrics;
 
-  if (Date.now() - state.lastMaintenance > HOUR) {
-    state.lastMaintenance = Date.now();
-    const keep = Date.now() - settings.history.retentionDays * 24 * HOUR;
-    // Each step on its own: one failing must not skip the others, nor the hourly jobs after them.
-    for (const [what, step] of [
-      ["history", () => (rollup(), pruneHistory(Date.now() - RAW_RETENTION, keep))],
-      ["metrics", () => (rollupMetrics(), pruneMetrics(Date.now() - RAW_RETENTION, keep))],
-    ] as const) {
-      try {
-        step();
-      } catch (e) {
-        console.error(`[dashboard] ${what} maintenance failed:`, e);
-      }
-    }
-    // The jobs don't depend on each other: a slow sync shouldn't hold back the rest.
-    await Promise.all(state.hourly.map((job) => job().catch((e) => console.error("[dashboard] hourly job failed:", e))));
-  }
-  for (const p of state.periodic ?? []) {
-    if (Date.now() - p.last < p.every()) continue;
-    p.last = Date.now();
-    await p.job().catch((e) => console.error("[dashboard] periodic job failed:", e));
-  }
   gauge("dashboard_monitor_pass_duration_ms", {}, Date.now() - started);
   gauge("dashboard_monitor_last_pass_timestamp_seconds", {}, Math.round(Date.now() / 1000));
   dropLabel("service", new Set(ids.flat()));
@@ -236,23 +199,10 @@ async function tick(state: MonitorState): Promise<number> {
   return Math.max(1000, settings.pingInterval * 1000 - (Date.now() - started));
 }
 
-/** Register a job for the monitor's hourly maintenance pass. */
-export function onHourly(job: () => Promise<void>) {
-  startMonitor();
-  g.__dashboardMonitor!.hourly.push(job);
-}
-
-/** Register a job run every `every()` milliseconds (checked on each monitor pass, so no finer than the ping interval). */
-export function onEvery(every: () => number, job: () => Promise<void>) {
-  startMonitor();
-  // A monitor started by older code (dev reloads) has no list yet.
-  (g.__dashboardMonitor!.periodic ??= []).push({ every, last: 0, job });
-}
-
 /** Ping every service on the configured interval, store results, track incidents and fire alerts. Idempotent. */
 export function startMonitor() {
   if (g.__dashboardMonitor) return;
-  const state: MonitorState = { outages: new Map(), lastMaintenance: 0, hourly: [], periodic: [], certs: new Map(), lastMetrics: 0, breaches: new Map() };
+  const state: MonitorState = { outages: new Map(), certs: new Map(), lastMetrics: 0, breaches: new Map() };
   g.__dashboardMonitor = state;
   // Outages that were open when the server stopped stay open until the service is seen up again.
   try {
