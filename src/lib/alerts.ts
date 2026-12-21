@@ -54,6 +54,9 @@ export function alertDecision(prev: AlertState, next: AlertState, event: AlertEv
   return { state: next };
 }
 
+/** The state after a DOWN alert no channel took: still to be announced, so the next failed check sends it again (and UP says nothing until then). */
+export const undelivered = (state: AlertState): AlertState => ({ ...state, suppressed: true });
+
 export interface AlertPayload {
   service: string;
   status: "down" | "up" | "test";

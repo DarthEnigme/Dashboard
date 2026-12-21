@@ -3,7 +3,7 @@ import { serviceIds } from "./config/slug";
 import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, pingsBetween, pruneHistory, setAppMeta, unrolledHours, upsertHour } from "./db";
 import { checkSpec, type CertInfo, type PingResult } from "./checks";
 import { runCheck } from "./checks/run";
-import { alertDecision, evaluate, hasAlertChannel, notify, sendAlert, type AlertState } from "./alerts";
+import { alertDecision, configuredChannels, evaluate, hasAlertChannel, notify, sendAlert, undelivered, type AlertState } from "./alerts";
 import { listMaintenance, listMutes, mutedNow, quietNow, type Maintenance, type Mutes } from "./maintenance";
 import type { Service, Settings } from "./config/schema";
 import { fetchWidget } from "./widgets";
@@ -157,7 +157,8 @@ async function tick(state: MonitorState): Promise<number> {
       .filter((t): t is typeof t & { check: NonNullable<typeof t.check> } => !!t.check),
   );
   const alertsOn = hasAlertChannel(settings.alerts);
-  dropStale(state, new Set(targets.map((t) => t.id)), new Set(ids.flat()));
+  // With a broken file or an unreachable Docker host, services are missing, not gone: their outages stay open.
+  if (!cfg.errors.length) dropStale(state, new Set(targets.map((t) => t.id)), new Set(ids.flat()));
   const mutes = listMutes();
   const oneoffs = listMaintenance();
 
@@ -201,6 +202,8 @@ async function tick(state: MonitorState): Promise<number> {
       httpStatus: r.error ? undefined : r.status,
     });
     if (errors.length) console.warn(`[dashboard] alert for ${service.name} failed: ${errors.join("; ")}`);
+    // Often the outage itself (the internet is down) is why nothing got out.
+    if (send === "down" && errors.length >= configuredChannels(settings.alerts).length) state.outages.set(id, undelivered(next));
   });
   await metrics;
 
