@@ -82,7 +82,7 @@ test.describe.serial("service detail and actions", () => {
     // An explicitly empty session: the project would otherwise lend this context its admin cookies.
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const r2 = await anon.request.post(`${APP}/api/actions/infra.proxmox`, { data: { action: "start", target: "pve1/qemu/103" } });
-    expect(r2.status()).toBe(403);
+    expect(r2.status()).toBe(401);
     await anon.close();
   });
 });

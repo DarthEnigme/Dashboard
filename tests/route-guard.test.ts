@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PERMISSIONS } from "@/lib/config/schema";
 import type { Viewer } from "@/lib/auth";
 
@@ -29,6 +29,9 @@ const CHANGES = ["POST", "PUT", "PATCH", "DELETE"];
 const request = (method: string, origin?: string) =>
   new Request("http://dash.local/api/x", { method, headers: { host: "dash.local", ...(origin && { origin }) }, body: method === "DELETE" || method === "GET" ? undefined : "{}" });
 const ctx = { params: Promise.resolve({ id: "1", name: "x", kind: "logos", symbol: "X" }) };
+
+// Loading them pulls in every integration: slow on a busy machine, so not on a test's clock.
+beforeAll(async () => void (await Promise.all(routes.map((r) => r.load()))));
 
 beforeEach(() => {
   who = ANON;
