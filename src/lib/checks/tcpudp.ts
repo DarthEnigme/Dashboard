@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { msg } from "@/i18n";
-import { defineCheck } from "./define";
+import { defineCheck, timing } from "./define";
 
 export const tcpudp = defineCheck({
   type: "tcpudp",
   label: msg("TCP + UDP port"),
   schema: z.object({
     type: z.literal("tcpudp"),
+    ...timing,
     host: z.string().min(1),
     /** Checked over TCP and over UDP: up only when both answer. */
     port: z.coerce.number().int().min(1).max(65535),

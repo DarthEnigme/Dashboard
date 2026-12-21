@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { msg } from "@/i18n";
-import { defineCheck } from "./define";
+import { defineCheck, timing } from "./define";
 
 export const dns = defineCheck({
   type: "dns",
   label: msg("DNS lookup"),
   schema: z.object({
     type: z.literal("dns"),
+    ...timing,
     /** Name to resolve. */
     host: z.string().min(1),
     /** DNS server to ask (default: the system resolver), e.g. 10.0.0.53 or 10.0.0.53:5353. */

@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { msg } from "@/i18n";
-import { defineCheck } from "./define";
+import { defineCheck, timing } from "./define";
 
 export const udp = defineCheck({
   type: "udp",
   label: msg("UDP port"),
   schema: z.object({
     type: z.literal("udp"),
+    ...timing,
     host: z.string().min(1),
     port: z.coerce.number().int().min(1).max(65535),
     /** What to send: text, or bytes as hex ("0x…"). Default: one zero byte. Up = any reply. */

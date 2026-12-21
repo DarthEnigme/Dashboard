@@ -4,7 +4,7 @@ import { serviceIds } from "@/lib/config/slug";
 import { serviceVisibility } from "@/lib/config/sanitize";
 import { seeFilter } from "@/lib/auth";
 import { cached } from "@/lib/cache";
-import { checkSpec, describeCheck, type PingResult } from "@/lib/checks";
+import { checkSpec, describeCheck, freshFor, type PingResult } from "@/lib/checks";
 import { runCheck } from "@/lib/checks/run";
 import { bucketsSince, latestPings } from "@/lib/history/store";
 import type { Bucket } from "@/lib/history";
@@ -39,9 +39,9 @@ export async function GET() {
   const see = await seeFilter();
   const { settings } = cfg;
   const ids = serviceIds(cfg.services);
-  const maxAge = settings.pingInterval * 2000;
   const now = Date.now();
-  const latest = latestPings(now - maxAge);
+  const freshest = cfg.services.flatMap((g) => g.services.map(checkSpec)).map((c) => (c ? freshFor(c, settings) : 0));
+  const latest = latestPings(now - Math.max(0, ...freshest));
   const { from, rows } = await history();
   const mutes = listMutes(now);
   const oneoffs = listMaintenance(now);
@@ -54,8 +54,8 @@ export async function GET() {
         if (!check || !serviceVisibility(g, s).every(see)) return;
         const id = ids[gi][si];
         const row = latest.get(id);
-        // The monitor stores a result every ping interval; before its first pass, check now.
-        const r: PingResult = row
+        // The monitor stores a result at every check; before the first, check now.
+        const r: PingResult = row && now - row.ts < freshFor(check, settings)
           ? { up: !!row.up, status: row.status ?? undefined, latencyMs: row.latency_ms ?? undefined, at: row.ts }
           : await cached(`ping|${id}|${describeCheck(check)}`, 5000, () => runCheck(check));
         const cert = r.cert ?? certFor(id);

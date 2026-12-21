@@ -32,6 +32,8 @@ export function jsonAt(data: unknown, path: string): unknown {
 }
 
 const DAY = 86_400_000;
+/** How long a check waits for an answer. */
+const timeoutOf = (c: CheckSpec, seconds = 5) => (c.timeout ?? seconds) * 1000;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /** The certificate a TLS server presents (no verification: we only want its dates). Fails when there is none to read. */
@@ -63,7 +65,7 @@ async function checkHttp(c: Extract<CheckSpec, { type: "http" }>): Promise<PingR
   const start = performance.now();
   const at = Date.now();
   const needBody = !!(c.keyword || c.jsonPath);
-  const request = (method: string) => http(url, { method, insecure: c.insecure, timeoutMs: 5000, redirect: "manual", maxBytes: 1_000_000, truncate: true });
+  const request = (method: string) => http(url, { method, insecure: c.insecure, timeoutMs: timeoutOf(c), redirect: "manual", maxBytes: 1_000_000, truncate: true });
   try {
     let res = await request(needBody ? "GET" : (c.method ?? "HEAD"));
     if (!needBody && (res.status === 405 || res.status === 501)) {
@@ -114,7 +116,7 @@ function checkTcp(c: Extract<CheckSpec, { type: "tcp" }>): Promise<PingResult> {
   const start = performance.now();
   const at = Date.now();
   return new Promise((resolve) => {
-    const socket = net.connect({ host: c.host, port: c.port, timeout: 5000 });
+    const socket = net.connect({ host: c.host, port: c.port, timeout: timeoutOf(c) });
     socket.once("connect", () => {
       socket.destroy();
       resolve({ up: true, latencyMs: Math.round(performance.now() - start), at });
@@ -148,7 +150,7 @@ function checkUdp(c: Extract<CheckSpec, { type: "udp" }>): Promise<PingResult> {
       socket.close();
       resolve(r);
     };
-    const timer = setTimeout(() => finish({ up: false, error: "no reply", at }), 5000);
+    const timer = setTimeout(() => finish({ up: false, error: "no reply", at }), timeoutOf(c));
     socket.on("message", (msg) => {
       if (c.expect && !msg.toString("latin1").includes(c.expect)) return finish({ up: false, error: "reply without the expected text", at });
       finish({ up: true, latencyMs: Math.max(1, Math.round(performance.now() - start)), at });
@@ -163,8 +165,8 @@ function checkUdp(c: Extract<CheckSpec, { type: "udp" }>): Promise<PingResult> {
 async function checkTcpUdp(c: Extract<CheckSpec, { type: "tcpudp" }>): Promise<PingResult> {
   const at = Date.now();
   const [tcp, udp] = await Promise.all([
-    checkTcp({ type: "tcp", host: c.host, port: c.port }),
-    checkUdp({ type: "udp", host: c.host, port: c.udpPort ?? c.port, payload: c.payload, expect: c.expect }),
+    checkTcp({ type: "tcp", host: c.host, port: c.port, timeout: c.timeout }),
+    checkUdp({ type: "udp", host: c.host, port: c.udpPort ?? c.port, payload: c.payload, expect: c.expect, timeout: c.timeout }),
   ]);
   if (tcp.up && udp.up) return { up: true, latencyMs: Math.max(tcp.latencyMs ?? 0, udp.latencyMs ?? 0), at };
   const failed = [!tcp.up && `tcp: ${tcp.error ?? "no reply"}`, !udp.up && `udp: ${udp.error ?? "no reply"}`].filter(Boolean);
@@ -174,7 +176,7 @@ async function checkTcpUdp(c: Extract<CheckSpec, { type: "tcpudp" }>): Promise<P
 async function checkMinecraft(c: Extract<CheckSpec, { type: "minecraft" }>): Promise<PingResult> {
   const at = Date.now();
   try {
-    const s = await mcStatus(c.edition, c.host, c.port);
+    const s = await mcStatus(c.edition, c.host, c.port, timeoutOf(c));
     return { up: true, latencyMs: Math.max(1, s.latencyMs), at };
   } catch (e) {
     return { up: false, error: errCode(e), at };
@@ -191,10 +193,11 @@ function checkIcmp(c: Extract<CheckSpec, { type: "icmp" }>): Promise<PingResult>
   const at = Date.now();
   // A leading "-" would be read by ping as an option.
   if (!/^[\w.:-]+$/.test(c.host) || c.host.startsWith("-")) return Promise.resolve({ up: false, error: "invalid host", at });
-  const args = process.platform === "win32" ? ["-n", "1", "-w", "3000", c.host] : ["-c", "1", "-W", "3", c.host];
+  const wait = timeoutOf(c, 3);
+  const args = process.platform === "win32" ? ["-n", "1", "-w", String(wait), c.host] : ["-c", "1", "-W", String(wait / 1000), c.host];
   return new Promise((resolve) => {
     let out = "";
-    const p = spawn("ping", args, { timeout: 6000 });
+    const p = spawn("ping", args, { timeout: wait + 3000 });
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (out += d));
     p.on("error", (e) => resolve({ up: false, error: errCode(e) === "ENOENT" ? "ping command not available" : errCode(e), at }));
@@ -210,7 +213,7 @@ function checkIcmp(c: Extract<CheckSpec, { type: "icmp" }>): Promise<PingResult>
 async function checkDns(c: Extract<CheckSpec, { type: "dns" }>): Promise<PingResult> {
   const at = Date.now();
   const start = performance.now();
-  const r = new dns.promises.Resolver({ timeout: 4000, tries: 1 });
+  const r = new dns.promises.Resolver({ timeout: timeoutOf(c, 4), tries: 1 });
   if (c.server) {
     const [host, port] = c.server.includes("]") || (c.server.match(/:/g) ?? []).length > 1 ? [c.server, ""] : c.server.split(":");
     r.setServers([port ? `${host}:${port}` : host]);
@@ -234,7 +237,9 @@ async function checkSnmp(c: Extract<CheckSpec, { type: "snmp" }>): Promise<PingR
   const at = Date.now();
   const start = performance.now();
   try {
-    const [vb] = await snmpGet({ host: c.host, port: c.port, community: c.community, version: c.version }, [c.oid]);
+    // An unanswered question is asked once more: each gets half the time.
+    const timeoutMs = timeoutOf(c, 6) / 2;
+    const [vb] = await snmpGet({ host: c.host, port: c.port, community: c.community, version: c.version, timeoutMs }, [c.oid]);
     const latencyMs = Math.max(1, Math.round(performance.now() - start));
     if (vb?.value === null || vb?.value === undefined) return { up: false, latencyMs, at, error: `no value for ${c.oid}` };
     return { up: true, latencyMs, at, detail: String(vb.value) };

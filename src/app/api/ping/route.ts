@@ -4,7 +4,7 @@ import { seeFilter } from "@/lib/auth";
 import { loadConfig } from "@/lib/config/load";
 import { cached } from "@/lib/cache";
 import { latestPing } from "@/lib/history/store";
-import { checkSpec, describeCheck, type PingResult } from "@/lib/checks";
+import { checkSpec, describeCheck, freshFor, type PingResult } from "@/lib/checks";
 import { runCheck } from "@/lib/checks/run";
 import { certFor } from "@/lib/monitor";
 import { listMaintenance, listMutes, quietNow } from "@/lib/maintenance";
@@ -24,11 +24,10 @@ export async function GET(req: Request) {
     return { ...r, cert, certWarn: !!(cert && days && cert.daysLeft <= days), muted: !!q.muted, maintenance: !!q.maintenance };
   };
 
-  // The background monitor stores a result every ping interval; use it while it's fresh.
-  const maxAge = settings.pingInterval * 2000;
+  // The background monitor stores a result at every check; use it while it's fresh.
   try {
     const row = latestPing(id);
-    if (row && Date.now() - row.ts < maxAge) {
+    if (row && Date.now() - row.ts < freshFor(check, settings)) {
       return NextResponse.json(
         withCert({
           up: !!row.up,

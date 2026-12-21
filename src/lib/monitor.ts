@@ -2,7 +2,7 @@ import { getConfig } from "./config";
 import { serviceIds } from "./config/slug";
 import { getAppMeta, setAppMeta } from "./db";
 import { closeIncident, insertPing, openIncident, openIncidents } from "./history/store";
-import { checkSpec, type CertInfo, type PingResult } from "./checks";
+import { checkEvery, checkSpec, type CertInfo, type CheckSpec, type PingResult } from "./checks";
 import { runCheck } from "./checks/run";
 import { alertDecision, configuredChannels, evaluate, hasAlertChannel, notify, sendAlert, undelivered, type AlertState } from "./alerts";
 import { listMaintenance, listMutes, mutedNow, quietNow, type Maintenance, type Mutes } from "./maintenance";
@@ -15,8 +15,21 @@ import { localDay } from "@/lib/day";
 
 const CONCURRENCY = 8;
 
+interface Target {
+  id: string;
+  service: Service;
+  check: CheckSpec;
+}
+
 interface MonitorState {
   timer?: NodeJS.Timeout;
+  /** When each service's latest check started (ms), and the services whose check hasn't finished. */
+  started: Map<string, number>;
+  running: Set<string>;
+  /** Runs a check when fewer than CONCURRENCY are under way. */
+  slot: ReturnType<typeof limiter>;
+  /** Widgets being read: a slow reading isn't started twice. */
+  recording?: Promise<void>;
   /** Outage state per service id (also drives incidents). */
   outages: Map<string, AlertState>;
   /** Latest certificate seen per service id (HTTPS checks). */
@@ -110,6 +123,23 @@ async function certNotice(settings: Settings, id: string, service: Service, cert
 
 const g = globalThis as typeof globalThis & { __dashboardMonitor?: MonitorState };
 
+/** At most `n` at once; the rest wait in line. */
+function limiter(n: number) {
+  const waiting: (() => void)[] = [];
+  let free = n;
+  return async (fn: () => Promise<void>) => {
+    if (free > 0) free--;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+      await fn();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free++;
+    }
+  };
+}
+
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
   let i = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -122,25 +152,36 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<v
  * Forget services that are gone from the config (deleted, renamed, or no longer checked): their
  * open outage is closed, since nothing would ever see them come back.
  */
-export function dropStale(state: Pick<MonitorState, "outages" | "certs" | "breaches">, checked: Set<string>, all: Set<string>, now = Date.now()) {
+export function dropStale(state: Pick<MonitorState, "outages" | "certs" | "breaches"> & Partial<Pick<MonitorState, "started">>, checked: Set<string>, all: Set<string>, now = Date.now()) {
   for (const [id, outage] of state.outages) {
     if (checked.has(id)) continue;
     if (outage.down) closeIncident(id, now);
     state.outages.delete(id);
   }
+  for (const id of state.started?.keys() ?? []) if (!checked.has(id)) state.started!.delete(id);
   for (const id of state.certs.keys()) if (!checked.has(id)) state.certs.delete(id);
   for (const key of state.breaches.keys()) if (!all.has(key.slice(0, key.indexOf("|")))) state.breaches.delete(key);
 }
 
-async function tick(state: MonitorState): Promise<number> {
+export const newState = (): MonitorState => ({ outages: new Map(), certs: new Map(), lastMetrics: 0, breaches: new Map(), started: new Map(), running: new Set(), slot: limiter(CONCURRENCY) });
+
+/** Timers may fire a moment early; without this, a check would then wait for the pass after. */
+const EARLY = 500;
+
+/**
+ * Start every check that is due. `next`: ms until another is. `done`: when the ones started have
+ * finished; the monitor doesn't wait for it, so a service slow to answer holds up no other.
+ */
+export async function pass(state: MonitorState): Promise<{ next: number; done: Promise<void> }> {
   const started = Date.now();
   const cfg = await getConfig();
   const { settings } = cfg;
   const ids = serviceIds(cfg.services);
-  const targets = cfg.services.flatMap((grp, gi) =>
-    grp.services
-      .map((s, si) => ({ id: ids[gi][si], service: s, check: checkSpec(s) }))
-      .filter((t): t is typeof t & { check: NonNullable<typeof t.check> } => !!t.check),
+  const targets: Target[] = cfg.services.flatMap((grp, gi) =>
+    grp.services.flatMap((service, si) => {
+      const check = checkSpec(service);
+      return check ? [{ id: ids[gi][si], service, check }] : [];
+    }),
   );
   const alertsOn = hasAlertChannel(settings.alerts);
   // With a broken file or an unreachable Docker host, services are missing, not gone: their outages stay open.
@@ -149,14 +190,15 @@ async function tick(state: MonitorState): Promise<number> {
   const oneoffs = listMaintenance();
 
   // Alongside the checks, so a slow widget doesn't hold them up.
-  let metrics: Promise<void> | undefined;
-  if (Date.now() - state.lastMetrics >= settings.metricsInterval * 1000 - 1000) {
+  if (!state.recording && Date.now() - state.lastMetrics >= settings.metricsInterval * 1000 - 1000) {
     state.lastMetrics = Date.now();
     const widgets = cfg.services.flatMap((grp, gi) => grp.services.map((s, si) => ({ id: ids[gi][si], service: s }))).filter((t) => t.service.widget);
-    metrics = recordMetrics(state, widgets, settings, mutes, oneoffs).catch((e) => console.error("[dashboard] recording metrics failed:", e));
+    state.recording = recordMetrics(state, widgets, settings, mutes, oneoffs)
+      .catch((e) => console.error("[dashboard] recording metrics failed:", e))
+      .finally(() => (state.recording = undefined));
   }
 
-  await mapLimit(targets, CONCURRENCY, async ({ id, service, check }) => {
+  const run = async ({ id, service, check }: Target) => {
     const r = await runCheck(check);
     const now = r.at ?? Date.now();
     const { maintenance, held } = quietNow(settings.maintenance, mutes, oneoffs, id, new Date(now));
@@ -169,7 +211,7 @@ async function tick(state: MonitorState): Promise<number> {
 
     // Outages are always recorded as incidents; alerts are only sent when a channel is configured.
     const prev = state.outages.get(id) ?? { failures: 0, down: false };
-    const { state: evaluated, event } = evaluate(prev, r.up, settings.alerts.threshold, now);
+    const { state: evaluated, event } = evaluate(prev, r.up, check.threshold ?? settings.alerts.threshold, now);
     // Muted or in maintenance: the alert is held back. Only maintenance makes the outage planned.
     const { state: next, send } = alertDecision(prev, evaluated, event, held);
     state.outages.set(id, next);
@@ -190,20 +232,36 @@ async function tick(state: MonitorState): Promise<number> {
     if (errors.length) console.warn(`[dashboard] alert for ${service.name} failed: ${errors.join("; ")}`);
     // Often the outage itself (the internet is down) is why nothing got out.
     if (send === "down" && errors.length >= configuredChannels(settings.alerts).length) state.outages.set(id, undelivered(next));
-  });
-  await metrics;
+  };
 
-  gauge("dashboard_monitor_pass_duration_ms", {}, Date.now() - started);
+  const dueIn = (t: Target) => (state.started.get(t.id) ?? 0) + checkEvery(t.check, settings) - started;
+  const due = targets.filter((t) => !state.running.has(t.id) && dueIn(t) <= EARLY);
+  for (const t of due) {
+    state.started.set(t.id, started);
+    state.running.add(t.id);
+  }
+  const done = Promise.all(
+    due.map((t) =>
+      state
+        .slot(() => run(t))
+        .catch((e) => console.error(`[dashboard] checking ${t.service.name} failed:`, e))
+        .finally(() => state.running.delete(t.id)),
+    ),
+  ).then(() => {
+    if (due.length) gauge("dashboard_monitor_pass_duration_ms", {}, Date.now() - started);
+  });
+
   gauge("dashboard_monitor_last_pass_timestamp_seconds", {}, Math.round(Date.now() / 1000));
   dropLabel("service", new Set(ids.flat()));
-  // Checks start every pingInterval, however long this pass took.
-  return Math.max(1000, settings.pingInterval * 1000 - (Date.now() - started));
+  // No later than the general interval, so a changed config is picked up.
+  const next = Math.min(settings.pingInterval * 1000, ...targets.map(dueIn)) - (Date.now() - started);
+  return { next: Math.max(1000, next), done };
 }
 
 /** Ping every service on the configured interval, store results, track incidents and fire alerts. Idempotent. */
 export function startMonitor() {
   if (g.__dashboardMonitor) return;
-  const state: MonitorState = { outages: new Map(), certs: new Map(), lastMetrics: 0, breaches: new Map() };
+  const state = newState();
   g.__dashboardMonitor = state;
   // Outages that were open when the server stopped stay open until the service is seen up again.
   try {
@@ -216,7 +274,7 @@ export function startMonitor() {
   const loop = async () => {
     let delay = 30_000;
     try {
-      delay = await tick(state);
+      delay = (await pass(state)).next;
     } catch (e) {
       console.error("[dashboard] monitor tick failed:", e);
     }

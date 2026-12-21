@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { msg } from "@/i18n";
-import { defineCheck } from "./define";
+import { defineCheck, timing } from "./define";
 
 export const http = defineCheck({
   type: "http",
   label: msg("HTTP (advanced)"),
   schema: z.object({
     type: z.literal("http"),
+    ...timing,
     /** Defaults to the service link. */
     url: z.string().optional(),
     method: z.enum(["HEAD", "GET"]).optional(),

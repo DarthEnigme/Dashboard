@@ -34,6 +34,12 @@ export const getCheck = (type: string): CheckDefinition | undefined => byType.ge
 /** Stable text for cache keys and the editor ("tcp 10.0.0.5:22"). */
 export const describeCheck = (c: CheckSpec): string => byType.get(c.type)!.describe(c);
 
+/** Milliseconds between two checks of a service: its own `interval`, else the general one. */
+export const checkEvery = (c: CheckSpec, settings: { pingInterval: number }): number => (c.interval ?? settings.pingInterval) * 1000;
+
+/** How long a stored result stands for the service's present state: two checks' time, and the wait for an answer. */
+export const freshFor = (c: CheckSpec, settings: { pingInterval: number }): number => 2 * checkEvery(c, settings) + (c.timeout ?? 0) * 1000;
+
 export interface CertInfo {
   /** ISO date the certificate stops being valid. */
   expires: string;

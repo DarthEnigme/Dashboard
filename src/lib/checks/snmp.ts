@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { msg } from "@/i18n";
-import { defineCheck } from "./define";
+import { defineCheck, timing } from "./define";
 
 export const snmp = defineCheck({
   type: "snmp",
   label: msg("SNMP"),
   schema: z.object({
     type: z.literal("snmp"),
+    ...timing,
     host: z.string().min(1),
     port: z.coerce.number().int().default(161),
     community: z.string().default("public"),

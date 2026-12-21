@@ -599,6 +599,18 @@ ping: { type: dns, host: nas.home.arpa, server: 10.0.0.53, record: A, expect: 10
 ping: { type: snmp, host: 10.0.0.2, community: public, oid: 1.3.6.1.2.1.1.3.0 }   # any value back = up
 ```
 
+**How often, how long, how many:** every typed check also takes these three. Without them, a service follows the general settings.
+
+```yaml
+ping: { type: http, interval: 10, timeout: 10, threshold: 4 }
+```
+
+- `interval`: seconds between checks, 5 to 3600 (default: `pingInterval`).
+- `timeout`: seconds to wait for an answer, 1 to 60 (default: 5; DNS 4, ICMP 3, SNMP 6).
+- `threshold`: failed checks in a row before it counts as down and the DOWN alert goes out (default: `alerts.threshold`).
+
+`ping: true` becomes `ping: { type: http }` to use them. A service that is slow to answer doesn't delay the checks of others.
+
 **TCP + UDP:** for services that need both (DNS, game servers, VPNs with a TCP fallback). It is up only when the TCP port accepts a connection and the UDP port replies; the failure says which one didn't (`udp: no reply`). `payload` and `expect` work as for a UDP check, and `udpPort` sets a different UDP port.
 
 **UDP:** there is no handshake, so a UDP check sends `payload` (text, or bytes as `0x…` hex; default one zero byte) and is up when anything answers (and the answer contains `expect`, if set). A closed port usually reports `ECONNREFUSED`. Many services only answer their own protocol: WireGuard, for one, stays silent to strangers, so watch it through the `wireguard` widget or a TCP check on its web UI instead. To reach services behind a WireGuard VPN, see "Reaching services through WireGuard".
