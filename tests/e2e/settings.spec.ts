@@ -4,6 +4,7 @@ import { APP, readConfig, setSetting, shot, writeConfig } from "./helpers";
 
 test.describe.serial("settings page", () => {
   test.afterAll(() => {
+    setSetting("title", "Homelab");
     setSetting("theme", "dark");
     setSetting("accent", '"#8b5cf6"');
   });
