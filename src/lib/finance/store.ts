@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { freeSlot, type CategoryInfo, type Txn } from "./aggregate";
 import { categorize, listRules, uncategorizedMatches, type Rule } from "./rules";
 
@@ -108,15 +108,10 @@ export function addTransaction(input: NewTransaction, rules?: Rule[]): "added" |
 
 export function importTransactions(list: NewTransaction[]): { added: number; skipped: number } {
   let added = 0;
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     const rules = listRules();
     for (const t of list) if (addTransaction(t, rules) === "added") added++;
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
   return { added, skipped: list.length - added };
 }
 
@@ -143,14 +138,9 @@ export function deleteTransaction(id: number) {
 /** Fill the category of uncategorised transactions from the rules; returns how many changed. */
 export function applyRules(): number {
   const matches = uncategorizedMatches();
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     for (const m of matches) db().prepare("UPDATE fin_transactions SET category = ? WHERE id = ?").run(ensureCategory(m.category), m.id);
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
   return matches.length;
 }
 
@@ -168,26 +158,23 @@ export function renameCategory(from: string, to: string) {
   const target = to.trim();
   if (!target) throw new Error("Category name required");
   const exists = db().prepare("SELECT name FROM fin_categories WHERE name = ?").get(target) as { name: string } | undefined;
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     const name = exists && exists.name.toLowerCase() !== from.toLowerCase() ? exists.name : target;
     if (name === target) db().prepare("UPDATE fin_categories SET name = ? WHERE name = ?").run(target, from);
     else db().prepare("DELETE FROM fin_categories WHERE name = ?").run(from);
     for (const sql of CATEGORY_REFS) db().prepare(sql).run(name, from);
     // Merged into its own child, or the other way round: no category is its own parent.
     db().prepare("UPDATE fin_categories SET parent = NULL WHERE parent = name COLLATE NOCASE").run();
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /** Give a category a palette slot; whoever held that slot loses it (and folds into "Other"). */
 export function setCategorySlot(name: string, slot: number | null) {
   if (slot !== null && (slot < 1 || slot > 8)) throw new Error("Slot must be 1–8");
-  if (slot !== null) db().prepare("UPDATE fin_categories SET slot = NULL WHERE slot = ?").run(slot);
-  db().prepare("UPDATE fin_categories SET slot = ? WHERE name = ?").run(slot, name);
+  transaction(() => {
+    if (slot !== null) db().prepare("UPDATE fin_categories SET slot = NULL WHERE slot = ?").run(slot);
+    db().prepare("UPDATE fin_categories SET slot = ? WHERE name = ?").run(slot, name);
+  });
 }
 
 /** Own chart colour (#rrggbb), or null to go back to the palette slot. */
@@ -220,13 +207,15 @@ export function setCategoryParent(name: string, parent: string | null) {
 }
 
 export function deleteCategory(name: string) {
-  db().prepare("UPDATE fin_transactions SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
-  db().prepare("UPDATE fin_recurring SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
-  db().prepare("UPDATE fin_shortcuts SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
-  db().prepare("DELETE FROM fin_rules WHERE category = ? COLLATE NOCASE").run(name);
-  // Its subcategories move up to the top level.
-  db().prepare("UPDATE fin_categories SET parent = NULL WHERE parent = ? COLLATE NOCASE").run(name);
-  db().prepare("DELETE FROM fin_categories WHERE name = ?").run(name);
+  transaction(() => {
+    db().prepare("UPDATE fin_transactions SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
+    db().prepare("UPDATE fin_recurring SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
+    db().prepare("UPDATE fin_shortcuts SET category = NULL WHERE category = ? COLLATE NOCASE").run(name);
+    db().prepare("DELETE FROM fin_rules WHERE category = ? COLLATE NOCASE").run(name);
+    // Its subcategories move up to the top level.
+    db().prepare("UPDATE fin_categories SET parent = NULL WHERE parent = ? COLLATE NOCASE").run(name);
+    db().prepare("DELETE FROM fin_categories WHERE name = ?").run(name);
+  });
 }
 
 export const getMeta = (key: string) =>

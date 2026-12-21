@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { loadConfig } from "../config/load";
 import { hasAlertChannel, notifyOnce } from "../alerts";
 import { cached } from "../cache";
@@ -136,8 +136,7 @@ export function importDevices(text: string): { added: number; updated: number; e
   let added = 0;
   let updated = 0;
   const errors: string[] = [];
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     rows.slice(1).forEach((r, i) => {
       if (r.every((c) => !c.trim())) return;
       const raw = Object.fromEntries(header.map((h, j) => [h, (r[j] ?? "").replace(/^'(?=[=+\-@])/, "")]));
@@ -155,11 +154,7 @@ export function importDevices(text: string): { added: number; updated: number; e
         errors.push(`Line ${i + 2}: ${(e as Error).message}`);
       }
     });
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
   return { added, updated, errors };
 }
 

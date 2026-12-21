@@ -6,7 +6,7 @@ import { seeFilter } from "@/lib/auth";
 import { cached } from "@/lib/cache";
 import { checkSpec, describeCheck, type PingResult } from "@/lib/checks";
 import { runCheck } from "@/lib/checks/run";
-import { bucketsSince, latestPings } from "@/lib/db";
+import { bucketsSince, latestPings } from "@/lib/history/store";
 import type { Bucket } from "@/lib/history";
 import { certFor } from "@/lib/monitor";
 import { listMaintenance, listMutes, quietNow } from "@/lib/maintenance";

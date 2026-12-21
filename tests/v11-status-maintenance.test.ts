@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { db, hourlyChecksSince, incidentsOverlapping, insertPing, openIncident, upsertHour } from "@/lib/db";
+import { db } from "@/lib/db";
+import { hourlyChecksSince, incidentsOverlapping, insertPing, openIncident, upsertHour } from "@/lib/history/store";
 import { servicesFileSchema, settingsSchema } from "@/lib/config/schema";
 import { dailyUptime, lastDays, pickServices } from "@/lib/statusPage";
 
@@ -101,7 +102,7 @@ describe("maintenance API", () => {
 
 describe("tiles", () => {
   it("finds each service's newest check and its half-hour slots in one pass", async () => {
-    const { bucketsSince, latestPings } = await import("@/lib/db");
+    const { bucketsSince, latestPings } = await import("@/lib/history/store");
     db().exec("DELETE FROM pings;");
     const from = 1_000_000_000;
     const slot = 1_800_000;

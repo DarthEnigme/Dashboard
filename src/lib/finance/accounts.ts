@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { convertTxns, type Txn } from "./aggregate";
 import { addTransaction } from "./store";
 import { localDay } from "@/lib/day";
@@ -105,8 +105,7 @@ export function createAccount(a: { name: unknown; kind?: unknown; currency: stri
 export function updateAccount(id: number, patch: { name?: unknown; kind?: unknown; currency?: string; openingCents?: number; archived?: boolean }) {
   const current = getAccount(id);
   if (!current) throw new Error("No such account");
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     if (patch.name !== undefined) {
       const name = cleanName(patch.name);
       const clash = db().prepare("SELECT id FROM fin_accounts WHERE name = ? AND id != ?").get(name, id);
@@ -118,11 +117,7 @@ export function updateAccount(id: number, patch: { name?: unknown; kind?: unknow
     if (patch.currency !== undefined) db().prepare("UPDATE fin_accounts SET currency = ? WHERE id = ?").run(patch.currency.toUpperCase(), id);
     if (patch.openingCents !== undefined) db().prepare("UPDATE fin_accounts SET opening_cents = ? WHERE id = ?").run(patch.openingCents, id);
     if (patch.archived !== undefined) db().prepare("UPDATE fin_accounts SET archived = ? WHERE id = ?").run(patch.archived ? 1 : 0, id);
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /** Only empty accounts can be deleted; archive the others (they'd come back from their transactions). */
@@ -149,14 +144,9 @@ export function transfer(t: { from: number; to: number; date: string; cents: num
   if (!received || received <= 0) throw new Error(`Enter the amount received in ${to.currency}`);
   const id = crypto.randomUUID();
   const note = t.note?.trim().slice(0, 200);
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     addTransaction({ date: t.date, amountCents: -t.cents, currency: from.currency, description: note || `Transfer to ${to.name}`, account: from.name, source: "transfer", transferId: id });
     addTransaction({ date: t.date, amountCents: received, currency: to.currency, description: note || `Transfer from ${from.name}`, account: to.name, source: "transfer", transferId: id });
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
   return id;
 }

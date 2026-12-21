@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, transaction } from "../db";
 
 /**
  * Groups of users: they can see items marked `visible: [group, …]`, and they get permissions on top of
@@ -92,19 +92,14 @@ export function setManualGroups(userId: number, names: string[]) {
   const groups = listGroups();
   const unknown = names.filter((n) => !groups.some((g) => g.name.toLowerCase() === n.toLowerCase()));
   if (unknown.length) throw new Error(`No such group: ${unknown.join(", ")}`);
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     db().prepare("DELETE FROM user_group_members WHERE user_id = ? AND source = 'manual'").run(userId);
     for (const g of groups) {
       if (wanted.has(g.name.toLowerCase())) {
         db().prepare("INSERT OR REPLACE INTO user_group_members (user_id, group_id, source) VALUES (?, ?, 'manual')").run(userId, g.id);
       }
     }
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /**

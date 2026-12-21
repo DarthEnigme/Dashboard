@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { addTransaction } from "./store";
 import { localDay } from "@/lib/day";
 import { loadConfig } from "@/lib/config/load";
@@ -126,8 +126,7 @@ export function runRecurring(until = today()): number {
     if (!rule.active) continue;
     const due = occurrences(rule, rule.last_date, until, 400);
     if (!due.length) continue;
-    db().exec("BEGIN");
-    try {
+    transaction(() => {
       for (const date of due) {
         const r = addTransaction({
           date,
@@ -142,11 +141,7 @@ export function runRecurring(until = today()): number {
         if (r === "added") added++;
       }
       db().prepare("UPDATE fin_recurring SET last_date = ? WHERE id = ?").run(due[due.length - 1], rule.id);
-      db().exec("COMMIT");
-    } catch (e) {
-      db().exec("ROLLBACK");
-      throw e;
-    }
+    });
   }
   return added;
 }

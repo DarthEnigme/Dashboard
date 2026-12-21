@@ -1,5 +1,5 @@
 import { loadConfig } from "./config/load";
-import { pingsBetween, pruneHistory, unrolledHours, upsertHour } from "./db";
+import { pingsBetween, pruneHistory, unrolledHours, upsertHour } from "./history/store";
 import { RAW_RETENTION, rollupHour } from "./history";
 import { pruneMetrics, rollupMetrics } from "./metrics";
 

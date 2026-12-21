@@ -9,7 +9,7 @@ import { IncidentsDialog } from "./IncidentsDialog";
 import { fetcher } from "@/lib/fetcher";
 import type { ClientService, ClientSettings } from "@/lib/config/sanitize";
 import type { Bucket, Range } from "@/lib/history";
-import type { IncidentRow } from "@/lib/db";
+import type { IncidentRow } from "@/lib/history/store";
 import { duration } from "@/integrations/format";
 import { Icon } from "./Icon";
 import { StatusDot } from "./StatusDot";

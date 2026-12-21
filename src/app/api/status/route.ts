@@ -4,7 +4,7 @@ import { serviceIds } from "@/lib/config/slug";
 import { serviceVisibility } from "@/lib/config/sanitize";
 import { seeFilter, viewer } from "@/lib/auth";
 import { checkSpec, describeCheck } from "@/lib/checks";
-import { latestPing, openIncidents, uptimeSince } from "@/lib/db";
+import { latestPing, openIncidents, uptimeSince } from "@/lib/history/store";
 import { certFor } from "@/lib/monitor";
 import { listMaintenance, listMutes, quietNow } from "@/lib/maintenance";
 

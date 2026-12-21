@@ -66,7 +66,7 @@ describe("actions", () => {
 
 describe("services removed from the config", () => {
   it("closes their open outage and forgets their state", async () => {
-    const { incidentsSince, openIncident, openIncidents } = await import("@/lib/db");
+    const { incidentsSince, openIncident, openIncidents } = await import("@/lib/history/store");
     openIncident("infra.gone", 1000, "no response");
     openIncident("infra.kept", 1000, "no response");
     const state = {
@@ -93,7 +93,7 @@ describe("services removed from the config", () => {
 
 describe("uptime per service", () => {
   it("counts checks and successes since a time, in one pass", async () => {
-    const { insertPing, uptimeSince } = await import("@/lib/db");
+    const { insertPing, uptimeSince } = await import("@/lib/history/store");
     const ping = (service_id: string, ts: number, up: number) => insertPing({ service_id, ts, up, status: 200, latency_ms: 5 });
     ping("up.a", 50, 0); // before the window
     ping("up.a", 100, 1);
@@ -107,7 +107,7 @@ describe("uptime per service", () => {
   });
 
   it("leaves failures during maintenance out of uptime, but not passes", async () => {
-    const { insertPing, uptimeSince } = await import("@/lib/db");
+    const { insertPing, uptimeSince } = await import("@/lib/history/store");
     const ping = (ts: number, up: number, maint: number) => insertPing({ service_id: "up.maint", ts, up, status: 200, latency_ms: 5, maint });
     ping(1000, 1, 0);
     ping(1100, 0, 1); // down in maintenance: not counted
@@ -194,7 +194,7 @@ describe("maintenance", () => {
   });
 
   it("records an outage that starts in maintenance as planned", async () => {
-    const { incidentsSince, openIncident } = await import("@/lib/db");
+    const { incidentsSince, openIncident } = await import("@/lib/history/store");
     openIncident("infra.planned", 2000, "no response", true);
     openIncident("infra.unplanned", 2000, "no response");
     expect(incidentsSince("infra.planned", 0)[0].planned).toBe(1);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hoursSince, incidentsSince, pingsSince } from "@/lib/db";
+import { hoursSince, incidentsSince, pingsSince } from "@/lib/history/store";
 import { findService } from "@/lib/config/lookup";
 import { seeFilter, viewer } from "@/lib/auth";
 import { bucketize, bucketizeHourly, overallUptime, percentile, ranges, usesRollups, type Range } from "@/lib/history";

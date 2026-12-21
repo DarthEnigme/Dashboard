@@ -1,6 +1,7 @@
 import { getConfig } from "./config";
 import { serviceIds } from "./config/slug";
-import { closeIncident, getAppMeta, insertPing, openIncident, openIncidents, setAppMeta } from "./db";
+import { getAppMeta, setAppMeta } from "./db";
+import { closeIncident, insertPing, openIncident, openIncidents } from "./history/store";
 import { checkSpec, type CertInfo, type PingResult } from "./checks";
 import { runCheck } from "./checks/run";
 import { alertDecision, configuredChannels, evaluate, hasAlertChannel, notify, sendAlert, undelivered, type AlertState } from "./alerts";

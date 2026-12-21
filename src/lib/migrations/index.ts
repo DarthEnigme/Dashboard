@@ -8,6 +8,7 @@ import { recurringChecklistsTargets } from "./006-recurring-checklists-targets";
 import { tokenScopes } from "./007-token-scopes";
 import { oauth } from "./008-oauth";
 import { taskReminded } from "./009-task-reminded";
+import { metricsAndPingsByTime } from "./010-metrics-and-pings-by-time";
 
 /**
  * Schema steps, in order: step i brings the database from user_version i to i + 1, in one transaction.
@@ -33,4 +34,6 @@ export const MIGRATIONS: ((d: DatabaseSync) => void)[] = [
   oauth,
   // 9: Tasks: the day each task was last reminded about (daily reminders).
   taskReminded,
+  // 10: recorded widget numbers (their tables used to be made on first use); checks by time.
+  metricsAndPingsByTime,
 ];

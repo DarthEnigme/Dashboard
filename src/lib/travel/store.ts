@@ -1,5 +1,5 @@
 import { text } from "@/lib/clean";
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { COUNTRIES, countryIndex, UN_COUNT } from "./geo";
 import { localDay } from "@/lib/day";
 
@@ -126,8 +126,7 @@ function writeTrip(userId: number, id: number | null, b: Record<string, unknown>
     depart: optDate(s.depart, "Departure"),
   }));
   const companionIds = [...new Set((Array.isArray(b.companions) ? b.companions : []).map(Number).filter((n) => Number.isInteger(n) && n !== userId))];
-  db().exec("BEGIN");
-  try {
+  transaction(() => {
     if (id === null) {
       id = Number(db().prepare("INSERT INTO travel_trips (owner_id, title, start_date, end_date, notes, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(userId, title, start, end, text(b.notes, 4000), rating, Date.now()).lastInsertRowid);
     } else {
@@ -141,11 +140,7 @@ function writeTrip(userId: number, id: number | null, b: Record<string, unknown>
     stops.forEach((s, i) => addStop.run(id, i, s.country, s.city, s.lat, s.lon, s.arrive, s.depart));
     const addCompanion = db().prepare("INSERT OR IGNORE INTO travel_companions (trip_id, user_id) SELECT ?, id FROM users WHERE id = ?");
     for (const c of companionIds) addCompanion.run(id, c);
-    db().exec("COMMIT");
-  } catch (e) {
-    db().exec("ROLLBACK");
-    throw e;
-  }
+  });
   return listTrips(userId);
 }
 

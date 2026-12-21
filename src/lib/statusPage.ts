@@ -3,7 +3,7 @@ import { serviceIds } from "./config/slug";
 import { serviceVisibility } from "./config/sanitize";
 import type { ServiceGroup, Settings } from "./config/schema";
 import { checkSpec } from "./checks";
-import { hourlyChecksSince, incidentsOverlapping, latestPing } from "./db";
+import { hourlyChecksSince, incidentsOverlapping, latestPing } from "./history/store";
 import { localDay } from "./day";
 import { ALL, listMaintenance, maintenanceNow, nextWindowStart } from "./maintenance";
 import { listIncidents, type Impact, type IncidentStatus } from "./statusIncidents";
