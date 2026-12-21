@@ -197,6 +197,17 @@ describe("schema migrations", () => {
     expect(readJournal()).toBeUndefined();
   });
 
+  it("says so when the start that records the rollback is the one that puts the database back", () => {
+    reset();
+    const snapshot = snapshotDb("pre-update-0.6.0-to-0.6.1", db());
+    writeJournal(journal({ snapshot }));
+    upgradedByNewerVersion();
+    // As at a real start: nothing has opened the database yet.
+    expect(reconcilePendingUpdate()?.restored).toMatchObject({ snapshot });
+    expect(updateHistory()[0].detail).toContain("with the database as it was before the update");
+    expect(readJournal()).toBeUndefined();
+  });
+
   it("never prunes the snapshot an update in progress points to", () => {
     reset();
     const pinned = snapshotDb("pre-update", db());

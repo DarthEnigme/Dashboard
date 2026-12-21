@@ -275,6 +275,8 @@ export interface Reconciled {
  * - The same process: the handover is still going on.
  */
 export function reconcilePendingUpdate(): Reconciled | undefined {
+  // Opening the database is what puts it back after a rollback, and notes that in the journal: before reading it.
+  db();
   const j = readJournal() ?? getAppMeta<Journal>(LEGACY_PENDING);
   if (!j) return undefined;
   const now = buildInfo();
